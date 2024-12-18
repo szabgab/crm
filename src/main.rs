@@ -15,7 +15,6 @@ struct Config {
     google_contacts: String,
 }
 
-
 #[derive(Debug, Deserialize)]
 #[allow(dead_code)]
 struct Record {
@@ -30,7 +29,7 @@ struct Record {
 
     #[serde(rename = "Phonetic First Name")]
     phonetic_first_name: String,
-    
+
     #[serde(rename = "Phonetic Middle Name")]
     phonetic_middle_name: String,
 
@@ -76,10 +75,51 @@ struct Record {
     #[serde(rename = "E-mail 1 - Value")]
     email_1_value: String,
 
+    #[serde(rename = "E-mail 2 - Label")]
+    email_2_label: String,
+
+    #[serde(rename = "E-mail 2 - Value")]
+    email_2_value: String,
+
+    #[serde(rename = "E-mail 3 - Label")]
+    email_3_label: String,
+
+    #[serde(rename = "E-mail 3 - Value")]
+    email_3_value: String,
+
+    #[serde(rename = "E-mail 4 - Label")]
+    email_4_label: String,
+
+    #[serde(rename = "E-mail 4 - Value")]
+    email_4_value: String,
+
+    #[serde(rename = "Phone 1 - Label")]
+    phone_1_label: String,
+
+    #[serde(rename = "Phone 1 - Value")]
+    phone_1_value: String,
+
+    #[serde(rename = "Phone 2 - Label")]
+    phone_2_label: String,
+
+    #[serde(rename = "Phone 2 - Value")]
+    phone_2_value: String,
+
+    #[serde(rename = "Phone 3 - Label")]
+    phone_3_label: String,
+
+    #[serde(rename = "Phone 3 - Value")]
+    phone_3_value: String,
+
+    #[serde(rename = "Phone 4 - Label")]
+    phone_4_label: String,
+
+    #[serde(rename = "Phone 4 - Value")]
+    phone_4_value: String,
 }
 
 // TODO add more fields
-// E-mail 2 - Label,E-mail 2 - Value,E-mail 3 - Label,E-mail 3 - Value,E-mail 4 - Label,E-mail 4 - Value,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value,Phone 3 - Label,Phone 3 - Value,Phone 4 - Label,Phone 4 - Value,Address 1 - Label,Address 1 - Formatted,Address 1 - Street,Address 1 - City,Address 1 - PO Box,Address 1 - Region,Address 1 - Postal Code,Address 1 - Country,Address 1 - Extended Address,Address 2 - Label,Address 2 - Formatted,Address 2 - Street,Address 2 - City,Address 2 - PO Box,Address 2 - Region,Address 2 - Postal Code,Address 2 - Country,Address 2 - Extended Address,Relation 1 - Label,Relation 1 - Value,Website 1 - Label,Website 1 - Value,Event 1 - Label,Event 1 - Value,Custom Field 1 - Label,Custom Field 1 - Value
+// Address 1 - Label,Address 1 - Formatted,Address 1 - Street,Address 1 - City,Address 1 - PO Box,Address 1 - Region,Address 1 - Postal Code,Address 1 - Country,Address 1 - Extended Address,Address 2 - Label,Address 2 - Formatted,Address 2 - Street,Address 2 - City,Address 2 - PO Box,Address 2 - Region,Address 2 - Postal Code,Address 2 - Country,Address 2 - Extended Address,Relation 1 - Label,Relation 1 - Value,Website 1 - Label,Website 1 - Value,Event 1 - Label,Event 1 - Value,Custom Field 1 - Label,Custom Field 1 - Value
 
 fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Error>> {
     let mut records: Vec<Record> = vec![];
@@ -116,5 +156,3 @@ fn main() {
         }
     }
 }
-
-
