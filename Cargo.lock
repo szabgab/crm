@@ -103,6 +103,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "csv",
+ "google-contacts-csv",
  "serde",
  "toml",
 ]
@@ -133,6 +134,15 @@ name = "equivalent"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5443807d6dff69373d433ab9ef5378ad8df50ca6298caf15de6e52e24aaf54d5"
+
+[[package]]
+name = "google-contacts-csv"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ceaf482bb47cd0d0abe2b50c3dc54ca228830f40080a29693caefb3d64e037f5"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "hashbrown"
