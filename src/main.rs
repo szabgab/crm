@@ -17,7 +17,7 @@ struct Config {
 
 #[derive(Debug, Deserialize)]
 #[allow(dead_code)]
-//#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct Record {
     #[serde(rename = "First Name")]
     first_name: String,
@@ -145,7 +145,33 @@ struct Record {
     #[serde(rename = "Address 1 - Extended Address")]
     address_1_extended_address: String,
 
-    // TODO: address 2
+    #[serde(rename = "Address 2 - Label")]
+    address_2_label: String,
+
+    #[serde(rename = "Address 2 - Formatted")]
+    address_2_formatted: String,
+
+    #[serde(rename = "Address 2 - Street")]
+    address_2_street: String,
+
+    #[serde(rename = "Address 2 - City")]
+    address_2_city: String,
+
+    #[serde(rename = "Address 2 - PO Box")]
+    address_2_po_box: String,
+
+    #[serde(rename = "Address 2 - Region")]
+    address_2_region: String,
+
+    #[serde(rename = "Address 2 - Postal Code")]
+    address_2_postal_code: String,
+
+    #[serde(rename = "Address 2 - Country")]
+    address_2_country: String,
+
+    #[serde(rename = "Address 2 - Extended Address")]
+    address_2_extended_address: String,
+
     #[serde(rename = "Relation 1 - Label")]
     relation_1_label: String,
 
