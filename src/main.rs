@@ -145,16 +145,31 @@ struct Record {
     #[serde(rename = "Address 1 - Extended Address")]
     address_1_extended_address: String,
 
-    // address 2
+    // TODO: address 2
     #[serde(rename = "Relation 1 - Label")]
     relation_1_label: String,
 
     #[serde(rename = "Relation 1 - Value")]
     relation_1_value: String,
-}
 
-// TODO add more fields
-// Website 1 - Label,Website 1 - Value,Event 1 - Label,Event 1 - Value,Custom Field 1 - Label,Custom Field 1 - Value
+    #[serde(rename = "Website 1 - Label")]
+    website_1_label: String,
+
+    #[serde(rename = "Website 1 - Value")]
+    website_1_value: String,
+
+    #[serde(rename = "Event 1 - Label")]
+    event_1_label: String,
+
+    #[serde(rename = "Event 1 - Value")]
+    event_1_value: String,
+
+    #[serde(rename = "Custom Field 1 - Label")]
+    custom_field_1_label: String,
+
+    #[serde(rename = "Custom Field 1 - Value")]
+    custom_field_1_value: String,
+}
 
 fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Error>> {
     let mut records: Vec<Record> = vec![];
