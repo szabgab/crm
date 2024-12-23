@@ -51,6 +51,9 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
             if entry.path().to_str().unwrap().ends_with(".swp") {
                 return;
             }
+            if !entry.path().to_str().unwrap().ends_with(".yaml") {
+                panic!("Invalid file extension {:?}", entry.path());
+            }
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
             let person: Person = serde_yml::from_str(&content)
