@@ -29,6 +29,8 @@ pub struct Person {
     pub title: Option<String>,
     pub company: Option<String>,
     pub linkedin: String,
+    pub github: Option<String>,
+    pub crates: Option<String>,
     pub technologies: Vec<Technology>,
 
     #[serde(default = "get_default_languages")]
