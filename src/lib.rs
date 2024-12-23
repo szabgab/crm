@@ -1,8 +1,24 @@
 use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
+pub enum Group {
+    RustIsrael,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Event {
+    pub date: String,
+    pub text: String,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct Person {
     pub name: String,
+    pub linkedin: String,
+    pub groups: Vec<Group>,
+    pub events: Vec<Event>,
 }
 
 pub fn read_cm_data(path: &str) -> Vec<Person> {
@@ -13,7 +29,9 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
         .map(|entry| entry.unwrap())
         .filter(|entry| entry.file_type().unwrap().is_file())
         .for_each(|entry| {
-            // println!("entry: {:?}", entry.path());
+            if entry.path().to_str().unwrap().ends_with(".swp") {
+                return;
+            }
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
             let person: Person = serde_yml::from_str(&content).unwrap();
