@@ -3,6 +3,7 @@ use serde::Deserialize;
 #[derive(Deserialize, Debug)]
 pub enum Group {
     RustIsrael,
+    PythonIsrael,
 }
 
 #[derive(Deserialize, Debug)]
@@ -36,7 +37,8 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
             }
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
-            let person: Person = serde_yml::from_str(&content).unwrap();
+            let person: Person = serde_yml::from_str(&content)
+                .expect(format!("Could not read {:?}", entry.path()).as_str());
             people.push(person);
         });
 
