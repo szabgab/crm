@@ -48,6 +48,10 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
         .map(|entry| entry.unwrap())
         .filter(|entry| entry.file_type().unwrap().is_file())
         .for_each(|entry| {
+            // TODO verify that we have actual values in the name and other fields and not just the field.
+            if entry.path().to_str().unwrap().ends_with("skeleton.yaml") {
+                return;
+            }
             if entry.path().to_str().unwrap().ends_with(".swp") {
                 return;
             }
