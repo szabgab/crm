@@ -1,9 +1,18 @@
 use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
-pub enum Group {
-    RustIsrael,
-    PythonIsrael,
+pub enum Technology {
+    Rust,
+    Python,
+    Perl,
+}
+
+#[derive(Deserialize, Debug)]
+pub enum Language {
+    Hebrew,
+    English,
+    Hungarian,
+    Spanish,
 }
 
 #[derive(Deserialize, Debug)]
@@ -20,8 +29,15 @@ pub struct Person {
     pub title: Option<String>,
     pub company: Option<String>,
     pub linkedin: String,
-    pub groups: Vec<Group>,
+    pub technologies: Vec<Technology>,
+
+    #[serde(default = "get_default_languages")]
+    pub languages: Vec<Language>,
     pub events: Vec<Event>,
+}
+
+fn get_default_languages() -> Vec<Language> {
+    vec![]
 }
 
 pub fn read_cm_data(path: &str) -> Vec<Person> {
