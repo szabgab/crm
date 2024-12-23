@@ -28,6 +28,7 @@ pub struct Person {
     pub name: String,
     pub title: Option<String>,
     pub company: Option<String>,
+    pub home: Option<String>,
     pub linkedin: String,
     pub github: Option<String>,
     pub crates: Option<String>,
