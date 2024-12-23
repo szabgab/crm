@@ -34,6 +34,7 @@ pub struct Person {
     #[serde(default = "get_default_languages")]
     pub languages: Vec<Language>,
     pub events: Vec<Event>,
+    pub comment: Option<String>,
 }
 
 fn get_default_languages() -> Vec<Language> {
