@@ -16,6 +16,8 @@ pub struct Event {
 #[serde(deny_unknown_fields)]
 pub struct Person {
     pub name: String,
+    pub title: Option<String>,
+    pub company: Option<String>,
     pub linkedin: String,
     pub groups: Vec<Group>,
     pub events: Vec<Event>,
