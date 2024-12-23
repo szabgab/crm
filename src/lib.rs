@@ -1,0 +1,24 @@
+use serde::Deserialize;
+
+#[derive(Deserialize, Debug)]
+pub struct Person {
+    pub name: String,
+}
+
+pub fn read_cm_data(path: &str) -> Vec<Person> {
+    let mut people = vec![];
+    let path = std::path::PathBuf::from(path);
+    std::fs::read_dir(path.join("people"))
+        .unwrap()
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.file_type().unwrap().is_file())
+        .for_each(|entry| {
+            // println!("entry: {:?}", entry.path());
+            let content = std::fs::read_to_string(entry.path()).unwrap();
+            // println!("file: {}", content);
+            let person: Person = serde_yml::from_str(&content).unwrap();
+            people.push(person);
+        });
+
+    people
+}
