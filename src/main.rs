@@ -105,6 +105,10 @@ fn main() {
     //     //}
     // }
 
+    show_todo(args, people);
+}
+
+fn show_todo(args: Cli, people: Vec<crm::Person>) {
     if let Some(todo_days) = args.todo {
         //let end_date = now.;
         let mut todos = vec![];
