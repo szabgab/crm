@@ -49,6 +49,7 @@ pub struct Person {
     pub home: Option<String>,
     pub linkedin: String,
     pub github: Option<String>,
+    pub gitlab: Option<String>,
     pub crates: Option<String>,
     pub technologies: Vec<Technology>,
     pub relationships: Option<Vec<Relationship>>,
