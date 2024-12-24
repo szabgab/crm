@@ -35,6 +35,13 @@ pub struct Event {
 
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
+pub struct Todo {
+    pub date: String,
+    pub text: String,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct Person {
     pub name: String,
     pub title: Option<String>,
@@ -48,11 +55,17 @@ pub struct Person {
 
     #[serde(default = "get_default_languages")]
     pub languages: Vec<Language>,
+    #[serde(default = "get_default_todo")]
+    pub todo: Vec<Todo>,
     pub events: Vec<Event>,
     pub comment: Option<String>,
 }
 
 fn get_default_languages() -> Vec<Language> {
+    vec![]
+}
+
+fn get_default_todo() -> Vec<Todo> {
     vec![]
 }
 

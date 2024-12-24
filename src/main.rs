@@ -9,8 +9,12 @@ use crm::read_cm_data;
 
 #[derive(Parser)]
 struct Cli {
-    query: String,
+    todo: Option<u8>,
+    //query: String,
 }
+
+// todo items with date and text and a tool to list all the todo items that have passed their date or are due today
+// another command to list todo items that are due in the next 7 days
 
 #[derive(Deserialize, Debug)]
 #[allow(dead_code)]
@@ -34,31 +38,66 @@ fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Erro
     Ok(records)
 }
 fn main() {
-    let args = Cli::parse();
+    let _args = Cli::parse();
     let config_file = "config.toml";
     let config_str = std::fs::read_to_string(config_file).unwrap();
     let config: Config = toml::from_str(&config_str).unwrap();
 
-    println!("query: {}", args.query);
-    println!("config: {:?}", config);
+    //println!("query: {}", args.query);
+    //println!("config: {:?}", config);
+    let now = chrono::Local::now();
+    //println!("now: {:?}", now.date_naive());
 
-    let contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
+    let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
     let people = read_cm_data(config.cm.as_str());
 
-    // TODO: case insensitive search ?
-    for contact in contacts {
-        if contact.first_name.contains(&args.query) || contact.last_name.contains(&args.query) {
-            //println!("{:?}", contact);
-
-            // if first hit is found, exit
-            //std::process::exit(0);
+    for person in people {
+        for event in person.events {
+            let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
+                format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
+            );
+            //println!("date: {:?}", date);
+            if date.cmp(&now.date_naive()) == std::cmp::Ordering::Greater {
+                panic!(
+                    "There is an event date {:?} < {:?} in the future for {}",
+                    date,
+                    now.date_naive(),
+                    person.name
+                );
+            }
+            //event.date
+            //println!("{:?}", event);
+        }
+        for event in person.todo {
+            let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
+                format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
+            );
+            //println!("date: {:?}", date);
+            if date.cmp(&now.date_naive()) == std::cmp::Ordering::Less {
+                panic!(
+                    "There is a todo date {:?} < {:?} in the past for {}",
+                    date,
+                    now.date_naive(),
+                    person.name
+                );
+            }
         }
     }
 
-    println!("People:");
-    for person in people {
-        //if person.name.contains(&args.query) {
-        println!("{:?}", person);
-        //}
-    }
+    // TODO: case insensitive search ?
+    //for contact in contacts {
+    //if contact.first_name.contains(&args.query) || contact.last_name.contains(&args.query) {
+    //println!("{:?}", contact);
+
+    // if first hit is found, exit
+    //std::process::exit(0);
+    //}
+    //}
+
+    //println!("People:");
+    // for person in people {
+    //     //if person.name.contains(&args.query) {
+    //     println!("{:?}", person);
+    //     //}
+    // }
 }
