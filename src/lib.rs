@@ -26,6 +26,15 @@ pub enum Language {
     Spanish,
 }
 
+
+#[derive(Deserialize, Debug)]
+pub enum Status {
+    Bad,
+    Dormant,
+    Scheduled,
+    Waiting,
+}
+
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
@@ -40,6 +49,8 @@ pub struct Todo {
     pub text: String,
 }
 
+
+
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Person {
@@ -53,6 +64,7 @@ pub struct Person {
     pub crates: Option<String>,
     pub technologies: Vec<Technology>,
     pub relationships: Option<Vec<Relationship>>,
+    pub status: Option<Status>,
 
     #[serde(default = "get_default_languages")]
     pub languages: Vec<Language>,
