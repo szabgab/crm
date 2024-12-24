@@ -2,9 +2,14 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
 pub enum Technology {
-    Rust,
-    Python,
+    GitHub,
+    GitLab,
+    JavaScript,
     Perl,
+    Python,
+    Ruby,
+    Rust,
+    TypeScript,
 }
 
 #[derive(Deserialize, Debug)]
