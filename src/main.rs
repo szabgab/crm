@@ -9,6 +9,10 @@ use crm::read_cm_data;
 
 #[derive(Parser)]
 struct Cli {
+    #[arg(
+        long,
+        help = "Show the todo items that have passed or are due in N days (default 1)"
+    )]
     todo: Option<u8>,
     //query: String,
 }
@@ -38,7 +42,7 @@ fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Erro
     Ok(records)
 }
 fn main() {
-    let _args = Cli::parse();
+    let args = Cli::parse();
     let config_file = "config.toml";
     let config_str = std::fs::read_to_string(config_file).unwrap();
     let config: Config = toml::from_str(&config_str).unwrap();
@@ -51,8 +55,8 @@ fn main() {
     let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
     let people = read_cm_data(config.cm.as_str());
 
-    for person in people {
-        for event in person.events {
+    for person in &people {
+        for event in &person.events {
             let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
                 format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
             );
@@ -68,7 +72,7 @@ fn main() {
             //event.date
             //println!("{:?}", event);
         }
-        for event in person.todo {
+        for event in &person.todo {
             let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
                 format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
             );
@@ -100,4 +104,20 @@ fn main() {
     //     println!("{:?}", person);
     //     //}
     // }
+
+    if let Some(todo_days) = args.todo {
+        //let end_date = now.;
+        let mut todos = vec![];
+        println!("TODO items due in the next {} days:", todo_days);
+        println!("-----------------------------------");
+        for person in people {
+            for event in person.todo {
+                todos.push((event, person.name.clone()));
+            }
+        }
+        todos.sort_by(|a, b| a.0.date.cmp(&b.0.date));
+        for todo in todos {
+            println!("{:?} {} {}", todo.0.date, todo.0.text, todo.1);
+        }
+    }
 }
