@@ -121,7 +121,7 @@ fn show_todo(args: Cli, people: Vec<crm::Person>) {
         }
         todos.sort_by(|a, b| a.0.date.cmp(&b.0.date));
         for todo in todos {
-            println!("{:?} {} {}", todo.0.date, todo.0.text, todo.1);
+            println!("{} {:15} {}", todo.0.date, todo.1, todo.0.text);
         }
     }
 }
