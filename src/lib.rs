@@ -13,6 +13,12 @@ pub enum Technology {
 }
 
 #[derive(Deserialize, Debug)]
+pub enum Relationship {
+    Hosting,
+    Speaker,
+}
+
+#[derive(Deserialize, Debug)]
 pub enum Language {
     Hebrew,
     English,
@@ -38,6 +44,7 @@ pub struct Person {
     pub github: Option<String>,
     pub crates: Option<String>,
     pub technologies: Vec<Technology>,
+    pub relationships: Option<Vec<Relationship>>,
 
     #[serde(default = "get_default_languages")]
     pub languages: Vec<Language>,
