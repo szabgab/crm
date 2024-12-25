@@ -26,7 +26,6 @@ pub enum Language {
     Spanish,
 }
 
-
 #[derive(Deserialize, Debug)]
 pub enum Status {
     Bad,
@@ -49,11 +48,11 @@ pub struct Todo {
     pub text: String,
 }
 
-
-
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Person {
+    #[serde(default = "get_empty_string")]
+    pub filename: String,
     pub name: String,
     pub title: Option<String>,
     pub company: Option<String>,
@@ -72,6 +71,10 @@ pub struct Person {
     pub todo: Vec<Todo>,
     pub events: Vec<Event>,
     pub comment: Option<String>,
+}
+
+fn get_empty_string() -> String {
+    String::new()
 }
 
 fn get_default_languages() -> Vec<Language> {
@@ -102,8 +105,9 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
             }
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
-            let person: Person = serde_yml::from_str(&content)
+            let mut person: Person = serde_yml::from_str(&content)
                 .expect(format!("Could not read {:?}", entry.path()).as_str());
+            person.filename = entry.path().to_str().unwrap().to_string();
             people.push(person);
         });
 

@@ -56,9 +56,14 @@ fn main() {
     let people = read_cm_data(config.cm.as_str());
 
     for person in &people {
+        //println!("{:?}:", person);
         for event in &person.events {
             let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
-                format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
+                format!(
+                    "Could not parse date '{}' of '{}'",
+                    event.date, person.filename
+                )
+                .as_str(),
             );
             //println!("date: {:?}", date);
             if date.cmp(&now.date_naive()) == std::cmp::Ordering::Greater {
