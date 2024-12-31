@@ -23,6 +23,7 @@ pub enum Language {
     Hebrew,
     English,
     Hungarian,
+    Ladino,
     Spanish,
 }
 
