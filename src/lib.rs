@@ -29,6 +29,7 @@ pub enum Language {
 
 #[derive(Deserialize, Debug)]
 pub enum Status {
+    Active,
     Bad,
     Dormant,
     Scheduled,
