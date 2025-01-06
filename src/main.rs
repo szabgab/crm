@@ -78,18 +78,19 @@ fn main() {
             //println!("{:?}", event);
         }
         for event in &person.todo {
-            let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
+            let _date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
                 format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
             );
             //println!("date: {:?}", date);
-            if date.cmp(&now.date_naive()) == std::cmp::Ordering::Less {
-                panic!(
-                    "There is a todo date {:?} < {:?} in the past for {}",
-                    date,
-                    now.date_naive(),
-                    person.name
-                );
-            }
+            // It is ok to have overdue todo items, we don't have to panic.
+            // if date.cmp(&now.date_naive()) == std::cmp::Ordering::Less {
+            //     panic!(
+            //         "There is a todo date {:?} < {:?} in the past for {}",
+            //         date,
+            //         now.date_naive(),
+            //         person.name
+            //     );
+            // }
         }
     }
 
