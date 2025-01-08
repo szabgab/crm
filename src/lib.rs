@@ -65,7 +65,7 @@ pub struct Person {
     pub crates: Option<String>,
     pub technologies: Vec<Technology>,
     pub relationships: Option<Vec<Relationship>>,
-    pub status: Option<Status>,
+    pub status: Status,
 
     #[serde(default = "get_default_languages")]
     pub languages: Vec<Language>,
