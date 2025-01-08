@@ -116,7 +116,11 @@ fn main() {
 
 fn show_todo(args: Cli, people: Vec<crm::Person>) {
     if let Some(todo_days) = args.todo {
-        //let end_date = now.;
+        let now = chrono::Local::now();
+        // add 1 day to include today
+        let end_date = now + chrono::Duration::days(todo_days as i64 + args.todo.unwrap() as i64);
+        dbg!(end_date);
+        let end_date_str = &end_date.date_naive().to_string().replace("-", ".");
         let mut todos = vec![];
         println!("TODO items due in the next {} days:", todo_days);
         println!("-----------------------------------");
@@ -127,6 +131,9 @@ fn show_todo(args: Cli, people: Vec<crm::Person>) {
         }
         todos.sort_by(|a, b| a.0.date.cmp(&b.0.date));
         for todo in todos {
+            if todo.0.date.cmp(end_date_str) == std::cmp::Ordering::Greater {
+                break;
+            }
             println!("{} {:15} {}", todo.0.date, todo.1, todo.0.text);
         }
     }

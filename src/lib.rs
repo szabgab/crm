@@ -20,8 +20,9 @@ pub enum Relationship {
 
 #[derive(Deserialize, Debug)]
 pub enum Language {
-    Hebrew,
     English,
+    German,
+    Hebrew,
     Hungarian,
     Ladino,
     Spanish,
