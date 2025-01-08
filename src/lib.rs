@@ -38,6 +38,11 @@ pub enum Status {
 }
 
 #[derive(Deserialize, Debug)]
+pub enum Country {
+    NewZealand,
+}
+
+#[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
     pub date: String,
@@ -58,6 +63,7 @@ pub struct Person {
     pub filename: String,
     pub name: String,
     pub title: Option<String>,
+    pub country: Option<Country>,
     pub company: Option<String>,
     pub home: Option<String>,
     pub linkedin: String,
@@ -97,15 +103,18 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
         .filter(|entry| entry.file_type().unwrap().is_file())
         .for_each(|entry| {
             // TODO verify that we have actual values in the name and other fields and not just the field.
-            if entry.path().to_str().unwrap().ends_with("skeleton.yaml") {
+            let path = entry.path();
+            let path = path.to_str().unwrap();
+            if path.ends_with("skeleton.yaml") {
                 return;
             }
-            if entry.path().to_str().unwrap().ends_with(".swp") {
+            if path.ends_with(".swp") {
                 return;
             }
-            if !entry.path().to_str().unwrap().ends_with(".yaml") {
+            if !path.ends_with(".yaml") {
                 panic!("Invalid file extension {:?}", entry.path());
             }
+
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
             let mut person: Person = serde_yml::from_str(&content)
