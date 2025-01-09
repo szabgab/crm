@@ -101,6 +101,7 @@ pub struct Company {
     pub filename: String,
     pub name: String,
     pub url: String,
+    pub address: Option<String>,
     pub comments: Option<String>,
     pub meetups: Vec<Meetup>,
 }
