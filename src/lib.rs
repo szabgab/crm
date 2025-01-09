@@ -87,6 +87,15 @@ pub struct Person {
     pub comment: Option<String>,
 }
 
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Company {
+    #[serde(default = "get_empty_string")]
+    pub filename: String,
+    pub name: String,
+    pub url: String,
+}
+
 fn get_empty_string() -> String {
     String::new()
 }
@@ -129,4 +138,40 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
         });
 
     people
+}
+
+pub fn read_companies(path: &str) -> Vec<Company> {
+    let mut companies = vec![];
+    let path = std::path::PathBuf::from(path);
+    let re = regex::Regex::new(r"^[a-z]+\.yaml$").unwrap();
+    std::fs::read_dir(path.join("companies"))
+        .unwrap()
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.file_type().unwrap().is_file())
+        .for_each(|entry| {
+            // TODO verify that we have actual values in the name and other fields and not just the field.
+            let path = entry.path();
+            let path = path.to_str().unwrap();
+            if path.ends_with("skeleton.yaml") {
+                return;
+            }
+            if path.ends_with(".swp") {
+                return;
+            }
+            if !path.ends_with(".yaml") {
+                panic!("Invalid file extension {:?}", path);
+            }
+            if !re.is_match(entry.file_name().to_str().unwrap()) {
+                panic!("Invalid file name {:?}", path);
+            }
+
+            let content = std::fs::read_to_string(entry.path()).unwrap();
+            // println!("file: {}", content);
+            let mut company: Company = serde_yml::from_str(&content)
+                .expect(format!("Could not read {:?}", entry.path()).as_str());
+            company.filename = entry.path().to_str().unwrap().to_string();
+            companies.push(company);
+        });
+
+    companies
 }
