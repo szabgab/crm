@@ -127,10 +127,15 @@ fn show_meetups(args: &Cli, companies: Vec<crm::Company>) {
         return;
     }
     println!("Meetups:");
-    for company in companies {
-        for meetup in company.meetups {
-            println!("{} {:15} {}", meetup.date, meetup.group, company.name);
-        }
+    let mut meetups = companies
+        .iter()
+        .flat_map(|company| company.meetups.iter().map(move |meetup| (company, meetup)))
+        .collect::<Vec<(&crm::Company, &crm::Meetup)>>();
+
+    meetups.sort_by(|a, b| a.1.date.cmp(&b.1.date));
+
+    for (company, meetup) in meetups {
+        println!("{} {:15} {}", meetup.date, meetup.group, company.name);
     }
 }
 
