@@ -5,7 +5,7 @@ use clap::Parser;
 use google_contacts_csv::Record;
 use serde::Deserialize;
 
-use crm::{read_cm_data, read_companies};
+use crm::{read_companies, read_people};
 
 #[derive(Parser)]
 struct Cli {
@@ -54,7 +54,7 @@ fn main() {
 
     let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
     let _companies = read_companies(config.cm.as_str());
-    let people = read_cm_data(config.cm.as_str());
+    let people = read_people(config.cm.as_str());
     // for company in companies {
     //     println!("Companies: {company:?}");
     // }

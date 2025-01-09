@@ -108,9 +108,10 @@ fn get_default_todo() -> Vec<Todo> {
     vec![]
 }
 
-pub fn read_cm_data(path: &str) -> Vec<Person> {
+pub fn read_people(path: &str) -> Vec<Person> {
     let mut people = vec![];
     let path = std::path::PathBuf::from(path);
+    let re = regex::Regex::new(r"^[a-z-]+\.yaml$").unwrap();
     std::fs::read_dir(path.join("people"))
         .unwrap()
         .map(|entry| entry.unwrap())
@@ -128,6 +129,9 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
             if !path.ends_with(".yaml") {
                 panic!("Invalid file extension {:?}", entry.path());
             }
+            if !re.is_match(entry.file_name().to_str().unwrap()) {
+                panic!("Invalid file name {:?}", path);
+            }
 
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
@@ -143,7 +147,7 @@ pub fn read_cm_data(path: &str) -> Vec<Person> {
 pub fn read_companies(path: &str) -> Vec<Company> {
     let mut companies = vec![];
     let path = std::path::PathBuf::from(path);
-    let re = regex::Regex::new(r"^[a-z]+\.yaml$").unwrap();
+    let re = regex::Regex::new(r"^[a-z-]+\.yaml$").unwrap();
     std::fs::read_dir(path.join("companies"))
         .unwrap()
         .map(|entry| entry.unwrap())
