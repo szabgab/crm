@@ -110,9 +110,9 @@ fn get_default_todo() -> Vec<Todo> {
 
 pub fn read_people(path: &str) -> Vec<Person> {
     let mut people = vec![];
-    let path = std::path::PathBuf::from(path);
+    let path = std::path::PathBuf::from(path).join("people");
     let re = regex::Regex::new(r"^[a-z-]+\.yaml$").unwrap();
-    std::fs::read_dir(path.join("people"))
+    std::fs::read_dir(path)
         .unwrap()
         .map(|entry| entry.unwrap())
         .filter(|entry| entry.file_type().unwrap().is_file())
@@ -146,9 +146,9 @@ pub fn read_people(path: &str) -> Vec<Person> {
 
 pub fn read_companies(path: &str) -> Vec<Company> {
     let mut companies = vec![];
-    let path = std::path::PathBuf::from(path);
+    let path = std::path::PathBuf::from(path).join("companies");
     let re = regex::Regex::new(r"^[a-z-]+\.yaml$").unwrap();
-    std::fs::read_dir(path.join("companies"))
+    std::fs::read_dir(path)
         .unwrap()
         .map(|entry| entry.unwrap())
         .filter(|entry| entry.file_type().unwrap().is_file())
