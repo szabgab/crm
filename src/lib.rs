@@ -89,11 +89,20 @@ pub struct Person {
 
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
+pub struct Meetup {
+    pub date: String,
+    pub group: String,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct Company {
     #[serde(default = "get_empty_string")]
     pub filename: String,
     pub name: String,
     pub url: String,
+    pub comments: Option<String>,
+    pub meetups: Vec<Meetup>,
 }
 
 fn get_empty_string() -> String {

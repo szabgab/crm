@@ -14,6 +14,9 @@ struct Cli {
         help = "Show the todo items that have passed or are due in N days (default 1)"
     )]
     todo: Option<u8>,
+
+    #[arg(long, default_value_t = false)]
+    meetups: bool,
     //query: String,
 }
 
@@ -53,7 +56,7 @@ fn main() {
     //println!("now: {:?}", now.date_naive());
 
     let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
-    let _companies = read_companies(config.cm.as_str());
+    let companies = read_companies(config.cm.as_str());
     let people = read_people(config.cm.as_str());
     // for company in companies {
     //     println!("Companies: {company:?}");
@@ -115,7 +118,20 @@ fn main() {
     //     //}
     // }
 
+    show_meetups(&args, companies);
     show_todo(args, people);
+}
+
+fn show_meetups(args: &Cli, companies: Vec<crm::Company>) {
+    if !args.meetups {
+        return;
+    }
+    println!("Meetups:");
+    for company in companies {
+        for meetup in company.meetups {
+            println!("{} {:15} {}", meetup.date, meetup.group, company.name);
+        }
+    }
 }
 
 fn show_todo(args: Cli, people: Vec<crm::Person>) {
