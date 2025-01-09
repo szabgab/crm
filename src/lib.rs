@@ -39,7 +39,12 @@ pub enum Status {
 
 #[derive(Deserialize, Debug)]
 pub enum Country {
+    California,
+    Germany,
+    India,
     NewZealand,
+    Serbia,
+    Turkey,
 }
 
 #[derive(Deserialize, Debug)]
