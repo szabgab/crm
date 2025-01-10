@@ -42,6 +42,7 @@ pub enum Country {
     California,
     Germany,
     India,
+    Israel,
     NewZealand,
     Serbia,
     Turkey,
