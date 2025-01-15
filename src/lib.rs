@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
 pub enum Technology {
+    Elixir,
     GitHub,
     GitLab,
     JavaScript,
@@ -41,6 +42,7 @@ pub enum Status {
 pub enum Country {
     California,
     Germany,
+    Hungary,
     India,
     Israel,
     NewZealand,
