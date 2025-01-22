@@ -65,13 +65,13 @@ fn main() {
     for person in &people {
         //println!("{:?}:", person);
         for event in &person.events {
-            let date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
-                format!(
-                    "Could not parse date '{}' of '{}'",
-                    event.date, person.filename
-                )
-                .as_str(),
-            );
+            let date =
+                chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").unwrap_or_else(|err| {
+                    panic!(
+                        "{err}: Could not parse date '{}' of '{}'",
+                        event.date, person.filename
+                    )
+                });
             //println!("date: {:?}", date);
             if date.cmp(&now.date_naive()) == std::cmp::Ordering::Greater {
                 panic!(
@@ -85,9 +85,13 @@ fn main() {
             //println!("{:?}", event);
         }
         for event in &person.todo {
-            let _date = chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").expect(
-                format!("Could not parse date '{}' of {}", event.date, person.name).as_str(),
-            );
+            let _date =
+                chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").unwrap_or_else(|err| {
+                    panic!(
+                        "{err}. Could not parse date '{}' of {}",
+                        event.date, person.name
+                    )
+                });
             //println!("date: {:?}", date);
             // It is ok to have overdue todo items, we don't have to panic.
             // if date.cmp(&now.date_naive()) == std::cmp::Ordering::Less {

@@ -150,7 +150,7 @@ pub fn read_people(path: &str) -> Vec<Person> {
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
             let mut person: Person = serde_yml::from_str(&content)
-                .expect(format!("Could not read {:?}", entry.path()).as_str());
+                .unwrap_or_else(|err| panic!("{err}: Could not read {:?}", entry.path()));
             person.filename = entry.path().to_str().unwrap().to_string();
             people.push(person);
         });
@@ -186,7 +186,7 @@ pub fn read_companies(path: &str) -> Vec<Company> {
             let content = std::fs::read_to_string(entry.path()).unwrap();
             // println!("file: {}", content);
             let mut company: Company = serde_yml::from_str(&content)
-                .expect(format!("Could not read {:?}", entry.path()).as_str());
+                .unwrap_or_else(|err| panic!("{err}: Could not read {:?}", entry.path()));
             company.filename = entry.path().to_str().unwrap().to_string();
             companies.push(company);
         });
