@@ -25,6 +25,7 @@ pub enum Language {
     German,
     Hebrew,
     Hungarian,
+    Italian,
     Ladino,
     Spanish,
 }
@@ -45,6 +46,7 @@ pub enum Country {
     Hungary,
     India,
     Israel,
+    Italy,
     NewZealand,
     Serbia,
     TheNetherlands,
