@@ -27,6 +27,8 @@ pub enum Language {
     Hungarian,
     Italian,
     Ladino,
+    Polish,
+    Portuguese,
     Spanish,
 }
 
@@ -40,17 +42,31 @@ pub enum Status {
 }
 
 #[derive(Deserialize, Debug)]
-pub enum Country {
+pub enum City {
+    London,
+}
+
+#[derive(Deserialize, Debug)]
+pub enum State {
     California,
+}
+
+#[derive(Deserialize, Debug)]
+pub enum Country {
+    Canada,
     Germany,
     Hungary,
     India,
     Israel,
     Italy,
     NewZealand,
+    Poland,
+    Portugal,
     Serbia,
     TheNetherlands,
     Turkey,
+    UK,
+    USA,
 }
 
 #[derive(Deserialize, Debug)]
@@ -74,6 +90,8 @@ pub struct Person {
     pub filename: String,
     pub name: String,
     pub title: Option<String>,
+    pub city: Option<City>,
+    pub state: Option<State>,
     pub country: Option<Country>,
     pub company: Option<String>,
     pub home: Option<String>,
@@ -150,7 +168,7 @@ pub fn read_people(path: &str) -> Vec<Person> {
             }
 
             let content = std::fs::read_to_string(entry.path()).unwrap();
-            // println!("file: {}", content);
+            // println!("file: {}", content);=
             let mut person: Person = serde_yml::from_str(&content)
                 .unwrap_or_else(|err| panic!("{err}: Could not read {:?}", entry.path()));
             person.filename = entry.path().to_str().unwrap().to_string();
