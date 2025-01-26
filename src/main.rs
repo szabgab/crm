@@ -46,7 +46,12 @@ fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Erro
 }
 fn main() {
     let args = Cli::parse();
-    let config_file = "config.toml";
+
+    let bd = directories::BaseDirs::new().unwrap();
+    let home_dir = bd.home_dir();
+
+    let config_file = home_dir.join(".crm.toml");
+    // println!("config_file: {:?}", config_file);
     let config_str = std::fs::read_to_string(config_file).unwrap();
     let config: Config = toml::from_str(&config_str).unwrap();
 
