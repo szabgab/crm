@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crm::{read_companies, read_people};
 
 #[derive(Parser)]
+#[command(version)]
 struct Cli {
     #[arg(
         long,
