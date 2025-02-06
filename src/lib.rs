@@ -46,11 +46,13 @@ pub enum Status {
 pub enum City {
     Boston,
     London,
+    Nuremberg,
     Zagreb,
 }
 
 #[derive(Deserialize, Debug)]
 pub enum State {
+    Bavaria,
     California,
 }
 
