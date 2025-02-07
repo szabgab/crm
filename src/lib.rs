@@ -65,6 +65,7 @@ pub enum Country {
     India,
     Israel,
     Italy,
+    Japan,
     NewZealand,
     Poland,
     Portugal,
