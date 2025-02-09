@@ -45,8 +45,10 @@ pub enum Status {
 #[derive(Deserialize, Debug)]
 pub enum City {
     Boston,
+    Dubai,
     London,
     Nuremberg,
+    SanFrancisco,
     Zagreb,
 }
 
@@ -58,23 +60,35 @@ pub enum State {
 
 #[derive(Deserialize, Debug)]
 pub enum Country {
+    Austria,
+    Australia,
+    Belgium,
     Canada,
     Croatia,
+    CzechRepublic,
+    Denmark,
+    Egypt,
+    France,
     Germany,
     Hungary,
     India,
     Israel,
     Italy,
     Japan,
+    Jordan,
+    Mexico,
     NewZealand,
+    Norway,
     Poland,
     Portugal,
     Serbia,
     SouthAfrica,
     SouthKorea,
+    Sweden,
     TheNetherlands,
     Turkey,
     UK,
+    UAE,
     USA,
 }
 
