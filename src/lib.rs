@@ -4,6 +4,7 @@ use serde::Deserialize;
 pub enum Technology {
     Cpp,
     Elixir,
+    Git,
     GitHub,
     GitLab,
     JavaScript,
