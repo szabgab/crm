@@ -81,10 +81,10 @@ fn main() {
             //println!("date: {:?}", date);
             if date.cmp(&now.date_naive()) == std::cmp::Ordering::Greater {
                 panic!(
-                    "There is an event date {:?} < {:?} in the future for {}",
+                    "There is an event date {:?} < {:?} in the future in file {}",
                     date,
                     now.date_naive(),
-                    person.name
+                    person.filename
                 );
             }
             //event.date
