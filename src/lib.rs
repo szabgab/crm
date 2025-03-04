@@ -10,6 +10,7 @@ pub enum Technology {
     JavaScript,
     Perl,
     Python,
+    Raku,
     Ruby,
     Rust,
     TypeScript,
