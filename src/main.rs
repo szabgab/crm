@@ -45,7 +45,7 @@ fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Erro
     }
     Ok(records)
 }
-fn main() {
+fn main() -> anyhow::Result<()> {
     let args = Cli::parse();
 
     let bd = directories::BaseDirs::new().unwrap();
@@ -63,7 +63,7 @@ fn main() {
 
     let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
     let companies = read_companies(config.cm.as_str());
-    let people = read_people(config.cm.as_str());
+    let people = read_people(config.cm.as_str())?;
     // for company in companies {
     //     println!("Companies: {company:?}");
     // }
@@ -130,6 +130,8 @@ fn main() {
 
     show_meetups(&args, companies);
     show_todo(args, people);
+
+    Ok(())
 }
 
 fn show_meetups(args: &Cli, companies: Vec<crm::Company>) {

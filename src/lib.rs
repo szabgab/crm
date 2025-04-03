@@ -167,40 +167,42 @@ fn get_default_todo() -> Vec<Todo> {
     vec![]
 }
 
-pub fn read_people(path: &str) -> Vec<Person> {
+pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
     let mut people = vec![];
     let path = std::path::PathBuf::from(path).join("people");
-    let re = regex::Regex::new(r"^[a-z-]+\.yaml$").unwrap();
-    std::fs::read_dir(path)
-        .unwrap()
-        .map(|entry| entry.unwrap())
-        .filter(|entry| entry.file_type().unwrap().is_file())
-        .for_each(|entry| {
-            // TODO verify that we have actual values in the name and other fields and not just the field.
-            let path = entry.path();
-            let path = path.to_str().unwrap();
-            if path.ends_with("skeleton.yaml") {
-                return;
-            }
-            if path.ends_with(".swp") {
-                return;
-            }
-            if !path.ends_with(".yaml") {
-                panic!("Invalid file extension {:?}", entry.path());
-            }
-            if !re.is_match(entry.file_name().to_str().unwrap()) {
-                panic!("Invalid file name {:?}", path);
-            }
+    let re = regex::Regex::new(r"^[a-z-]+\.yaml$")?;
+    for entry in std::fs::read_dir(path)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let path_str = path
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid path"))?;
+        if path_str.ends_with("skeleton.yaml") || path_str.ends_with(".swp") {
+            continue;
+        }
+        if !path_str.ends_with(".yaml") {
+            return Err(anyhow::anyhow!("Invalid file extension {:?}", path));
+        }
+        if !re.is_match(
+            entry
+                .file_name()
+                .to_str()
+                .ok_or_else(|| anyhow::anyhow!("Invalid file name"))?,
+        ) {
+            return Err(anyhow::anyhow!("Invalid file name {:?}", path));
+        }
 
-            let content = std::fs::read_to_string(entry.path()).unwrap();
-            // println!("file: {}", content);=
-            let mut person: Person = serde_yml::from_str(&content)
-                .unwrap_or_else(|err| panic!("{err}: Could not read {:?}", entry.path()));
-            person.filename = entry.path().to_str().unwrap().to_string();
-            people.push(person);
-        });
+        let content = std::fs::read_to_string(&path)?;
+        let mut person: Person =
+            serde_yml::from_str(&content).map_err(|err| anyhow::anyhow!("in {path:?} {err}"))?;
+        person.filename = path_str.to_string();
+        people.push(person);
+    }
 
-    people
+    Ok(people)
 }
 
 pub fn read_companies(path: &str) -> Vec<Company> {
