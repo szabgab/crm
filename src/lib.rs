@@ -3,6 +3,7 @@ use serde::Deserialize;
 #[derive(Deserialize, Debug)]
 pub enum Technology {
     Cpp,
+    DotNet,
     Elixir,
     Git,
     GitHub,
@@ -48,7 +49,9 @@ pub enum Status {
 pub enum City {
     Boston,
     Dubai,
+    Knightdale,
     London,
+    Munich,
     Nuremberg,
     SanFrancisco,
     Zagreb,
@@ -58,6 +61,9 @@ pub enum City {
 pub enum State {
     Bavaria,
     California,
+
+    #[serde(rename = "North Carolina")]
+    NorthCarolina,
 }
 
 #[derive(Deserialize, Debug)]
