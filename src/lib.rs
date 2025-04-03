@@ -53,6 +53,7 @@ pub enum City {
     London,
     Munich,
     Nuremberg,
+    #[serde(rename = "San Francisco")]
     SanFrancisco,
     Zagreb,
 }
@@ -73,6 +74,7 @@ pub enum Country {
     Belgium,
     Canada,
     Croatia,
+    #[serde(rename = "Czech Republic")]
     CzechRepublic,
     Denmark,
     Egypt,
@@ -85,14 +87,18 @@ pub enum Country {
     Japan,
     Jordan,
     Mexico,
+    #[serde(rename = "New Zealand")]
     NewZealand,
     Norway,
     Poland,
     Portugal,
     Serbia,
+    #[serde(rename = "South Africa")]
     SouthAfrica,
+    #[serde(rename = "South Korea")]
     SouthKorea,
     Sweden,
+    #[serde(rename = "The Netherlands")]
     TheNetherlands,
     Turkey,
     UK,
