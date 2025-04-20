@@ -98,6 +98,7 @@ pub enum Country {
     #[serde(rename = "South Korea")]
     SouthKorea,
     Sweden,
+    Taiwan,
     #[serde(rename = "The Netherlands")]
     TheNetherlands,
     Turkey,
