@@ -48,6 +48,7 @@ pub enum Status {
 #[derive(Deserialize, Debug)]
 pub enum City {
     Boston,
+    Calgary,
     Dubai,
     Knightdale,
     London,
@@ -55,6 +56,7 @@ pub enum City {
     Nuremberg,
     #[serde(rename = "San Francisco")]
     SanFrancisco,
+    Tokyo,
     Zagreb,
 }
 
@@ -62,6 +64,7 @@ pub enum City {
 pub enum State {
     Bavaria,
     California,
+    England,
 
     #[serde(rename = "North Carolina")]
     NorthCarolina,
