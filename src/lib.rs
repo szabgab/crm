@@ -54,6 +54,7 @@ pub enum City {
     Knightdale,
     London,
     Milan,
+    Modiin,
     Munich,
     #[serde(rename = "New York")]
     NewYork,
