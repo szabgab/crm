@@ -51,6 +51,7 @@ pub enum Status {
 pub enum City {
     Berlin,
     Boston,
+    Boulder,
     Calgary,
     Dubai,
     Knightdale,
