@@ -21,6 +21,7 @@ pub enum Technology {
 pub enum Relationship {
     Hosting,
     Speaker,
+    Sponsor,
 }
 
 #[derive(Deserialize, Debug)]
