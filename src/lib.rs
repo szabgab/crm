@@ -64,6 +64,7 @@ pub enum City {
     Nuremberg,
     #[serde(rename = "San Francisco")]
     SanFrancisco,
+    Seattle,
     #[serde(rename = "Tel Aviv")]
     TelAviv,
     Tokyo,
@@ -72,16 +73,21 @@ pub enum City {
 
 #[derive(Deserialize, Debug)]
 pub enum State {
+    // Germany
     Bavaria,
-    California,
-    Colorado,
+
+    // UK
     England,
 
+    // USA
+    California,
+    Colorado,
+    Florida,
     #[serde(rename = "New York")]
     NewYork,
-
     #[serde(rename = "North Carolina")]
     NorthCarolina,
+    Washington,
 }
 
 #[derive(Deserialize, Debug)]
@@ -93,6 +99,7 @@ pub enum Country {
     Croatia,
     #[serde(rename = "Czech Republic")]
     CzechRepublic,
+    Cyprus,
     Denmark,
     Egypt,
     France,
@@ -229,6 +236,9 @@ pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
         let mut person: Person =
             serde_yml::from_str(&content).map_err(|err| anyhow::anyhow!("in {path:?} {err}"))?;
         person.filename = path_str.to_string();
+        if person.country.is_none() {
+            return Err(anyhow::anyhow!("Missing country for file name {:?}", path));
+        }
         people.push(person);
     }
 
