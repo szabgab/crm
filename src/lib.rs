@@ -28,6 +28,7 @@ pub enum Relationship {
 pub enum Language {
     Arabic,
     English,
+    French,
     German,
     Hebrew,
     Hungarian,
@@ -64,6 +65,7 @@ pub enum City {
     #[serde(rename = "New York")]
     NewYork,
     Nuremberg,
+    Paris,
     #[serde(rename = "San Francisco")]
     SanFrancisco,
     Seattle,
