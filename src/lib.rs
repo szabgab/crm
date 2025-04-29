@@ -56,6 +56,7 @@ pub enum City {
     Boulder,
     Budapest,
     Calgary,
+    Delft,
     Dubai,
     Knightdale,
     London,
@@ -71,6 +72,8 @@ pub enum City {
     Seattle,
     #[serde(rename = "Tel Aviv")]
     TelAviv,
+    #[serde(rename = "The Hague")]
+    TheHague,
     Tokyo,
     Vienna,
     Zagreb,
