@@ -70,6 +70,7 @@ pub enum City {
     #[serde(rename = "San Francisco")]
     SanFrancisco,
     Seattle,
+    Stockholm,
     #[serde(rename = "Tel Aviv")]
     TelAviv,
     #[serde(rename = "The Hague")]
