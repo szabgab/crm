@@ -8,12 +8,14 @@ pub enum Technology {
     Git,
     GitHub,
     GitLab,
+    Golang,
     JavaScript,
     Perl,
     Python,
     Raku,
     Ruby,
     Rust,
+    Scala,
     TypeScript,
 }
 
