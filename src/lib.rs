@@ -61,6 +61,7 @@ pub enum City {
     Cracow,
     Delft,
     Dubai,
+    Haifa,
     Knightdale,
     Lisbon,
     London,
