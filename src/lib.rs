@@ -135,6 +135,7 @@ pub enum Country {
     Poland,
     Portugal,
     Serbia,
+    Slovenia,
     #[serde(rename = "South Africa")]
     SouthAfrica,
     #[serde(rename = "South Korea")]
