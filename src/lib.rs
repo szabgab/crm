@@ -52,6 +52,7 @@ pub enum Status {
 
 #[derive(Deserialize, Debug)]
 pub enum City {
+    Austin,
     Barcelona,
     Berlin,
     Boston,
@@ -102,6 +103,7 @@ pub enum State {
     NewYork,
     #[serde(rename = "North Carolina")]
     NorthCarolina,
+    Texas,
     Washington,
 }
 
