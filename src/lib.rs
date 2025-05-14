@@ -153,9 +153,19 @@ pub enum Country {
 }
 
 #[derive(Deserialize, Debug)]
+pub enum Channel {
+    Email,
+    LinkedIn,
+    Phone,
+    Zoom,
+    WhatsApp,
+}
+
+#[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
     pub date: String,
+    pub how: Option<Channel>,
     pub text: String,
 }
 
