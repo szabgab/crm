@@ -173,6 +173,7 @@ pub struct Event {
 #[serde(deny_unknown_fields)]
 pub struct Todo {
     pub date: String,
+    pub how: Option<Channel>,
     pub text: String,
 }
 
