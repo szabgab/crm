@@ -53,6 +53,7 @@ pub enum Status {
 
 #[derive(Deserialize, Debug)]
 pub enum City {
+    Aarhus,
     Austin,
     Barcelona,
     Berlin,
@@ -115,6 +116,7 @@ pub enum Country {
     Australia,
     Belgium,
     Canada,
+    Colombia,
     Croatia,
     #[serde(rename = "Czech Republic")]
     CzechRepublic,
@@ -129,10 +131,12 @@ pub enum Country {
     Italy,
     Japan,
     Jordan,
+    Luxembourg,
     Mexico,
     #[serde(rename = "New Zealand")]
     NewZealand,
     Norway,
+    Philippines,
     Poland,
     Portugal,
     Serbia,
@@ -143,6 +147,7 @@ pub enum Country {
     SouthKorea,
     Spain,
     Sweden,
+    Switzerland,
     Taiwan,
     #[serde(rename = "The Netherlands")]
     TheNetherlands,
