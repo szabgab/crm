@@ -162,6 +162,8 @@ pub enum Channel {
     Email,
     LinkedIn,
     Phone,
+    Teams,
+    Telegram,
     Zoom,
     WhatsApp,
 }
