@@ -9,6 +9,7 @@ pub enum Technology {
     GitHub,
     GitLab,
     Golang,
+    Java,
     JavaScript,
     Perl,
     Python,
@@ -17,6 +18,7 @@ pub enum Technology {
     Rust,
     Scala,
     TypeScript,
+    Web3,
 }
 
 #[derive(Deserialize, Debug)]
@@ -131,6 +133,7 @@ pub enum Country {
     Italy,
     Japan,
     Jordan,
+    Kazakhstan,
     Luxembourg,
     Mexico,
     #[serde(rename = "New Zealand")]
@@ -161,6 +164,7 @@ pub enum Country {
 pub enum Channel {
     Email,
     LinkedIn,
+    Meetup,
     Phone,
     Teams,
     Telegram,
