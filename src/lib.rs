@@ -70,6 +70,7 @@ pub enum City {
     Knightdale,
     Lisbon,
     London,
+    Madrid,
     Milan,
     Modiin,
     Munich,
