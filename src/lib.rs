@@ -163,6 +163,7 @@ pub enum Country {
 
 #[derive(Deserialize, Debug)]
 pub enum Channel {
+    Conference,
     Email,
     LinkedIn,
     Meetup,
