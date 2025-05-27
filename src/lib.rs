@@ -139,6 +139,7 @@ pub enum Country {
     Mexico,
     #[serde(rename = "New Zealand")]
     NewZealand,
+    Nigeria,
     Norway,
     Philippines,
     Poland,
