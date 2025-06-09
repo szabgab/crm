@@ -26,6 +26,7 @@ pub enum Relationship {
     Client,
     Friend,
     Hosting,
+    Organizer,
     Speaker,
     Sponsor,
 }
