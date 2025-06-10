@@ -120,6 +120,7 @@ pub enum Country {
     Austria,
     Australia,
     Belgium,
+    Brazil,
     Canada,
     Colombia,
     Croatia,
@@ -132,6 +133,7 @@ pub enum Country {
     Germany,
     Hungary,
     India,
+    Ireland,
     Israel,
     Italy,
     Japan,
@@ -159,6 +161,7 @@ pub enum Country {
     #[serde(rename = "The Netherlands")]
     TheNetherlands,
     Turkey,
+    Uruguay,
     UK,
     UAE,
     USA,
