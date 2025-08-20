@@ -69,6 +69,7 @@ pub enum City {
     Delft,
     Dubai,
     Haifa,
+    Herzeliya,
     Knightdale,
     Lisbon,
     London,
