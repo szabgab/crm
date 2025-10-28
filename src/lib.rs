@@ -11,6 +11,7 @@ pub enum Technology {
     Golang,
     Java,
     JavaScript,
+    NodeJS,
     Perl,
     Python,
     Raku,
