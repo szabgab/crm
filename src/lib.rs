@@ -31,6 +31,7 @@ pub enum Relationship {
     Organizer,
     Speaker,
     Sponsor,
+    Student,
 }
 
 #[derive(Deserialize, Debug)]
