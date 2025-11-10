@@ -177,6 +177,7 @@ pub enum Channel {
     Course,
     Email,
     LinkedIn,
+    Meeting,
     Meetup,
     Phone,
     Teams,
