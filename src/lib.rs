@@ -83,6 +83,7 @@ pub enum City {
     #[serde(rename = "New York")]
     NewYork,
     Nuremberg,
+    Oranjestad,
     Paris,
     #[serde(rename = "San Francisco")]
     SanFrancisco,
@@ -121,6 +122,7 @@ pub enum State {
 #[derive(Deserialize, Debug)]
 pub enum Country {
     Argentina,
+    Aruba,
     Austria,
     Australia,
     Belgium,
