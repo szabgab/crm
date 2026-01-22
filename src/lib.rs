@@ -127,6 +127,7 @@ pub enum Country {
     Austria,
     Australia,
     Belgium,
+    Bolivia,
     Brazil,
     Bulgaria,
     Canada,
