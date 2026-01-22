@@ -47,6 +47,7 @@ pub enum Language {
     Polish,
     Portuguese,
     Spanish,
+    Turkish,
 }
 
 #[derive(Deserialize, Debug)]
@@ -127,6 +128,7 @@ pub enum Country {
     Australia,
     Belgium,
     Brazil,
+    Bulgaria,
     Canada,
     Colombia,
     Croatia,
