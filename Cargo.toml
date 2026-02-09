@@ -13,4 +13,4 @@ google-contacts-csv = "0.1.0"
 regex = "1.11.1"
 serde = { version = "1.0.216", features = ["derive"] }
 serde_yml = "0.0.12"
-toml = "0.8.19"
+toml = "0.9.11"
