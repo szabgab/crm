@@ -157,6 +157,7 @@ pub enum Country {
     NewZealand,
     Nigeria,
     Norway,
+    Pakistan,
     Philippines,
     Poland,
     Portugal,
