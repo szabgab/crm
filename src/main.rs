@@ -27,7 +27,7 @@ struct Cli {
 #[derive(Deserialize, Debug)]
 #[allow(dead_code)]
 struct Config {
-    google_contacts: String,
+    //google_contacts: String,
     cm: String,
 }
 
@@ -61,7 +61,7 @@ fn main() -> anyhow::Result<()> {
     let now = chrono::Local::now();
     //println!("now: {:?}", now.date_naive());
 
-    let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
+    //let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
     let companies = read_companies(config.cm.as_str());
     let people = read_people(config.cm.as_str())?;
     // for company in companies {
