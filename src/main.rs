@@ -31,6 +31,7 @@ struct Config {
     cm: String,
 }
 
+#[allow(dead_code)]
 fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Error>> {
     let mut records: Vec<Record> = vec![];
     match File::open(filepath) {
