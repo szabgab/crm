@@ -156,6 +156,8 @@ pub enum Country {
     #[serde(rename = "New Zealand")]
     NewZealand,
     Nigeria,
+    #[serde(rename = "North Macedonia")]
+    NorthMacedonia,
     Norway,
     Pakistan,
     Philippines,
