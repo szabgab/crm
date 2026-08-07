@@ -140,6 +140,7 @@ pub enum Country {
     Egypt,
     Estonia,
     France,
+    Georgia,
     Germany,
     Greece,
     Hungary,
