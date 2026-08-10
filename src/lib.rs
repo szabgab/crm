@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
 pub enum Technology {
+    AI,
     Cpp,
     DotNet,
     Elixir,
@@ -13,6 +14,7 @@ pub enum Technology {
     JavaScript,
     NodeJS,
     Perl,
+    Postgres,
     Python,
     Raku,
     Ruby,
