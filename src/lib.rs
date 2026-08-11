@@ -14,6 +14,7 @@ pub enum Technology {
     JavaScript,
     NodeJS,
     Perl,
+    PHP,
     Postgres,
     Python,
     Raku,
