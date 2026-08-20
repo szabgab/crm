@@ -200,6 +200,7 @@ pub enum Channel {
     Phone,
     Teams,
     Telegram,
+    Twitter,
     Zoom,
     WhatsApp,
 }
