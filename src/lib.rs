@@ -22,6 +22,7 @@ pub enum Technology {
     Rust,
     Scala,
     TypeScript,
+    Zig,
     Web3,
 }
 
