@@ -4,8 +4,10 @@ use serde::Deserialize;
 pub enum Technology {
     AI,
     Cpp,
+    Dart,
     DotNet,
     Elixir,
+    Flutter,
     Git,
     GitHub,
     GitLab,
