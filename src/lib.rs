@@ -93,6 +93,7 @@ pub enum City {
     Nuremberg,
     Oranjestad,
     Paris,
+    Portland,
     #[serde(rename = "San Francisco")]
     SanFrancisco,
     Seattle,
@@ -123,6 +124,7 @@ pub enum State {
     NewYork,
     #[serde(rename = "North Carolina")]
     NorthCarolina,
+    Oregon,
     Texas,
     Washington,
 }
