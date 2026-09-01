@@ -132,6 +132,7 @@ pub enum State {
 #[derive(Deserialize, Debug)]
 pub enum Country {
     Argentina,
+    Armenia,
     Aruba,
     Austria,
     Australia,
