@@ -156,7 +156,7 @@ fn show_todo(args: Cli, people: Vec<crm::Person>) {
     if let Some(todo_days) = args.todo {
         let now = chrono::Local::now();
         // add 1 day to include today
-        let end_date = now + chrono::Duration::days(todo_days as i64 + args.todo.unwrap() as i64);
+        let end_date = now + chrono::Duration::days(todo_days as i64);
         dbg!(end_date);
         let end_date_str = &end_date.date_naive().to_string().replace("-", ".");
         let mut todos = vec![];
