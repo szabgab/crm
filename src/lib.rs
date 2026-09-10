@@ -151,6 +151,7 @@ pub enum Country {
     Denmark,
     Egypt,
     Estonia,
+    Finland,
     France,
     Georgia,
     Germany,
