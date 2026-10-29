@@ -142,7 +142,9 @@ pub enum Country {
     Bolivia,
     Brazil,
     Bulgaria,
+    Cambodia,
     Canada,
+    China,
     Colombia,
     Croatia,
     #[serde(rename = "Czech Republic")]
@@ -167,8 +169,11 @@ pub enum Country {
     Kazakhstan,
     Kenya,
     Korea,
+    Laos,
     Luxembourg,
+    Malaysia,
     Mexico,
+    Nepal,
     #[serde(rename = "New Zealand")]
     NewZealand,
     Nigeria,
@@ -198,6 +203,7 @@ pub enum Country {
     UK,
     UAE,
     USA,
+    Vietnam,
 }
 
 #[derive(Deserialize, Debug)]
