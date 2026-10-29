@@ -211,6 +211,7 @@ pub enum Channel {
     Conference,
     Course,
     Email,
+    Facebook,
     LinkedIn,
     Meeting,
     Meetup,
