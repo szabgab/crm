@@ -44,13 +44,18 @@ pub enum Relationship {
 #[derive(Deserialize, Debug)]
 pub enum Language {
     Arabic,
+    Chinese,
+    Dutch,
     English,
     French,
     German,
     Hebrew,
     Hungarian,
     Italian,
+    Japanese,
+    Korean,
     Ladino,
+    Persian,
     Polish,
     Portuguese,
     Spanish,
