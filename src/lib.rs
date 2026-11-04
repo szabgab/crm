@@ -4,6 +4,7 @@ use serde::Deserialize;
 pub enum Technology {
     AI,
     Android,
+    Clojure,
     Cpp,
     Dart,
     DotNet,
