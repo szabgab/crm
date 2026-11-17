@@ -164,6 +164,8 @@ pub enum Country {
     Georgia,
     Germany,
     Greece,
+    #[serde(rename = "Hong Kong")]
+    HongKong,
     Hungary,
     India,
     Indonesia,
