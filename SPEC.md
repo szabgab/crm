@@ -1,0 +1,169 @@
+# CRM Project Specification
+
+## Overview
+
+`crm` is a command-line Customer Relationship Management (CRM) tool written in Rust. It reads YAML data files for people and companies from a local directory configured via `~/.crm.toml`, validates their structure and dates, and provides CLI options to list upcoming/overdue TODO items and company-hosted meetups.
+
+---
+
+## Configuration
+
+The application reads its configuration from a TOML file located in the user's home directory at `~/.crm.toml` (resolved via `directories::BaseDirs`).
+
+### Configuration Schema (`Config`)
+
+| Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `cm` | `String` | Yes | Path to the base directory holding the CRM data subdirectories (`people/` and `companies/`). |
+
+Example `~/.crm.toml`:
+```toml
+cm = "/path/to/notes/cm"
+```
+
+---
+
+## Directory Structure & File Naming Rules
+
+Under the directory specified by `cm`, the application expects two subdirectories:
+
+1. `<cm>/people/` — Contains YAML files describing individual contacts (`Person`).
+2. `<cm>/companies/` — Contains YAML files describing organizations (`Company`).
+
+### File Filtering & Validation Rules
+For both `people/` and `companies/` directories:
+- Non-file entries (such as subdirectories) are ignored.
+- Files ending with `skeleton.yaml` or `.swp` are ignored.
+- All other files **must** have the `.yaml` extension; otherwise, the program returns an error (`read_people`) or panics (`read_companies`).
+- File names **must** match the regular expression `^[a-z-]+\.yaml$` (only lowercase ASCII letters and hyphens before `.yaml`). Any non-matching file name causes an error (`read_people`) or panic (`read_companies`).
+- All YAML structures use `#[serde(deny_unknown_fields)]`, meaning any unrecognized key in a YAML file will cause deserialization to fail.
+
+---
+
+## Data Models
+
+### 1. Person (`<cm>/people/*.yaml`)
+
+Represents an individual contact in the CRM.
+
+| Field | YAML Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `filename` | `String` | No | `""` (populated after load) | Overwritten at runtime with the full path to the YAML file. |
+| `name` | `String` | Yes | — | Full name of the person. |
+| `title` | `String` | No | `None` | Job title or role. |
+| `city` | `City` (Enum) | No | `None` | City of residence/work. |
+| `state` | `State` (Enum) | No | `None` | State/province of residence/work. |
+| `country` | `Country` (Enum) | **Yes*** | `None` | Country of residence/work. (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.) |
+| `company` | `String` | No | `None` | Associated company name. |
+| `home` | `String` | No | `None` | Personal website or homepage URL. |
+| `linkedin` | `String` | Yes | — | LinkedIn profile URL or identifier. |
+| `github` | `String` | No | `None` | GitHub username or URL. |
+| `gitlab` | `String` | No | `None` | GitLab username or URL. |
+| `crates` | `String` | No | `None` | crates.io profile/username. |
+| `technologies` | `Vec<Technology>` | Yes | — | List of technologies associated with the person. |
+| `relationships` | `Vec<Relationship>` | No | `None` | List of relationship types with the user. |
+| `status` | `Status` (Enum) | Yes | — | Current contact status. |
+| `languages` | `Vec<Language>` | No | `[]` | Spoken/written languages. |
+| `todo` | `Vec<Todo>` | No | `[]` | Scheduled follow-ups or tasks for this person. |
+| `events` | `Vec<Event>` | Yes | — | Log of past interactions/events with this person. |
+| `comment` | `String` | No | `None` | Free-form notes or comments. |
+
+#### `Event` Structure
+Represents a past interaction with a person.
+- `date` (`String`, required): Date of the event in `YYYY.MM.DD` format (`%Y.%m.%d`). Must not be in the future relative to the current local date.
+- `how` (`Option<Channel>`, optional): Communication channel used.
+- `text` (`String`, required): Description of the interaction.
+
+#### `Todo` Structure
+Represents an action item or follow-up associated with a person.
+- `date` (`String`, required): Due date in `YYYY.MM.DD` format (`%Y.%m.%d`). Overdue dates (in the past) are permitted.
+- `how` (`Option<Channel>`, optional): Planned communication channel.
+- `text` (`String`, required): Description of the task.
+
+---
+
+### 2. Company (`<cm>/companies/*.yaml`)
+
+Represents an organization or company in the CRM.
+
+| Field | YAML Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `filename` | `String` | No | `""` (populated after load) | Overwritten at runtime with the full path to the YAML file. |
+| `name` | `String` | Yes | — | Name of the company. |
+| `url` | `String` | Yes | — | Website URL of the company. |
+| `address` | `String` | No | `None` | Physical address of the company. |
+| `comments` | `String` | No | `None` | Free-form notes or comments. |
+| `meetups` | `Vec<Meetup>` | Yes | — | List of meetups associated with or hosted by the company. |
+
+#### `Meetup` Structure
+- `date` (`String`, required): Date of the meetup (sorted lexicographically when displayed).
+- `group` (`String`, required): Name of the meetup group.
+
+---
+
+## Enumerated Types
+
+All enums are deserialized strictly from their variant names unless renamed via `#[serde(rename = "...")]`.
+
+- **`Technology`**: `AI`, `Android`, `Clojure`, `Cpp`, `Dart`, `DotNet`, `Elixir`, `Flutter`, `Git`, `GitHub`, `GitLab`, `Golang`, `Java`, `JavaScript`, `NodeJS`, `Perl`, `PHP`, `Postgres`, `Python`, `Raku`, `Ruby`, `Rust`, `Scala`, `TypeScript`, `Zig`, `Web3`
+- **`Relationship`**: `Client`, `Family`, `Friend`, `Hosting`, `Organizer`, `Speaker`, `Sponsor`, `Student`
+- **`Language`**: `Arabic`, `Chinese`, `Dutch`, `English`, `French`, `German`, `Hebrew`, `Hungarian`, `Italian`, `Japanese`, `Korean`, `Ladino`, `Persian`, `Polish`, `Portuguese`, `Spanish`, `Turkish`
+- **`Status`**: `Active`, `Bad`, `Dormant`, `Scheduled`, `Waiting`
+- **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
+- **`City`**: `Aarhus`, `Austin`, `Barcelona`, `Berlin`, `Boston`, `Boulder`, `Budapest`, `Calgary`, `Cracow`, `Delft`, `Dubai`, `Haifa`, `Herzeliya`, `Knightdale`, `Lisbon`, `London`, `Madrid`, `Milan`, `Modiin`, `Munich`, `New York`, `Nuremberg`, `Oranjestad`, `Paris`, `Portland`, `San Francisco`, `Seattle`, `Split`, `Stockholm`, `Tel Aviv`, `The Hague`, `Tokyo`, `Vienna`, `Zagreb`
+- **`State`**:
+  - Germany: `Bavaria`
+  - UK: `England`
+  - USA: `California`, `Colorado`, `Florida`, `New York`, `North Carolina`, `Oregon`, `Texas`, `Washington`
+- **`Country`**: `Argentina`, `Armenia`, `Aruba`, `Austria`, `Australia`, `Azerbaijan`, `Bangladesh`, `Belgium`, `Bolivia`, `Brazil`, `Bulgaria`, `Cambodia`, `Canada`, `China`, `Colombia`, `Croatia`, `Czech Republic`, `Cyprus`, `Denmark`, `Egypt`, `Estonia`, `Finland`, `France`, `Georgia`, `Germany`, `Greece`, `Hong Kong`, `Hungary`, `India`, `Indonesia`, `Ireland`, `Israel`, `Italy`, `Japan`, `Jordan`, `Kazakhstan`, `Kenya`, `Korea`, `Laos`, `Luxembourg`, `Malaysia`, `Mexico`, `Nepal`, `New Zealand`, `Nigeria`, `North Macedonia`, `Norway`, `Pakistan`, `Philippines`, `Poland`, `Portugal`, `Russia`, `Serbia`, `Singapore`, `Slovenia`, `South Africa`, `South Korea`, `Spain`, `Sweden`, `Switzerland`, `Taiwan`, `Thailand`, `The Netherlands`, `Turkey`, `Uruguay`, `Ukraine`, `UK`, `UAE`, `USA`, `Vietnam`
+
+---
+
+## Runtime Validation
+
+On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records:
+
+1. **Event Dates**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
+   - If parsing fails, the application panics with the error, date string, and `person.filename`.
+   - If the parsed date is strictly greater than the current local date (`now.date_naive()`), the application panics indicating that an event date is in the future.
+2. **Todo Dates**: Every `event.date` in `person.todo` is parsed using the format `%Y.%m.%d`.
+   - If parsing fails, the application panics with the error, date string, and `person.name`.
+   - Past (overdue) dates are allowed.
+
+---
+
+## Command-Line Interface (CLI)
+
+The CLI is implemented with `clap` (`Parser` derive):
+
+| Flag / Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due within `N` days from now. |
+| `--meetups` | `bool` | `false` | List all meetups across all companies, sorted by date. |
+| `-V`, `--version` | Flag | — | Print version information. |
+| `-h`, `--help` | Flag | — | Print help information. |
+
+### Behavior of `--meetups`
+When `--meetups` is passed:
+1. Collects all `(Company, Meetup)` pairs from the loaded companies.
+2. Sorts them in ascending order by `meetup.date` (lexicographical string comparison).
+3. Prints a header `Meetups:` followed by each entry formatted as:
+   ```text
+   <meetup.date> <meetup.group (15-char padded)> <company.name>
+   ```
+
+### Behavior of `--todo <N>`
+When `--todo <N>` is passed:
+1. Computes `end_date = Local::now() + Duration::days(N as i64)` (prints `end_date` to stderr via `dbg!`) and formats its date as `YYYY.MM.DD`.
+2. Collects all `(Todo, person.name)` pairs across all loaded people.
+3. Sorts the items in ascending order by `todo.date` (lexicographical string comparison).
+4. Prints a header:
+   ```text
+   TODO items due in the next <N> days:
+   -----------------------------------
+   ```
+5. Iterates through the sorted TODO items and prints each item whose `date` is less than or equal to `end_date`:
+   ```text
+   <todo.date> <person.name (15-char padded)> <todo.text>
+   ```
+   Stops iterating as soon as an item's `date` is greater than `end_date`.
