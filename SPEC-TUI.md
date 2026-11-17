@@ -1,0 +1,202 @@
+# CRM Ratatui TUI Specification (`SPEC-TUI.md`)
+
+## 1. Overview
+
+This document specifies the terminal user interface (TUI) for the `crm` application, built with [`ratatui`](https://ratatui.rs/) and `crossterm`.
+
+The TUI allows users to:
+1. View all due and overdue TODO items (matching the `--todo` filter) in an interactive table.
+2. Navigate through items using the `Up`/`Down` keys, dynamically adjust the due-days window (`+`/`-`), and filter items via a live search bar (`/`).
+3. Press `Enter` on any item to open a full-screen **Person Detail & Edit View** with that TODO item focused.
+4. Edit any field of the `Person` record (including profile metadata, enum fields, `todo` items, and `events`), mark TODO items as completed (moving them to `events`), and automatically persist changes to the `.yaml` file when leaving edit mode.
+5. Create new person YAML files in `<cm>/people/` via an interactive form with automatic filename slug generation and validation.
+
+---
+
+## 2. CLI Integration
+
+The existing `Cli` struct in `src/main.rs` is extended with a `--tui` flag:
+
+| Flag / Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI. |
+| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due in `N` days. When combined with `--tui`, sets the initial `N`-day window (defaults to `1` if `--tui` is passed without `--todo`). |
+| `--meetups` | `bool` | `false` | Existing CLI flag to list company meetups (unchanged). |
+
+### Invocation Examples
+- `cargo run -- --tui` — Launches the TUI showing TODO items due within **1 day** (or overdue).
+- `cargo run -- --tui --todo 7` — Launches the TUI showing TODO items due within **7 days** (or overdue).
+- `cargo run -- --todo 7` — Runs the existing non-interactive CLI output (backward-compatible).
+
+---
+
+## 3. Architecture & Application State
+
+### Dependencies
+- `ratatui` — TUI rendering and widgets (`Table`, `List`, `Paragraph`, `Block`, `Layout`, `Clear`, `Popup`).
+- `crossterm` — Terminal backend (raw mode, alternate screen, keyboard event polling).
+- `serde` (`Serialize` derive added alongside `Deserialize` on `Person`, `Todo`, `Event`, and all enums in `src/lib.rs`).
+
+### Screen States
+The TUI operates as a full-screen view state machine with three primary screens:
+
+```mermaid
+stateDiagram-v2
+    [*] --> TodoListView
+    TodoListView --> PersonDetailView : Enter (open selected item's Person)
+    PersonDetailView --> TodoListView : Esc (return to list)
+    PersonDetailView --> FieldEditMode : Enter / e (edit focused field or item)
+    FieldEditMode --> PersonDetailView : Enter / Esc (validates & saves to YAML)
+    TodoListView --> NewPersonView : n (create new person file)
+    NewPersonView --> TodoListView : Save / Cancel (Esc)
+    TodoListView --> [*] : q / Esc
+```
+
+---
+
+## 4. Screen 1: Main TODO List View (`TodoListView`)
+
+### Data & Filtering
+- Each row in the list represents a single **due or overdue TODO item** across all loaded `Person` records where:
+  ```text
+  todo.date <= (Local::now() + Duration::days(todo_days as i64)).format("%Y.%m.%d")
+  ```
+- Items are sorted in ascending chronological order by `todo.date` (overdue items first, then items due soonest).
+- When a search query is active (`/`), rows are filtered case-insensitively where the query matches any of:
+  - `person.name`
+  - `person.company` (if present)
+  - `todo.text`
+
+### Layout
+1. **Top Bar (Header)**:
+   - Displays the current view title, the active due window (`Due within: N days`), total matching TODO count, and the search bar (when active or holding a filter).
+2. **Center Area (Table)**:
+   - Full-width selectable table with columns:
+     | Column | Width | Source |
+     | :--- | :--- | :--- |
+     | `Date` | 12 chars | `todo.date` (`YYYY.MM.DD`; overdue dates highlighted in red/yellow) |
+     | `Person` | 22 chars | `person.name` |
+     | `Company` | 18 chars | `person.company` (or `-`) |
+     | `How` | 12 chars | `todo.how` (or `-`) |
+     | `Task` | Remaining | `todo.text` |
+   - The currently selected row is highlighted using `TableState`.
+3. **Bottom Bar (Footer)**:
+   - Keybinding hints: `↑/↓: Navigate | Enter: Details | +/-: Days (N) | /: Search | n: New Person | q: Quit`.
+
+### Keybindings (`TodoListView`)
+
+| Key | Action |
+| :--- | :--- |
+| `Up` / `k` | Move selection up one row. |
+| `Down` / `j` | Move selection down one row. |
+| `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
+| `+` / `=` | Increment `todo_days` (`N`) by 1 (up to `u8::MAX`) and refresh the table. |
+| `-` | Decrement `todo_days` (`N`) by 1 (minimum `0`) and refresh the table. |
+| `/` | Focus the search input bar. Typing filters the list live; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
+| `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
+| `q` / `Esc` | Exit the TUI and restore the terminal. |
+
+---
+
+## 5. Screen 2: Person Detail & Edit View (`PersonDetailView`)
+
+When the user presses `Enter` on a row in `TodoListView`, the screen switches to `PersonDetailView`, displaying the entire `Person` record and focusing the selected `Todo` entry.
+
+### Layout
+The full-screen view is divided into navigable sections:
+1. **Header**: Shows `person.name`, `person.status`, and the underlying file path (`person.filename`).
+2. **Profile & Metadata Section** (2-column grid of fields):
+   - **Identity & Location**: `name` (required), `title`, `company`, `status` (required, Enum), `city` (Enum), `state` (Enum), `country` (required, Enum).
+   - **Links**: `home`, `linkedin` (required), `github`, `gitlab`, `crates`.
+   - **Tags (Multi-select Enums)**: `technologies`, `relationships`, `languages`.
+   - **Comment**: `comment` (free-form text).
+3. **TODO Items Section (`person.todo`)**:
+   - List of `Todo` entries (`date`, `how`, `text`).
+   - Initially focused on the `Todo` item that was selected in `TodoListView`.
+4. **Events History Section (`person.events`)**:
+   - List of past `Event` entries (`date`, `how`, `text`).
+5. **Footer / Status Bar**:
+   - Displays mode indicator (`VIEW` vs `EDIT`), validation errors (if any), and context-sensitive keybindings.
+
+### Navigation & Editing Behavior
+
+#### View Mode Keybindings
+| Key | Action |
+| :--- | :--- |
+| `Up` / `Down` (`j` / `k`) | Move focus between fields and list items. |
+| `Tab` / `Shift+Tab` | Jump between sections (Metadata → TODOs → Events). |
+| `Enter` / `e` | Enter **Edit Mode** for the currently focused field, `Todo`, or `Event`. |
+| `a` | Add a new item to the currently focused list section (`todo` or `events`) and immediately enter **Edit Mode** for it. |
+| `d` | Delete the currently focused `Todo` or `Event` item (with `y/n` confirmation) and save the file. |
+| `x` / `Space` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` with today's local date (`%Y.%m.%d`), preserves `how` and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and saves when leaving Edit Mode. |
+| `Esc` | Return to `TodoListView` (re-sorting and re-filtering the main list to reflect any changes). |
+
+#### Edit Mode & Input Widgets
+Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
+- **Text Fields** (`name`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `comment`, `todo.text`, `event.text`, `todo.date`, `event.date`):
+  - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
+- **Single-Value Enum Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
+  - Filterable popup picker listing all valid enum variants ( plus `<None>` for optional enums `city`, `state`, `how`).
+  - Typing filters variants; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.
+- **Multi-Value Enum Lists** (`technologies`, `relationships`, `languages`):
+  - Multi-select checklist popup of all enum variants.
+  - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and saves.
+
+#### Save on Leaving Edit Mode
+When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`):
+1. **Validation**:
+   - Required strings (`name`, `linkedin`) must be non-empty.
+   - `country` must be `Some(...)`.
+   - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`.
+   - `event.date` must parse as a valid `%Y.%m.%d` date and must **not** be in the future (`<= Local::now().date_naive()`).
+2. **Error Handling**:
+   - If validation fails, the TUI displays an inline error banner in the footer and either stays in Edit Mode or reverts the invalid edit if the user presses `Esc` again.
+3. **Persistence**:
+   - If validation succeeds, the updated `Person` struct is immediately serialized to YAML via `serde_yml::to_string` and written atomically to `person.filename`.
+
+---
+
+## 6. Screen 3: Create New Person View (`NewPersonView`)
+
+Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
+
+### Form Fields & Defaults
+| Field | Initial Value | Validation Requirement |
+| :--- | :--- | :--- |
+| `name` | `""` | Non-empty string. |
+| `filename` (stem) | Auto-derived from `name` | Must match `^[a-z-]+\.yaml$`, cannot be `skeleton.yaml`, and must not already exist in `<cm>/people/`. |
+| `country` | `None` | **Required** (`Some(Country)` must be selected). |
+| `linkedin` | `""` | **Required** (non-empty string). |
+| `status` | `Status::Active` | **Required** (defaults to `Active`). |
+| Optional fields | `None` / `[]` | Editable using the same widgets as `PersonDetailView`. |
+
+### Filename Auto-Generation Rule
+- While the user edits `name` (unless `filename` has been manually overridden):
+  1. Convert `name` to ASCII lowercase.
+  2. Replace any sequence of non-`[a-z]` characters with a single `-`.
+  3. Trim leading and trailing `-` characters.
+  4. Append `.yaml` (e.g., `"Alice Smith"` → `"alice-smith.yaml"`).
+- The user can also focus and edit the `filename` field directly.
+
+### Saving a New Person
+- When the user finishes editing and triggers Save (or leaves the form's edit flow via the `Save` action / `Ctrl+S`):
+  1. Validates `filename` against `^[a-z-]+\.yaml$` and checks `!Path::new(&full_path).exists()`.
+  2. Validates all required `Person` fields (`name`, `country`, `linkedin`, `status`) and any `todo`/`events` dates.
+  3. Writes the serialized YAML to `<cm>/people/<filename>`.
+  4. Appends the new `Person` to the in-memory `Vec<Person>` and transitions to `PersonDetailView` (or back to `TodoListView`).
+- Pressing `Esc` cancels creation and returns to `TodoListView`.
+
+---
+
+## 7. YAML Serialization Rules
+
+To ensure files created or modified by the TUI remain 100% compatible with `read_people` and `#[serde(deny_unknown_fields)]`:
+
+1. **`Serialize` Derive**:
+   - Add `serde::Serialize` to `Technology`, `Relationship`, `Language`, `Status`, `City`, `State`, `Country`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs`.
+   - Existing `#[serde(rename = "...")]` attributes on multi-word `City`, `State`, and `Country` variants automatically apply to both serialization and deserialization.
+2. **Exclude Runtime-Only `filename`**:
+   - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
+3. **Clean Optional Fields**:
+   - Annotate `Option<T>` fields (`title`, `city`, `state`, `country`, `company`, `home`, `github`, `gitlab`, `crates`, `relationships`, `comment`, `Event::how`, `Todo::how`) with `#[serde(skip_serializing_if = "Option::is_none")]` so omitted fields are not written as `null` unless desired.
+   - Annotate `languages` and `todo` with `#[serde(skip_serializing_if = "Vec::is_empty")]` to keep minimal files concise while preserving `technologies` and `events`.
