@@ -1,0 +1,244 @@
+use crm::{
+    read_companies, read_people, Channel, City, Country, Language, Relationship, State, Status,
+    Technology,
+};
+
+#[test]
+fn test_read_valid_people() {
+    let mut people = read_people("tests/data/valid").expect("Should read valid people");
+    people.sort_by(|a, b| a.name.cmp(&b.name));
+
+    // skeleton.yaml and alice-smith.yaml.swp must be ignored
+    assert_eq!(people.len(), 3);
+
+    // 1. Alice Smith (all fields populated)
+    let alice = &people[0];
+    assert!(alice
+        .filename
+        .ends_with("tests/data/valid/people/alice-smith.yaml"));
+    assert_eq!(alice.name, "Alice Smith");
+    assert_eq!(alice.title.as_deref(), Some("Senior Backend Engineer"));
+    assert!(matches!(alice.city, Some(City::NewYork)));
+    assert!(matches!(alice.state, Some(State::NewYork)));
+    assert!(matches!(alice.country, Some(Country::USA)));
+    assert_eq!(alice.company.as_deref(), Some("Acme Corp"));
+    assert_eq!(
+        alice.home.as_deref(),
+        Some("https://alicesmith.example.com")
+    );
+    assert_eq!(alice.linkedin, "https://www.linkedin.com/in/alicesmith");
+    assert_eq!(alice.github.as_deref(), Some("alicesmith"));
+    assert_eq!(alice.gitlab.as_deref(), Some("alice_gl"));
+    assert_eq!(alice.crates.as_deref(), Some("alice_crates"));
+    assert_eq!(alice.technologies.len(), 4);
+    assert!(matches!(alice.technologies[0], Technology::Rust));
+    assert!(matches!(alice.technologies[1], Technology::Python));
+    assert!(matches!(alice.technologies[2], Technology::Postgres));
+    assert!(matches!(alice.technologies[3], Technology::Git));
+    let alice_rels = alice
+        .relationships
+        .as_ref()
+        .expect("Alice has relationships");
+    assert_eq!(alice_rels.len(), 2);
+    assert!(matches!(alice_rels[0], Relationship::Client));
+    assert!(matches!(alice_rels[1], Relationship::Speaker));
+    assert!(matches!(alice.status, Status::Active));
+    assert_eq!(alice.languages.len(), 2);
+    assert!(matches!(alice.languages[0], Language::English));
+    assert!(matches!(alice.languages[1], Language::Spanish));
+    assert_eq!(alice.todo.len(), 2);
+    assert_eq!(alice.todo[0].date, "2026.11.20");
+    assert!(matches!(alice.todo[0].how, Some(Channel::Email)));
+    assert_eq!(alice.todo[0].text, "Follow up on Rust workshop proposal");
+    assert_eq!(alice.todo[1].date, "2026.11.10");
+    assert!(alice.todo[1].how.is_none());
+    assert_eq!(alice.todo[1].text, "Send invoice");
+    assert_eq!(alice.events.len(), 2);
+    assert_eq!(alice.events[0].date, "2026.10.15");
+    assert!(matches!(alice.events[0].how, Some(Channel::Zoom)));
+    assert_eq!(alice.events[0].text, "Discussed Q4 training requirements");
+    assert_eq!(alice.events[1].date, "2026.09.01");
+    assert!(matches!(alice.events[1].how, Some(Channel::Conference)));
+    assert_eq!(alice.events[1].text, "Met at RustConf");
+    assert_eq!(
+        alice.comment.as_deref(),
+        Some("Very interested in async Rust training.")
+    );
+
+    // 2. Bob Jones (minimal required fields, relying on defaults)
+    let bob = &people[1];
+    assert!(bob
+        .filename
+        .ends_with("tests/data/valid/people/bob-jones.yaml"));
+    assert_eq!(bob.name, "Bob Jones");
+    assert!(bob.title.is_none());
+    assert!(bob.city.is_none());
+    assert!(bob.state.is_none());
+    assert!(matches!(bob.country, Some(Country::TheNetherlands)));
+    assert!(bob.company.is_none());
+    assert!(bob.home.is_none());
+    assert_eq!(bob.linkedin, "https://www.linkedin.com/in/bobjones");
+    assert!(bob.github.is_none());
+    assert!(bob.gitlab.is_none());
+    assert!(bob.crates.is_none());
+    assert_eq!(bob.technologies.len(), 1);
+    assert!(matches!(bob.technologies[0], Technology::Golang));
+    assert!(bob.relationships.is_none());
+    assert!(matches!(bob.status, Status::Dormant));
+    assert!(bob.languages.is_empty());
+    assert!(bob.todo.is_empty());
+    assert!(bob.events.is_empty());
+    assert!(bob.comment.is_none());
+
+    // 3. Charlie Brown
+    let charlie = &people[2];
+    assert!(charlie
+        .filename
+        .ends_with("tests/data/valid/people/charlie-brown.yaml"));
+    assert_eq!(charlie.name, "Charlie Brown");
+    assert!(matches!(charlie.city, Some(City::TelAviv)));
+    assert!(matches!(charlie.country, Some(Country::Israel)));
+    assert!(matches!(charlie.status, Status::Scheduled));
+    assert_eq!(charlie.languages.len(), 3);
+    assert_eq!(charlie.todo.len(), 1);
+    assert!(matches!(charlie.todo[0].how, Some(Channel::LinkedIn)));
+    assert_eq!(charlie.events.len(), 1);
+    assert!(matches!(charlie.events[0].how, Some(Channel::Meetup)));
+}
+
+#[test]
+fn test_read_valid_companies() {
+    let mut companies = read_companies("tests/data/valid");
+    companies.sort_by(|a, b| a.name.cmp(&b.name));
+
+    // skeleton.yaml and acme-corp.yaml.swp must be ignored
+    assert_eq!(companies.len(), 2);
+
+    let acme = &companies[0];
+    assert!(acme
+        .filename
+        .ends_with("tests/data/valid/companies/acme-corp.yaml"));
+    assert_eq!(acme.name, "Acme Corp");
+    assert_eq!(acme.url, "https://acme.example.com");
+    assert_eq!(acme.address.as_deref(), Some("123 Main St, New York, NY"));
+    assert_eq!(acme.comments.as_deref(), Some("Main enterprise client"));
+    assert_eq!(acme.meetups.len(), 2);
+    assert_eq!(acme.meetups[0].date, "2026.10.20");
+    assert_eq!(acme.meetups[0].group, "NYC Rustaceans");
+    assert_eq!(acme.meetups[1].date, "2026.09.15");
+    assert_eq!(acme.meetups[1].group, "Python NYC");
+
+    let beta = &companies[1];
+    assert!(beta
+        .filename
+        .ends_with("tests/data/valid/companies/beta-systems.yaml"));
+    assert_eq!(beta.name, "Beta Systems");
+    assert_eq!(beta.url, "https://betasystems.example.com");
+    assert!(beta.address.is_none());
+    assert!(beta.comments.is_none());
+    assert!(beta.meetups.is_empty());
+}
+
+#[test]
+fn test_error_person_missing_country() {
+    let err = read_people("tests/data/errors/missing-country")
+        .expect_err("Should fail when country is missing");
+    assert!(
+        err.to_string().contains("Missing country for file name"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_person_unknown_field() {
+    let err = read_people("tests/data/errors/person-unknown-field")
+        .expect_err("Should fail on unknown field in Person");
+    assert!(
+        err.to_string().contains("unknown field `email`"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_event_unknown_field() {
+    let err = read_people("tests/data/errors/event-unknown-field")
+        .expect_err("Should fail on unknown field in Event");
+    assert!(
+        err.to_string().contains("unknown field `location`"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_todo_unknown_field() {
+    let err = read_people("tests/data/errors/todo-unknown-field")
+        .expect_err("Should fail on unknown field in Todo");
+    assert!(
+        err.to_string().contains("unknown field `priority`"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_person_missing_required_field() {
+    let err = read_people("tests/data/errors/person-missing-field")
+        .expect_err("Should fail when required field is missing");
+    assert!(
+        err.to_string().contains("missing field `linkedin`"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_person_invalid_enum_variant() {
+    let err = read_people("tests/data/errors/person-invalid-enum")
+        .expect_err("Should fail on invalid Technology enum variant");
+    assert!(
+        err.to_string().contains("unknown variant `Haskell`"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_person_invalid_extension() {
+    let err = read_people("tests/data/errors/person-invalid-extension")
+        .expect_err("Should fail on non-.yaml file extension");
+    assert!(
+        err.to_string().contains("Invalid file extension"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+fn test_error_person_invalid_filename() {
+    let err = read_people("tests/data/errors/person-invalid-filename")
+        .expect_err("Should fail on filename not matching ^[a-z-]+\\.yaml$");
+    assert!(
+        err.to_string().contains("Invalid file name"),
+        "Unexpected error: {err}"
+    );
+}
+
+#[test]
+#[should_panic(expected = "unknown field `founded`")]
+fn test_error_company_unknown_field() {
+    read_companies("tests/data/errors/company-unknown-field");
+}
+
+#[test]
+#[should_panic(expected = "missing field `url`")]
+fn test_error_company_missing_field() {
+    read_companies("tests/data/errors/company-missing-field");
+}
+
+#[test]
+#[should_panic(expected = "Invalid file extension")]
+fn test_error_company_invalid_extension() {
+    read_companies("tests/data/errors/company-invalid-extension");
+}
+
+#[test]
+#[should_panic(expected = "Invalid file name")]
+fn test_error_company_invalid_filename() {
+    read_companies("tests/data/errors/company-invalid-filename");
+}

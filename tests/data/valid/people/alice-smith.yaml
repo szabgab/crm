@@ -1,0 +1,37 @@
+name: Alice Smith
+title: Senior Backend Engineer
+city: New York
+state: New York
+country: USA
+company: Acme Corp
+home: https://alicesmith.example.com
+linkedin: https://www.linkedin.com/in/alicesmith
+github: alicesmith
+gitlab: alice_gl
+crates: alice_crates
+technologies:
+  - Rust
+  - Python
+  - Postgres
+  - Git
+relationships:
+  - Client
+  - Speaker
+status: Active
+languages:
+  - English
+  - Spanish
+todo:
+  - date: "2026.11.20"
+    how: Email
+    text: Follow up on Rust workshop proposal
+  - date: "2026.11.10"
+    text: Send invoice
+events:
+  - date: "2026.10.15"
+    how: Zoom
+    text: Discussed Q4 training requirements
+  - date: "2026.09.01"
+    how: Conference
+    text: Met at RustConf
+comment: Very interested in async Rust training.

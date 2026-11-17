@@ -1,0 +1,8 @@
+name: Unknown Field Person
+country: USA
+linkedin: https://www.linkedin.com/in/unknownfield
+email: unknown@example.com
+technologies:
+  - Rust
+status: Active
+events: []

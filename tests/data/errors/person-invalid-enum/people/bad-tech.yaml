@@ -1,0 +1,7 @@
+name: Invalid Tech Person
+country: USA
+linkedin: https://www.linkedin.com/in/invalidtech
+technologies:
+  - Haskell
+status: Active
+events: []

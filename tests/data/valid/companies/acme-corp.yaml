@@ -1,0 +1,9 @@
+name: Acme Corp
+url: https://acme.example.com
+address: 123 Main St, New York, NY
+comments: Main enterprise client
+meetups:
+  - date: "2026.10.20"
+    group: NYC Rustaceans
+  - date: "2026.09.15"
+    group: Python NYC

@@ -1,0 +1,11 @@
+name: Bad Todo Person
+country: USA
+linkedin: https://www.linkedin.com/in/badtodo
+technologies:
+  - Rust
+status: Active
+todo:
+  - date: "2026.12.01"
+    text: Follow up
+    priority: High
+events: []

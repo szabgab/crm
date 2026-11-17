@@ -1,0 +1,11 @@
+name: Bad Event Person
+country: USA
+linkedin: https://www.linkedin.com/in/badevent
+technologies:
+  - Rust
+status: Active
+events:
+  - date: "2026.10.01"
+    how: Zoom
+    text: Initial call
+    location: Room 42

@@ -1,0 +1,28 @@
+name: Charlie Brown
+title: Tech Lead
+city: Tel Aviv
+country: Israel
+company: Beta Systems
+linkedin: https://www.linkedin.com/in/charliebrown
+github: charlieb
+technologies:
+  - Cpp
+  - TypeScript
+  - AI
+relationships:
+  - Friend
+  - Organizer
+status: Scheduled
+languages:
+  - Hebrew
+  - English
+  - Hungarian
+todo:
+  - date: "2026.12.01"
+    how: LinkedIn
+    text: Check in about next meetup
+events:
+  - date: "2026.11.01"
+    how: Meetup
+    text: Co-hosted local developer meetup
+comment: Organizes monthly tech talks.
