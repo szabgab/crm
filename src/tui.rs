@@ -447,6 +447,49 @@ impl App {
         }
     }
 
+    fn select_next_row(&mut self) {
+        let len = self.due_todos().len();
+        if len > 0 {
+            let next = match self.table_state.selected() {
+                Some(i) if i + 1 < len => i + 1,
+                Some(_) => len - 1,
+                None => 0,
+            };
+            self.table_state.select(Some(next));
+        }
+    }
+
+    fn select_prev_row(&mut self) {
+        let len = self.due_todos().len();
+        if len > 0 {
+            let prev = match self.table_state.selected() {
+                Some(i) if i > 0 => i - 1,
+                _ => 0,
+            };
+            self.table_state.select(Some(prev));
+        }
+    }
+
+    fn page_down_rows(&mut self) {
+        let len = self.due_todos().len();
+        if len > 0 {
+            let step = self.tui_config.effective_page_size();
+            let current = self.table_state.selected().unwrap_or(0);
+            let next = current.saturating_add(step).min(len - 1);
+            self.table_state.select(Some(next));
+        }
+    }
+
+    fn page_up_rows(&mut self) {
+        let len = self.due_todos().len();
+        if len > 0 {
+            let step = self.tui_config.effective_page_size();
+            let current = self.table_state.selected().unwrap_or(0);
+            let prev = current.saturating_sub(step);
+            self.table_state.select(Some(prev));
+        }
+    }
+
     fn handle_todo_list_key(&mut self, key: KeyEvent) {
         self.error_message = None;
         if self.search_active {
@@ -458,6 +501,18 @@ impl App {
                     self.search_query.clear();
                     self.search_active = false;
                     self.normalize_table_selection();
+                }
+                KeyCode::Down => {
+                    self.select_next_row();
+                }
+                KeyCode::Up => {
+                    self.select_prev_row();
+                }
+                KeyCode::PageDown => {
+                    self.page_down_rows();
+                }
+                KeyCode::PageUp => {
+                    self.page_up_rows();
                 }
                 KeyCode::Backspace => {
                     self.search_query.pop();
@@ -477,43 +532,16 @@ impl App {
                 self.should_quit = true;
             }
             KeyCode::Down | KeyCode::Char('j') => {
-                let len = self.due_todos().len();
-                if len > 0 {
-                    let next = match self.table_state.selected() {
-                        Some(i) if i + 1 < len => i + 1,
-                        Some(_) => len - 1,
-                        None => 0,
-                    };
-                    self.table_state.select(Some(next));
-                }
+                self.select_next_row();
             }
             KeyCode::Up | KeyCode::Char('k') => {
-                let len = self.due_todos().len();
-                if len > 0 {
-                    let prev = match self.table_state.selected() {
-                        Some(i) if i > 0 => i - 1,
-                        _ => 0,
-                    };
-                    self.table_state.select(Some(prev));
-                }
+                self.select_prev_row();
             }
             KeyCode::PageDown => {
-                let len = self.due_todos().len();
-                if len > 0 {
-                    let step = self.tui_config.effective_page_size();
-                    let current = self.table_state.selected().unwrap_or(0);
-                    let next = current.saturating_add(step).min(len - 1);
-                    self.table_state.select(Some(next));
-                }
+                self.page_down_rows();
             }
             KeyCode::PageUp => {
-                let len = self.due_todos().len();
-                if len > 0 {
-                    let step = self.tui_config.effective_page_size();
-                    let current = self.table_state.selected().unwrap_or(0);
-                    let prev = current.saturating_sub(step);
-                    self.table_state.select(Some(prev));
-                }
+                self.page_up_rows();
             }
             KeyCode::Char('+') | KeyCode::Char('=') => {
                 self.todo_days = self.todo_days.saturating_add(1);
@@ -1538,7 +1566,9 @@ impl App {
         } else if let Some(msg) = &self.status_message {
             Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
         } else if self.search_active {
-            Line::from("Search mode: type to filter | Enter: Apply | Esc: Clear")
+            Line::from(
+                "Search mode: type to filter | ↑/↓/PgUp/PgDn: Navigate | Enter: Apply | Esc: Clear",
+            )
         } else {
             let step = self.tui_config.effective_page_size();
             Line::from(format!(

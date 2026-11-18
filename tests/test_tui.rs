@@ -722,3 +722,88 @@ fn test_tui_search_highlights_matching_text() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_search_mode_allows_up_down_and_page_navigation() {
+    let tmp = make_temp_cm_dir("search-nav");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    // 30 "alpha" tasks and 10 "beta" tasks
+    let mut todos = Vec::new();
+    for i in 0..30 {
+        todos.push(Todo {
+            date: "2026.11.18".to_string(),
+            how: None,
+            text: format!("Alpha task {i:02}"),
+        });
+    }
+    for i in 0..10 {
+        todos.push(Todo {
+            date: "2026.11.18".to_string(),
+            how: None,
+            text: format!("Beta task {i:02}"),
+        });
+    }
+
+    let person = Person {
+        filename: tmp
+            .join("people")
+            .join("search-nav.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "Search Nav".to_string(),
+        home: None,
+        linkedin: "https://linkedin.com/in/searchnav".to_string(),
+        title: None,
+        company: None,
+        city: None,
+        state: None,
+        country: Some(Country::USA),
+        github: None,
+        gitlab: None,
+        crates: None,
+        comment: None,
+        technologies: vec![Technology::Rust],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: Status::Active,
+        todo: todos,
+    };
+
+    let mut app = App::with_config(&tmp, vec![person], 1, today, TuiConfig { page_size: 10 });
+
+    // Enter search mode and filter to the 30 "alpha" tasks
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "alpha");
+    assert!(app.search_active);
+    assert_eq!(app.due_todos().len(), 30);
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    // Down & Up work while still in search mode
+    app.handle_key_event(key(KeyCode::Down));
+    assert_eq!(app.table_state.selected(), Some(1));
+    assert!(app.search_active);
+
+    app.handle_key_event(key(KeyCode::Up));
+    assert_eq!(app.table_state.selected(), Some(0));
+    assert!(app.search_active);
+
+    // PageDown & PageUp use configured page_size (10) on the filtered list while in search mode
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(10));
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(20));
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(29));
+    app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(app.table_state.selected(), Some(19));
+    assert!(app.search_active);
+
+    // Continuing to type narrows the filter and clamps selection cleanly
+    type_str(&mut app, " task 0");
+    assert_eq!(app.due_todos().len(), 10);
+    assert_eq!(app.table_state.selected(), Some(9));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

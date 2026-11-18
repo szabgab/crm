@@ -110,7 +110,7 @@ stateDiagram-v2
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
 | `+` / `=` | Increment `todo_days` (`N`) by 1 (up to `u8::MAX`) and refresh the table. |
 | `-` | Decrement `todo_days` (`N`) by 1 (minimum `0`) and refresh the table. |
-| `/` | Focus the search input bar. Typing filters the list live; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
+| `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `q` / `Esc` | Exit the TUI and restore the terminal. |
 
