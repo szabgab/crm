@@ -363,3 +363,79 @@ fn test_tui_create_new_person_file() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_list_page_up_and_page_down() {
+    let tmp = make_temp_cm_dir("paging");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    // Empty list handles PageDown and PageUp safely
+    let mut empty_app = App::with_today(&tmp, vec![], 1, today);
+    empty_app.handle_key_event(key(KeyCode::PageDown));
+    empty_app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(empty_app.table_state.selected(), None);
+
+    // Build a person with 50 due TODO items
+    let todos: Vec<Todo> = (0..50)
+        .map(|i| Todo {
+            date: "2026.11.18".to_string(),
+            how: Some(Channel::Email),
+            text: format!("Task {i:02}"),
+        })
+        .collect();
+
+    let person = Person {
+        filename: tmp
+            .join("people")
+            .join("many-todos.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "Many Todos".to_string(),
+        title: None,
+        city: None,
+        state: None,
+        country: Some(Country::USA),
+        company: None,
+        home: None,
+        linkedin: "https://linkedin.com/in/many".to_string(),
+        github: None,
+        gitlab: None,
+        crates: None,
+        technologies: vec![Technology::Rust],
+        relationships: None,
+        status: Status::Active,
+        languages: vec![],
+        todo: todos,
+        events: vec![],
+        comment: None,
+    };
+
+    let mut app = App::with_today(&tmp, vec![person], 1, today);
+    assert_eq!(app.due_todos().len(), 50);
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    // PageDown moves 20 lines down at a time and clamps at last index (49)
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(20));
+
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(40));
+
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(49));
+
+    // PageUp moves 20 lines up at a time and clamps at 0
+    app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(app.table_state.selected(), Some(29));
+
+    app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(app.table_state.selected(), Some(9));
+
+    app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("PgUp/PgDn: ±20"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

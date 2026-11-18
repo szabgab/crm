@@ -81,7 +81,7 @@ stateDiagram-v2
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is highlighted using `TableState`.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | Enter: Details | +/-: Days (N) | /: Search | n: New Person | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±20 | Enter: Details | +/-: Days (N) | /: Search | n: New Person | q: Quit`.
 
 ### Keybindings (`TodoListView`)
 
@@ -89,6 +89,8 @@ stateDiagram-v2
 | :--- | :--- |
 | `Up` / `k` | Move selection up one row. |
 | `Down` / `j` | Move selection down one row. |
+| `PageUp` | Move selection up 20 rows (clamped to the first row). |
+| `PageDown` | Move selection down 20 rows (clamped to the last row). |
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
 | `+` / `=` | Increment `todo_days` (`N`) by 1 (up to `u8::MAX`) and refresh the table. |
 | `-` | Decrement `todo_days` (`N`) by 1 (minimum `0`) and refresh the table. |

@@ -474,6 +474,22 @@ impl App {
                     self.table_state.select(Some(prev));
                 }
             }
+            KeyCode::PageDown => {
+                let len = self.due_todos().len();
+                if len > 0 {
+                    let current = self.table_state.selected().unwrap_or(0);
+                    let next = current.saturating_add(20).min(len - 1);
+                    self.table_state.select(Some(next));
+                }
+            }
+            KeyCode::PageUp => {
+                let len = self.due_todos().len();
+                if len > 0 {
+                    let current = self.table_state.selected().unwrap_or(0);
+                    let prev = current.saturating_sub(20);
+                    self.table_state.select(Some(prev));
+                }
+            }
             KeyCode::Char('+') | KeyCode::Char('=') => {
                 self.todo_days = self.todo_days.saturating_add(1);
                 self.normalize_table_selection();
@@ -1480,7 +1496,7 @@ impl App {
             Line::from("Search mode: type to filter | Enter: Apply | Esc: Clear")
         } else {
             Line::from(
-                "↑/↓: Navigate | Enter: Details | +/-: Days | /: Search | n: New Person | q: Quit",
+                "↑/↓: Navigate | PgUp/PgDn: ±20 | Enter: Details | +/-: Days | /: Search | n: New Person | q: Quit",
             )
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
