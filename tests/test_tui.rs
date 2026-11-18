@@ -194,26 +194,23 @@ fn test_tui_list_navigation_days_and_search() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    // With todo_days = Some(1) (end_date = 2026.11.19), Alice's 2026.11.10 todo is due,
-    // followed by Bob Jones (who has no TODO items).
-    let mut app = App::with_today(&tmp, people, Some(1), today);
+    // Default TUI (todo_days = None) loads all 3 TODOs + Bob Jones (no TODOs) = 4 rows
+    let mut app = App::with_today(&tmp, people, None, today);
     let rows = app.due_todos();
-    assert_eq!(rows.len(), 2);
+    assert_eq!(rows.len(), 4);
     assert_eq!(rows[0].date, "2026.11.10");
     assert_eq!(rows[0].person_name, "Alice Smith");
     assert!(rows[0].is_overdue);
-    assert_eq!(rows[1].todo_idx, None);
-    assert_eq!(rows[1].person_name, "Bob Jones");
-
-    // Increase due days by 2 -> todo_days = Some(3) (end_date = 2026.11.21) -> includes 2026.11.20 + Bob Jones
-    app.handle_key_event(key(KeyCode::Char('+')));
-    app.handle_key_event(key(KeyCode::Char('+')));
-    assert_eq!(app.todo_days, Some(3));
-    let rows = app.due_todos();
-    assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].date, "2026.11.10");
     assert_eq!(rows[1].date, "2026.11.20");
-    assert_eq!(rows[2].person_name, "Bob Jones");
+    assert_eq!(rows[2].date, "2026.12.01");
+    assert_eq!(rows[3].todo_idx, None);
+    assert_eq!(rows[3].person_name, "Bob Jones");
+
+    // '+' and '-' are not active keybindings on the listing page
+    app.handle_key_event(key(KeyCode::Char('+')));
+    app.handle_key_event(key(KeyCode::Char('-')));
+    assert_eq!(app.todo_days, None);
+    assert_eq!(app.due_todos().len(), 4);
 
     // Step down and up with Down/Up keys
     assert_eq!(app.table_state.selected(), Some(0));
@@ -234,21 +231,11 @@ fn test_tui_list_navigation_days_and_search() {
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("Alice Smith"));
     assert!(rendered.contains("Follow up on Rust workshop proposal"));
+    assert!(!rendered.contains("+/-: Days"));
 
     // Clear search with '/' then Esc
     app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(app.due_todos().len(), 3);
-
-    // Decrement todo_days
-    app.handle_key_event(key(KeyCode::Char('-')));
-    app.handle_key_event(key(KeyCode::Char('-')));
-    assert_eq!(app.todo_days, Some(1));
-    assert_eq!(app.due_todos().len(), 2);
-
-    // Pressing 'a' switches back to All TODOs (3 TODOs + Bob Jones = 4 rows)
-    app.handle_key_event(key(KeyCode::Char('a')));
-    assert_eq!(app.todo_days, None);
     assert_eq!(app.due_todos().len(), 4);
 
     let _ = fs::remove_dir_all(&tmp);

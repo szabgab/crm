@@ -5,8 +5,8 @@
 This document specifies the terminal user interface (TUI) for the `crm` application, built with [`ratatui`](https://ratatui.rs/) and `crossterm`.
 
 The TUI allows users to:
-1. View all due and overdue TODO items (matching the `--todo` filter) in an interactive table.
-2. Navigate through items using the `Up`/`Down` keys, dynamically adjust the due-days window (`+`/`-`), and filter items via a live search bar (`/`).
+1. View all TODO items across all people (followed by people without TODO items) in an interactive table.
+2. Navigate through items using the `Up`/`Down` and `PageUp`/`PageDown` keys, and filter items via a live search bar (`/`).
 3. Press `Enter` on any item to open a full-screen **Person Detail & Edit View** with that TODO item focused.
 4. Edit any field of the `Person` record (including profile metadata, enum fields, `todo` items, and `events`), mark TODO items as completed (moving them to `events`), and automatically persist changes to the `.yaml` file when leaving edit mode.
 5. Create new person YAML files in `<cm>/people/` via an interactive form with automatic filename slug generation and validation.
@@ -78,7 +78,6 @@ stateDiagram-v2
 
 ### Data & Filtering
 - By default (`todo_days == None`), the TUI loads and displays **all** TODO items across all loaded `Person` records, followed by all people who do not have any TODO items.
-- If a day limit `N` is set (via `+`/`-`), TODO rows are filtered to `todo.date <= (Local::now() + Duration::days(N as i64)).format("%Y.%m.%d")`. Pressing `a` clears the day limit to show all TODO items again.
 - TODO rows come first, sorted in ascending chronological order by `todo.date` (overdue items first, then items due soonest).
 - People without any TODO items are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person` and `Company` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
 - Row color coding relative to today's local date:
@@ -106,7 +105,7 @@ stateDiagram-v2
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | +/-: Days | a: All | /: Search | m/Tab: Meetups | n: New | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | n: New | q: Quit`.
 
 ### Keybindings (`TodoListView`)
 
@@ -117,9 +116,6 @@ stateDiagram-v2
 | `PageUp` | Move selection up `tui.page_size` rows (default `20`, clamped to the first row). |
 | `PageDown` | Move selection down `tui.page_size` rows (default `20`, clamped to the last row). |
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
-| `+` / `=` | Increment `todo_days` (`N`) by 1 (initializing to `1` if currently in `All` mode) and refresh the table. |
-| `-` | Decrement `todo_days` (`N`) by 1 (initializing to `1` if currently in `All` mode, minimum `0`) and refresh the table. |
-| `a` | Clear the day limit (`todo_days = None`) to show all TODO items. |
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |

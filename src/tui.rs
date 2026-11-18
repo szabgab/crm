@@ -636,18 +636,6 @@ impl App {
             KeyCode::PageUp => {
                 self.page_up_rows();
             }
-            KeyCode::Char('+') | KeyCode::Char('=') => {
-                self.todo_days = Some(self.todo_days.map_or(1, |d| d.saturating_add(1)));
-                self.normalize_table_selection();
-            }
-            KeyCode::Char('-') => {
-                self.todo_days = Some(self.todo_days.map_or(1, |d| d.saturating_sub(1)));
-                self.normalize_table_selection();
-            }
-            KeyCode::Char('a') => {
-                self.todo_days = None;
-                self.normalize_table_selection();
-            }
             KeyCode::Char('/') => {
                 self.search_active = true;
             }
@@ -1744,7 +1732,7 @@ impl App {
         } else {
             let step = self.tui_config.effective_page_size();
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | +/-: Days | a: All | /: Search | m/Tab: Meetups | n: New | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | n: New | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
