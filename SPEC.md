@@ -8,7 +8,7 @@
 
 ## Configuration
 
-The application reads its configuration from a TOML file located in the user's home directory at `~/.crm.toml` (resolved via `directories::BaseDirs`).
+The application reads its configuration from a TOML file located in the user's home directory at `~/.crm.toml` (resolved via `directories::BaseDirs`). A documented skeleton configuration file is provided in [crm.toml.example](crm.toml.example).
 
 ### Configuration Schema (`Config`)
 

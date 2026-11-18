@@ -509,3 +509,19 @@ fn test_validate_person_locations_against_config() {
     let err = validate_person_locations(&bad_city, &locations).unwrap_err();
     assert!(err.to_string().contains("Invalid city 'UnknownCity'"));
 }
+
+#[test]
+fn test_skeleton_config_file_parses_and_validates_fixtures() {
+    let content = std::fs::read_to_string("crm.toml.example").expect("read crm.toml.example");
+    let config: crm::Config = toml::from_str(&content).expect("parse crm.toml.example");
+    assert_eq!(config.tui.page_size, 20);
+    assert!(!config.locations.countries.is_empty());
+    assert!(!config.locations.states.is_empty());
+    assert!(!config.locations.cities.is_empty());
+
+    let people = read_people("tests/data/valid").expect("read valid people");
+    for person in &people {
+        validate_person_locations(person, &config.locations)
+            .expect("valid fixture should pass skeleton config locations");
+    }
+}
