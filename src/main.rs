@@ -4,7 +4,10 @@ use std::fs::File;
 use clap::Parser;
 use google_contacts_csv::Record;
 
-use crm::{read_companies, read_people, validate_person_dates_and_order, Config};
+use crm::{
+    collect_missing_how_warnings, read_companies, read_people, validate_person_dates_and_order,
+    Config,
+};
 
 #[derive(Parser)]
 #[command(version)]
@@ -24,6 +27,13 @@ struct Cli {
         help = "Validate configuration and all data files, then exit"
     )]
     validate: bool,
+
+    #[arg(
+        long,
+        default_value_t = false,
+        help = "Warn about every event and todo item missing a `how` field"
+    )]
+    warn: bool,
     //query: String,
 }
 
@@ -89,11 +99,17 @@ fn main() -> anyhow::Result<()> {
     //     //}
     // }
 
+    if args.warn {
+        for warning in collect_missing_how_warnings(&people) {
+            eprintln!("{warning}");
+        }
+    }
+
     if args.validate {
         return Ok(());
     }
 
-    if !args.meetups && args.todo.is_none() {
+    if !args.meetups && args.todo.is_none() && !args.warn {
         crm::tui::run_tui(config.cm.as_str(), people, companies, None, config.tui)?;
         return Ok(());
     }

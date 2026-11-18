@@ -827,6 +827,32 @@ pub fn validate_person_filename(filename: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn collect_missing_how_warnings(people: &[Person]) -> Vec<String> {
+    let mut sorted_people: Vec<&Person> = people.iter().collect();
+    sorted_people.sort_by(|a, b| a.filename.cmp(&b.filename));
+
+    let mut warnings = Vec::new();
+    for person in sorted_people {
+        for event in &person.events {
+            if event.how.is_none() {
+                warnings.push(format!(
+                    "WARNING: missing 'how' in event ({}) for '{}' ({}): {}",
+                    event.date, person.name, person.filename, event.text
+                ));
+            }
+        }
+        for todo in &person.todo {
+            if todo.how.is_none() {
+                warnings.push(format!(
+                    "WARNING: missing 'how' in todo ({}) for '{}' ({}): {}",
+                    todo.date, person.name, person.filename, todo.text
+                ));
+            }
+        }
+    }
+    warnings
+}
+
 pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     let mut prev_event_date: Option<NaiveDate> = None;
     for event in &person.events {

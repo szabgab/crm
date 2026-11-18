@@ -153,8 +153,19 @@ The CLI is implemented with `clap` (`Parser` derive). Running `crm` with **no ar
 | `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due within `N` days from now (non-interactive CLI mode). |
 | `--meetups` | `bool` | `false` | List all meetups across all companies, sorted by date (non-interactive CLI mode). |
 | `--validate` | `bool` | `false` | Run all configuration, schema, file-naming, and date validations, then exit immediately with status `0` if valid (or non-zero on error). |
+| `--warn` | `bool` | `false` | Print a warning to `stderr` for every `event` and `todo` item that does not have a `how` field (non-interactive CLI mode; can also be combined with `--validate`, `--meetups`, or `--todo`). |
 | `-V`, `--version` | Flag | — | Print version information. |
 | `-h`, `--help` | Flag | — | Print help information. |
+
+### Behavior of `--warn`
+When `--warn` is passed:
+1. After loading and validating all data files, scans every `Person` (sorted by filename) for `events` and `todo` entries where `how` is `None`.
+2. Prints each warning to `stderr` in the format:
+   ```text
+   WARNING: missing 'how' in event (<date>) for '<person.name>' (<person.filename>): <text>
+   WARNING: missing 'how' in todo (<date>) for '<person.name>' (<person.filename>): <text>
+   ```
+3. Does not launch the TUI; exits with status `0` after any other requested CLI output (`--meetups` / `--todo`) completes.
 
 ### Behavior of `--validate`
 When `--validate` is passed:

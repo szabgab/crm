@@ -383,3 +383,76 @@ fn test_cli_validate_flag_valid_and_invalid() {
     );
     let _ = fs::remove_dir_all(&unsorted_todo_home);
 }
+
+#[test]
+fn test_cli_warn_flag_missing_how() {
+    use std::fs;
+    use std::process::Command;
+
+    let bin = env!("CARGO_BIN_EXE_crm");
+    let home = std::env::temp_dir().join(format!("crm-warn-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&home);
+    let cm_dir = home.join("cm");
+    fs::create_dir_all(cm_dir.join("companies")).expect("create companies dir");
+    fs::create_dir_all(cm_dir.join("people")).expect("create people dir");
+
+    let person_yaml = r#"name: Warn Person
+country: USA
+linkedin: https://www.linkedin.com/in/warnperson
+technologies:
+  - Rust
+status: Active
+events:
+  - date: "2026.10.01"
+    how: Email
+    text: Event with channel
+  - date: "2026.10.10"
+    text: Event missing channel
+todo:
+  - date: "2026.11.10"
+    text: Todo missing channel
+  - date: "2026.11.20"
+    how: Zoom
+    text: Todo with channel
+"#;
+    fs::write(cm_dir.join("people/warn-person.yaml"), person_yaml).expect("write person");
+    fs::write(
+        home.join(".crm.toml"),
+        format!("cm = \"{}\"\n", cm_dir.display()),
+    )
+    .expect("write .crm.toml");
+
+    // Verify collect_missing_how_warnings directly
+    let people = read_people(cm_dir.to_str().unwrap()).expect("read people");
+    let warnings = crm::collect_missing_how_warnings(&people);
+    assert_eq!(warnings.len(), 2);
+    assert!(warnings[0].contains("missing 'how' in event (2026.10.10)"));
+    assert!(warnings[0].contains("Event missing channel"));
+    assert!(warnings[1].contains("missing 'how' in todo (2026.11.10)"));
+    assert!(warnings[1].contains("Todo missing channel"));
+
+    // Verify running `crm --warn` exits 0 and prints only the 2 missing-`how` warnings to stderr
+    let output = Command::new(bin)
+        .env("HOME", &home)
+        .arg("--warn")
+        .output()
+        .expect("run crm --warn");
+    assert!(
+        output.status.success(),
+        "Expected success, stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Event missing channel"), "stderr: {stderr}");
+    assert!(stderr.contains("Todo missing channel"), "stderr: {stderr}");
+    assert!(
+        !stderr.contains("Event with channel"),
+        "unexpected warning for event with `how`: {stderr}"
+    );
+    assert!(
+        !stderr.contains("Todo with channel"),
+        "unexpected warning for todo with `how`: {stderr}"
+    );
+
+    let _ = fs::remove_dir_all(&home);
+}
