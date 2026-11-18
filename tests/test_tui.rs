@@ -1,0 +1,365 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use chrono::NaiveDate;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::backend::TestBackend;
+use ratatui::Terminal;
+
+use crm::tui::{App, DetailItem, Screen};
+use crm::{
+    read_people, save_person, slugify_person_filename, validate_person, validate_person_filename,
+    Channel, Country, Event, Person, Status, Technology, Todo,
+};
+
+static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn make_temp_cm_dir(prefix: &str) -> PathBuf {
+    let id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir =
+        std::env::temp_dir().join(format!("crm-tui-test-{prefix}-{}-{id}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("people")).expect("create temp people dir");
+    dir
+}
+
+fn copy_valid_people_to(dst_cm: &std::path::Path) {
+    let src_dir = std::path::Path::new("tests/data/valid/people");
+    for entry in fs::read_dir(src_dir).expect("read valid people dir") {
+        let entry = entry.expect("entry");
+        let path = entry.path();
+        if path.is_file() {
+            let file_name = entry.file_name();
+            fs::copy(&path, dst_cm.join("people").join(file_name)).expect("copy fixture");
+        }
+    }
+}
+
+fn key(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
+}
+
+fn ctrl_key(c: char) -> KeyEvent {
+    KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
+}
+
+fn type_str(app: &mut App, s: &str) {
+    for ch in s.chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
+}
+
+fn render_to_string(app: &mut App) -> String {
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).expect("create test terminal");
+    terminal.draw(|frame| app.draw(frame)).expect("draw frame");
+    let buffer = terminal.backend().buffer();
+    let mut out = String::new();
+    for y in 0..buffer.area.height {
+        for x in 0..buffer.area.width {
+            out.push_str(buffer[(x, y)].symbol());
+        }
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn test_slugify_and_validate_filename() {
+    assert_eq!(slugify_person_filename("Alice Smith"), "alice-smith.yaml");
+    assert_eq!(
+        slugify_person_filename("  Jean-Luc   Picard!  "),
+        "jean-luc-picard.yaml"
+    );
+    assert_eq!(slugify_person_filename("12345"), "");
+
+    assert!(validate_person_filename("alice-smith.yaml").is_ok());
+    assert!(validate_person_filename("skeleton.yaml").is_err());
+    assert!(validate_person_filename("Alice_Smith.yaml").is_err());
+    assert!(validate_person_filename("alice.yml").is_err());
+}
+
+#[test]
+fn test_save_and_reload_person_roundtrip() {
+    let tmp = make_temp_cm_dir("roundtrip");
+    let filepath = tmp.join("people").join("jane-doe.yaml");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let person = Person {
+        filename: filepath.to_string_lossy().to_string(),
+        name: "Jane Doe".to_string(),
+        title: Some("Staff Engineer".to_string()),
+        city: Some(crm::City::SanFrancisco),
+        state: Some(crm::State::California),
+        country: Some(Country::USA),
+        company: Some("Example Inc".to_string()),
+        home: Some("https://janedoe.example.com".to_string()),
+        linkedin: "https://linkedin.com/in/janedoe".to_string(),
+        github: Some("janedoe".to_string()),
+        gitlab: None,
+        crates: None,
+        technologies: vec![Technology::Rust, Technology::Python],
+        relationships: Some(vec![crm::Relationship::Client]),
+        status: Status::Active,
+        languages: vec![crm::Language::English],
+        todo: vec![Todo {
+            date: "2026.11.20".to_string(),
+            how: Some(Channel::Email),
+            text: "Send proposal".to_string(),
+        }],
+        events: vec![Event {
+            date: "2026.11.10".to_string(),
+            how: Some(Channel::Zoom),
+            text: "Intro call".to_string(),
+        }],
+        comment: Some("Great conversation".to_string()),
+    };
+
+    save_person(&person, today).expect("save valid person");
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload saved person");
+    assert_eq!(reloaded.len(), 1);
+    assert_eq!(reloaded[0], person);
+
+    // Validation errors
+    let mut bad = person.clone();
+    bad.country = None;
+    assert!(validate_person(&bad, today).is_err());
+
+    let mut future_ev = person.clone();
+    future_ev.events.push(Event {
+        date: "2026.11.25".to_string(),
+        how: None,
+        text: "Future event".to_string(),
+    });
+    assert!(validate_person(&future_ev, today).is_err());
+
+    let mut bad_todo_date = person.clone();
+    bad_todo_date.todo[0].date = "2026-11-20".to_string();
+    assert!(validate_person(&bad_todo_date, today).is_err());
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_list_navigation_days_and_search() {
+    let tmp = make_temp_cm_dir("list");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    // With todo_days = 1 (end_date = 2026.11.19), only Alice's 2026.11.10 todo is due.
+    let mut app = App::with_today(&tmp, people, 1, today);
+    let rows = app.due_todos();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].date, "2026.11.10");
+    assert_eq!(rows[0].person_name, "Alice Smith");
+    assert!(rows[0].is_overdue);
+
+    // Increase due days by 2 -> todo_days = 3 (end_date = 2026.11.21) -> includes 2026.11.20
+    app.handle_key_event(key(KeyCode::Char('+')));
+    app.handle_key_event(key(KeyCode::Char('+')));
+    assert_eq!(app.todo_days, 3);
+    let rows = app.due_todos();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].date, "2026.11.10");
+    assert_eq!(rows[1].date, "2026.11.20");
+
+    // Step down and up with Down/Up keys
+    assert_eq!(app.table_state.selected(), Some(0));
+    app.handle_key_event(key(KeyCode::Down));
+    assert_eq!(app.table_state.selected(), Some(1));
+    app.handle_key_event(key(KeyCode::Up));
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    // Search filter via '/'
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "workshop");
+    app.handle_key_event(key(KeyCode::Enter));
+    let filtered = app.due_todos();
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].text, "Follow up on Rust workshop proposal");
+
+    // Render list view to verify no panics and expected text appears
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Alice Smith"));
+    assert!(rendered.contains("Follow up on Rust workshop proposal"));
+
+    // Clear search with '/' then Esc
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.due_todos().len(), 2);
+
+    // Decrement todo_days
+    app.handle_key_event(key(KeyCode::Char('-')));
+    app.handle_key_event(key(KeyCode::Char('-')));
+    assert_eq!(app.todo_days, 1);
+    assert_eq!(app.due_todos().len(), 1);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
+    let tmp = make_temp_cm_dir("edit");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    // todo_days = 5 shows Alice's 2026.11.10 (todo_idx 1) and 2026.11.20 (todo_idx 0)
+    let mut app = App::with_today(&tmp, people, 5, today);
+    let rows = app.due_todos();
+    assert_eq!(rows.len(), 2);
+    let first_todo_idx = rows[0].todo_idx;
+
+    // Press Enter on the first row
+    app.handle_key_event(key(KeyCode::Enter));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.name, "Alice Smith");
+            assert_eq!(st.focused_item(), Some(DetailItem::Todo(first_todo_idx)));
+        }
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    }
+
+    // Edit the focused TODO item (text field is focused by default in ItemEditor)
+    app.handle_key_event(key(KeyCode::Enter));
+    let rendered_modal = render_to_string(&mut app);
+    assert!(rendered_modal.contains("Edit TODO"));
+
+    type_str(&mut app, " ASAP");
+    // Leave edit mode with Enter -> should validate and save to YAML
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+
+    // Reload from disk to verify persistence
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
+    assert_eq!(alice.todo[first_todo_idx].text, "Send invoice ASAP");
+
+    // Also test validation error when entering a bad date, then Esc to revert
+    app.handle_key_event(key(KeyCode::Char('e')));
+    // Switch from Text -> Date via Tab
+    app.handle_key_event(key(KeyCode::Tab));
+    type_str(&mut app, "bad");
+    // Press Enter to attempt leaving edit mode -> validation fails
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    // Press Esc to revert and close edit mode
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
+    let reloaded_after_revert = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice_after = reloaded_after_revert
+        .iter()
+        .find(|p| p.name == "Alice Smith")
+        .unwrap();
+    assert_eq!(alice_after.todo[first_todo_idx].date, "2026.11.10");
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_complete_todo_moves_to_events_and_saves() {
+    let tmp = make_temp_cm_dir("complete");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, 1, today);
+    assert_eq!(app.due_todos().len(), 1);
+
+    // Open Alice Smith's detail view (focused on 2026.11.10 "Send invoice")
+    app.handle_key_event(key(KeyCode::Enter));
+    // Press 'x' to mark TODO as completed -> moves to events[0] with today's date and opens Edit Mode
+    app.handle_key_event(key(KeyCode::Char('x')));
+    // Leave Edit Mode with Enter to save
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+
+    // Return to TodoListView -> no more due TODOs within 1 day
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.due_todos().len(), 0);
+
+    // Verify persisted on disk
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
+    assert_eq!(alice.todo.len(), 1);
+    assert_eq!(alice.events[0].date, "2026.11.18");
+    assert_eq!(alice.events[0].text, "Send invoice");
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_create_new_person_file() {
+    let tmp = make_temp_cm_dir("newperson");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, 1, today);
+    // Press 'n' to open NewPersonView
+    app.handle_key_event(key(KeyCode::Char('n')));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("New Person"));
+
+    // Focus is initially on Name -> press Enter, type "Dana White", press Enter
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Dana White");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Verify filename auto-generated as "dana-white.yaml"
+    if let Screen::NewPerson(st) = &app.screen {
+        assert_eq!(st.draft_filename, "dana-white.yaml");
+    } else {
+        panic!("Expected NewPerson screen");
+    }
+
+    // Attempt Ctrl+S before filling required fields -> should show validation error
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+
+    // Navigate to Country and select "Canada"
+    while !matches!(
+        &app.screen,
+        Screen::NewPerson(st) if st.focused_item() == Some(DetailItem::Country)
+    ) {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "canada");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Navigate to LinkedIn and enter URL
+    while !matches!(
+        &app.screen,
+        Screen::NewPerson(st) if st.focused_item() == Some(DetailItem::Linkedin)
+    ) {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "https://www.linkedin.com/in/danawhite");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Press Ctrl+S to save new person
+    app.handle_key_event(ctrl_key('s'));
+    assert!(
+        app.error_message.is_none(),
+        "Unexpected error: {:?}",
+        app.error_message
+    );
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    // Verify new file exists on disk and parses cleanly via read_people
+    let expected_path = tmp.join("people").join("dana-white.yaml");
+    assert!(expected_path.exists());
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("read people with new file");
+    let dana = reloaded.iter().find(|p| p.name == "Dana White").unwrap();
+    assert_eq!(dana.country, Some(Country::Canada));
+    assert_eq!(dana.linkedin, "https://www.linkedin.com/in/danawhite");
+    assert_eq!(dana.status, Status::Active);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
