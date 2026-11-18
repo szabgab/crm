@@ -194,22 +194,26 @@ fn test_tui_list_navigation_days_and_search() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    // With todo_days = Some(1) (end_date = 2026.11.19), only Alice's 2026.11.10 todo is due.
+    // With todo_days = Some(1) (end_date = 2026.11.19), Alice's 2026.11.10 todo is due,
+    // followed by Bob Jones (who has no TODO items).
     let mut app = App::with_today(&tmp, people, Some(1), today);
     let rows = app.due_todos();
-    assert_eq!(rows.len(), 1);
+    assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].date, "2026.11.10");
     assert_eq!(rows[0].person_name, "Alice Smith");
     assert!(rows[0].is_overdue);
+    assert_eq!(rows[1].todo_idx, None);
+    assert_eq!(rows[1].person_name, "Bob Jones");
 
-    // Increase due days by 2 -> todo_days = Some(3) (end_date = 2026.11.21) -> includes 2026.11.20
+    // Increase due days by 2 -> todo_days = Some(3) (end_date = 2026.11.21) -> includes 2026.11.20 + Bob Jones
     app.handle_key_event(key(KeyCode::Char('+')));
     app.handle_key_event(key(KeyCode::Char('+')));
     assert_eq!(app.todo_days, Some(3));
     let rows = app.due_todos();
-    assert_eq!(rows.len(), 2);
+    assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].date, "2026.11.10");
     assert_eq!(rows[1].date, "2026.11.20");
+    assert_eq!(rows[2].person_name, "Bob Jones");
 
     // Step down and up with Down/Up keys
     assert_eq!(app.table_state.selected(), Some(0));
@@ -234,18 +238,18 @@ fn test_tui_list_navigation_days_and_search() {
     // Clear search with '/' then Esc
     app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(app.due_todos().len(), 2);
+    assert_eq!(app.due_todos().len(), 3);
 
     // Decrement todo_days
     app.handle_key_event(key(KeyCode::Char('-')));
     app.handle_key_event(key(KeyCode::Char('-')));
     assert_eq!(app.todo_days, Some(1));
-    assert_eq!(app.due_todos().len(), 1);
+    assert_eq!(app.due_todos().len(), 2);
 
-    // Pressing 'a' switches back to All TODOs (including Charlie's 2026.12.01)
+    // Pressing 'a' switches back to All TODOs (3 TODOs + Bob Jones = 4 rows)
     app.handle_key_event(key(KeyCode::Char('a')));
     assert_eq!(app.todo_days, None);
-    assert_eq!(app.due_todos().len(), 3);
+    assert_eq!(app.due_todos().len(), 4);
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -257,11 +261,11 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    // todo_days = Some(5) shows Alice's 2026.11.10 (todo_idx 1) and 2026.11.20 (todo_idx 0)
+    // todo_days = Some(5) shows Alice's 2026.11.10 (todo_idx 1), 2026.11.20 (todo_idx 0), and Bob Jones (no TODO)
     let mut app = App::with_today(&tmp, people, Some(5), today);
     let rows = app.due_todos();
-    assert_eq!(rows.len(), 2);
-    let first_todo_idx = rows[0].todo_idx;
+    assert_eq!(rows.len(), 3);
+    let first_todo_idx = rows[0].todo_idx.expect("first row is a todo");
 
     // Press Enter on the first row
     app.handle_key_event(key(KeyCode::Enter));
@@ -317,7 +321,13 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
     let mut app = App::with_today(&tmp, people, Some(1), today);
-    assert_eq!(app.due_todos().len(), 1);
+    assert_eq!(
+        app.due_todos()
+            .iter()
+            .filter(|r| r.todo_idx.is_some())
+            .count(),
+        1
+    );
 
     // Open Alice Smith's detail view (focused on 2026.11.10 "Send invoice")
     app.handle_key_event(key(KeyCode::Enter));
@@ -327,9 +337,15 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_none());
 
-    // Return to TodoListView -> no more due TODOs within 1 day
+    // Return to TodoListView -> no more due TODOs within 1 day (only Bob Jones without TODO remains)
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(app.due_todos().len(), 0);
+    assert_eq!(
+        app.due_todos()
+            .iter()
+            .filter(|r| r.todo_idx.is_some())
+            .count(),
+        0
+    );
 
     // Verify persisted on disk
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
@@ -967,4 +983,117 @@ fn test_tui_meetups_view_and_switching() {
     assert!(matches!(app.screen, Screen::MeetupsList));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::TodoList));
+}
+
+#[test]
+fn test_tui_lists_and_searches_people_without_todos() {
+    let tmp = make_temp_cm_dir("people-no-todos");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let make_person = |slug: &str, name: &str, company: Option<&str>, todos: Vec<Todo>| Person {
+        filename: tmp
+            .join("people")
+            .join(format!("{slug}.yaml"))
+            .to_string_lossy()
+            .to_string(),
+        name: name.to_string(),
+        home: None,
+        linkedin: format!("https://linkedin.com/in/{slug}"),
+        title: None,
+        company: company.map(str::to_string),
+        city: None,
+        state: None,
+        country: Some(Country::USA),
+        github: None,
+        gitlab: None,
+        crates: None,
+        comment: None,
+        technologies: vec![Technology::Rust],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: Status::Active,
+        todo: todos,
+    };
+
+    let people = vec![
+        make_person("zoe-clark", "Zoe Clark", Some("Zephyr Labs"), vec![]),
+        make_person(
+            "alice-smith",
+            "Alice Smith",
+            Some("Acme Corp"),
+            vec![Todo {
+                date: "2026.11.18".to_string(),
+                how: Some(Channel::Email),
+                text: "Send update".to_string(),
+            }],
+        ),
+        make_person("bob-jones", "Bob Jones", None, vec![]),
+    ];
+
+    let mut app = App::with_today(&tmp, people, None, today);
+    let rows = app.due_todos();
+
+    // Order: TODO rows first (Alice), then people without TODOs sorted by name (Bob, Zoe)
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0].person_name, "Alice Smith");
+    assert_eq!(rows[0].todo_idx, Some(0));
+
+    assert_eq!(rows[1].person_name, "Bob Jones");
+    assert_eq!(rows[1].todo_idx, None);
+    assert_eq!(rows[1].date, "");
+    assert_eq!(rows[1].company, "");
+    assert_eq!(rows[1].how, "");
+    assert_eq!(rows[1].text, "");
+
+    assert_eq!(rows[2].person_name, "Zoe Clark");
+    assert_eq!(rows[2].todo_idx, None);
+    assert_eq!(rows[2].date, "");
+    assert_eq!(rows[2].company, "Zephyr Labs");
+    assert_eq!(rows[2].how, "");
+    assert_eq!(rows[2].text, "");
+
+    // Search by company matches Zoe Clark (who has no TODOs)
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "zephyr");
+    let filtered = app.due_todos();
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].person_name, "Zoe Clark");
+    assert_eq!(filtered[0].company, "Zephyr Labs");
+
+    // Highlighting also works on matched no-TODO person row
+    let backend = TestBackend::new(120, 20);
+    let mut terminal = Terminal::new(backend).expect("create test terminal");
+    terminal.draw(|frame| app.draw(frame)).expect("draw frame");
+    let buffer = terminal.backend().buffer();
+    let mut found_highlight = false;
+    for y in 0..buffer.area.height {
+        let mut row_str = String::new();
+        for x in 0..buffer.area.width {
+            row_str.push_str(buffer[(x, y)].symbol());
+        }
+        if let Some(byte_pos) = row_str.find("Zephyr") {
+            let col = row_str[..byte_pos].chars().count();
+            if (0..6).all(|i| buffer[((col + i) as u16, y)].bg == Color::Yellow) {
+                found_highlight = true;
+                break;
+            }
+        }
+    }
+    assert!(
+        found_highlight,
+        "expected 'Zephyr' in no-TODO person row to be highlighted"
+    );
+
+    // Exit search mode with Enter, then press Enter on Zoe Clark to open PersonDetail
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.name, "Zoe Clark");
+        }
+        other => panic!("Expected PersonDetail for Zoe Clark, got {other:?}"),
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
 }

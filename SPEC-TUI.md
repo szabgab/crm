@@ -77,18 +77,19 @@ stateDiagram-v2
 ## 4. Screen 1: Main TODO List View (`TodoListView`)
 
 ### Data & Filtering
-- By default (`todo_days == None`), the TUI loads and displays **all** TODO items across all loaded `Person` records.
-- If a day limit `N` is set (via `--todo <N>` or `+`/`-`), only items with `todo.date <= (Local::now() + Duration::days(N as i64)).format("%Y.%m.%d")` are shown. Pressing `a` clears the day limit to show all TODO items again.
-- Items are sorted in ascending chronological order by `todo.date` (overdue items first, then items due soonest).
+- By default (`todo_days == None`), the TUI loads and displays **all** TODO items across all loaded `Person` records, followed by all people who do not have any TODO items.
+- If a day limit `N` is set (via `+`/`-`), TODO rows are filtered to `todo.date <= (Local::now() + Duration::days(N as i64)).format("%Y.%m.%d")`. Pressing `a` clears the day limit to show all TODO items again.
+- TODO rows come first, sorted in ascending chronological order by `todo.date` (overdue items first, then items due soonest).
+- People without any TODO items are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person` and `Company` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
 - Row color coding relative to today's local date:
   - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
   - **Due today or tomorrow** (`today <= todo.date <= today + 1 day`): `Date` cell highlighted in green.
   - **2 or more days in the future** (`todo.date >= today + 2 days`): Entire item row colored **blue**.
   - **Selected row**: Highlighted with a `DarkGray` background so red, green, blue, and yellow search highlights remain readable.
-- When a search query is active (`/`), rows are filtered case-insensitively where the query matches any of:
+- When a search query is active (`/`), search runs across both TODO rows and people without TODO items, filtering case-insensitively where the query matches any of:
   - `person.name`
   - `person.company` (if present)
-  - `todo.text`
+  - `todo.text` (for TODO rows)
 - As the user types a search term (and while a filter is active), every case-insensitive match of the search query inside the `Person`, `Company`, and `Task` columns is highlighted (black bold text on yellow background).
 
 ### Layout

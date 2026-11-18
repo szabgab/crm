@@ -33,7 +33,7 @@ pub struct MeetupRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodoRow {
     pub person_idx: usize,
-    pub todo_idx: usize,
+    pub todo_idx: Option<usize>,
     pub date: String,
     pub person_name: String,
     pub company: String,
@@ -444,8 +444,33 @@ impl App {
             .to_string();
         let query = self.search_query.to_lowercase();
 
-        let mut rows = Vec::new();
+        let mut todo_rows = Vec::new();
+        let mut people_rows = Vec::new();
         for (person_idx, person) in self.people.iter().enumerate() {
+            let matches_name = query.is_empty() || person.name.to_lowercase().contains(&query);
+            let matches_company = !query.is_empty()
+                && person
+                    .company
+                    .as_deref()
+                    .is_some_and(|c| c.to_lowercase().contains(&query));
+
+            if person.todo.is_empty() {
+                if query.is_empty() || matches_name || matches_company {
+                    people_rows.push(TodoRow {
+                        person_idx,
+                        todo_idx: None,
+                        date: String::new(),
+                        person_name: person.name.clone(),
+                        company: person.company.clone().unwrap_or_default(),
+                        how: String::new(),
+                        text: String::new(),
+                        is_overdue: false,
+                        is_future: false,
+                    });
+                }
+                continue;
+            }
+
             let company_str = person.company.as_deref().unwrap_or("-");
             for (todo_idx, todo) in person.todo.iter().enumerate() {
                 if let Some(ref end_str) = end_date_str {
@@ -454,19 +479,14 @@ impl App {
                     }
                 }
                 if !query.is_empty() {
-                    let matches_name = person.name.to_lowercase().contains(&query);
-                    let matches_company = person
-                        .company
-                        .as_deref()
-                        .is_some_and(|c| c.to_lowercase().contains(&query));
                     let matches_text = todo.text.to_lowercase().contains(&query);
                     if !matches_name && !matches_company && !matches_text {
                         continue;
                     }
                 }
-                rows.push(TodoRow {
+                todo_rows.push(TodoRow {
                     person_idx,
-                    todo_idx,
+                    todo_idx: Some(todo_idx),
                     date: todo.date.clone(),
                     person_name: person.name.clone(),
                     company: company_str.to_string(),
@@ -480,13 +500,19 @@ impl App {
                 });
             }
         }
-        rows.sort_by(|a, b| {
+        todo_rows.sort_by(|a, b| {
             a.date
                 .cmp(&b.date)
                 .then_with(|| a.person_name.cmp(&b.person_name))
                 .then_with(|| a.text.cmp(&b.text))
         });
-        rows
+        people_rows.sort_by(|a, b| {
+            a.person_name
+                .cmp(&b.person_name)
+                .then_with(|| a.company.cmp(&b.company))
+        });
+        todo_rows.extend(people_rows);
+        todo_rows
     }
 
     fn normalize_table_selection(&mut self) {
@@ -641,8 +667,7 @@ impl App {
                 if let Some(selected) = self.table_state.selected() {
                     if let Some(row) = rows.get(selected) {
                         let person = self.people[row.person_idx].clone();
-                        let state =
-                            DetailState::for_existing(row.person_idx, person, Some(row.todo_idx));
+                        let state = DetailState::for_existing(row.person_idx, person, row.todo_idx);
                         self.status_message = None;
                         self.screen = Screen::PersonDetail(Box::new(state));
                     }
@@ -1646,15 +1671,17 @@ impl App {
             .enumerate()
             .map(|(idx, r)| {
                 let is_selected = selected_idx == Some(idx);
-                let date_style = if r.is_future {
+                let date_style = if r.todo_idx.is_none() {
+                    Style::default()
+                } else if r.is_future {
                     Style::default().fg(Color::Blue)
                 } else if r.is_overdue {
                     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(Color::Green)
                 };
-                let company_cell = if r.company == "-" {
-                    Cell::from("-")
+                let company_cell = if r.company == "-" || r.company.is_empty() {
+                    Cell::from(r.company.clone())
                 } else {
                     Cell::from(highlight_matches(&r.company, search_re.as_ref()))
                 };
