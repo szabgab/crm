@@ -19,12 +19,12 @@ The existing `Cli` struct in `src/main.rs` is extended with a `--tui` flag:
 
 | Flag / Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI. |
-| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due in `N` days. When combined with `--tui`, sets the initial `N`-day window (defaults to `1` if `--tui` is passed without `--todo`). |
+| `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI. Loads **all** TODO items by default. |
+| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due in `N` days. When combined with `--tui`, optionally restricts the initial window to `N` days (otherwise all TODO items are loaded). |
 | `--meetups` | `bool` | `false` | Existing CLI flag to list company meetups (unchanged). |
 
 ### Invocation Examples
-- `cargo run -- --tui` — Launches the TUI showing TODO items due within **1 day** (or overdue).
+- `cargo run -- --tui` — Launches the TUI loading **all** TODO items.
 - `cargo run -- --tui --todo 7` — Launches the TUI showing TODO items due within **7 days** (or overdue).
 - `cargo run -- --todo 7` — Runs the existing non-interactive CLI output (backward-compatible).
 
@@ -72,11 +72,14 @@ stateDiagram-v2
 ## 4. Screen 1: Main TODO List View (`TodoListView`)
 
 ### Data & Filtering
-- Each row in the list represents a single **due or overdue TODO item** across all loaded `Person` records where:
-  ```text
-  todo.date <= (Local::now() + Duration::days(todo_days as i64)).format("%Y.%m.%d")
-  ```
+- By default (`todo_days == None`), the TUI loads and displays **all** TODO items across all loaded `Person` records.
+- If a day limit `N` is set (via `--todo <N>` or `+`/`-`), only items with `todo.date <= (Local::now() + Duration::days(N as i64)).format("%Y.%m.%d")` are shown. Pressing `a` clears the day limit to show all TODO items again.
 - Items are sorted in ascending chronological order by `todo.date` (overdue items first, then items due soonest).
+- Row color coding relative to today's local date:
+  - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
+  - **Due today or tomorrow** (`today <= todo.date <= today + 1 day`): `Date` cell highlighted in green.
+  - **2 or more days in the future** (`todo.date >= today + 2 days`): Entire item row colored **blue**.
+  - **Selected row**: Highlighted with a `DarkGray` background so red, green, blue, and yellow search highlights remain readable.
 - When a search query is active (`/`), rows are filtered case-insensitively where the query matches any of:
   - `person.name`
   - `person.company` (if present)
@@ -85,19 +88,19 @@ stateDiagram-v2
 
 ### Layout
 1. **Top Bar (Header)**:
-   - Displays the current view title, the active due window (`Due within: N days`), total matching TODO count, and the search bar (when active or holding a filter).
+   - Displays the current view title, the active window (`Window: All` or `Due within: N day(s)`), total matching TODO count, and the search bar (when active or holding a filter).
 2. **Center Area (Table)**:
    - Full-width selectable table with columns:
      | Column | Width | Source |
      | :--- | :--- | :--- |
-     | `Date` | 12 chars | `todo.date` (`YYYY.MM.DD`; overdue dates highlighted in red/yellow) |
+     | `Date` | 12 chars | `todo.date` (`YYYY.MM.DD`; red if overdue, green if due today/tomorrow, blue if ≥ 2 days in the future) |
      | `Person` | 22 chars | `person.name` |
      | `Company` | 18 chars | `person.company` (or `-`) |
      | `How` | 12 chars | `todo.how` (or `-`) |
      | `Task` | Remaining | `todo.text` |
-   - The currently selected row is highlighted using `TableState`.
+   - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | +/-: Days (N) | /: Search | n: New Person | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | +/-: Days | a: All | /: Search | n: New Person | q: Quit`.
 
 ### Keybindings (`TodoListView`)
 
@@ -108,8 +111,9 @@ stateDiagram-v2
 | `PageUp` | Move selection up `tui.page_size` rows (default `20`, clamped to the first row). |
 | `PageDown` | Move selection down `tui.page_size` rows (default `20`, clamped to the last row). |
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
-| `+` / `=` | Increment `todo_days` (`N`) by 1 (up to `u8::MAX`) and refresh the table. |
-| `-` | Decrement `todo_days` (`N`) by 1 (minimum `0`) and refresh the table. |
+| `+` / `=` | Increment `todo_days` (`N`) by 1 (initializing to `1` if currently in `All` mode) and refresh the table. |
+| `-` | Decrement `todo_days` (`N`) by 1 (initializing to `1` if currently in `All` mode, minimum `0`) and refresh the table. |
+| `a` | Clear the day limit (`todo_days = None`) to show all TODO items. |
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `q` / `Esc` | Exit the TUI and restore the terminal. |

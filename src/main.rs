@@ -125,8 +125,7 @@ fn main() -> anyhow::Result<()> {
     // }
 
     if args.tui {
-        let todo_days = args.todo.unwrap_or(1);
-        crm::tui::run_tui(config.cm.as_str(), people, todo_days, config.tui)?;
+        crm::tui::run_tui(config.cm.as_str(), people, args.todo, config.tui)?;
         return Ok(());
     }
 

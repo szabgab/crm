@@ -193,18 +193,18 @@ fn test_tui_list_navigation_days_and_search() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    // With todo_days = 1 (end_date = 2026.11.19), only Alice's 2026.11.10 todo is due.
-    let mut app = App::with_today(&tmp, people, 1, today);
+    // With todo_days = Some(1) (end_date = 2026.11.19), only Alice's 2026.11.10 todo is due.
+    let mut app = App::with_today(&tmp, people, Some(1), today);
     let rows = app.due_todos();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].date, "2026.11.10");
     assert_eq!(rows[0].person_name, "Alice Smith");
     assert!(rows[0].is_overdue);
 
-    // Increase due days by 2 -> todo_days = 3 (end_date = 2026.11.21) -> includes 2026.11.20
+    // Increase due days by 2 -> todo_days = Some(3) (end_date = 2026.11.21) -> includes 2026.11.20
     app.handle_key_event(key(KeyCode::Char('+')));
     app.handle_key_event(key(KeyCode::Char('+')));
-    assert_eq!(app.todo_days, 3);
+    assert_eq!(app.todo_days, Some(3));
     let rows = app.due_todos();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].date, "2026.11.10");
@@ -238,8 +238,13 @@ fn test_tui_list_navigation_days_and_search() {
     // Decrement todo_days
     app.handle_key_event(key(KeyCode::Char('-')));
     app.handle_key_event(key(KeyCode::Char('-')));
-    assert_eq!(app.todo_days, 1);
+    assert_eq!(app.todo_days, Some(1));
     assert_eq!(app.due_todos().len(), 1);
+
+    // Pressing 'a' switches back to All TODOs (including Charlie's 2026.12.01)
+    app.handle_key_event(key(KeyCode::Char('a')));
+    assert_eq!(app.todo_days, None);
+    assert_eq!(app.due_todos().len(), 3);
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -251,8 +256,8 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    // todo_days = 5 shows Alice's 2026.11.10 (todo_idx 1) and 2026.11.20 (todo_idx 0)
-    let mut app = App::with_today(&tmp, people, 5, today);
+    // todo_days = Some(5) shows Alice's 2026.11.10 (todo_idx 1) and 2026.11.20 (todo_idx 0)
+    let mut app = App::with_today(&tmp, people, Some(5), today);
     let rows = app.due_todos();
     assert_eq!(rows.len(), 2);
     let first_todo_idx = rows[0].todo_idx;
@@ -310,7 +315,7 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, 1, today);
+    let mut app = App::with_today(&tmp, people, Some(1), today);
     assert_eq!(app.due_todos().len(), 1);
 
     // Open Alice Smith's detail view (focused on 2026.11.10 "Send invoice")
@@ -342,7 +347,7 @@ fn test_tui_create_new_person_file() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, 1, today);
+    let mut app = App::with_today(&tmp, people, None, today);
     // Press 'n' to open NewPersonView
     app.handle_key_event(key(KeyCode::Char('n')));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
@@ -415,7 +420,7 @@ fn test_tui_list_page_up_and_page_down() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
     // Empty list handles PageDown and PageUp safely
-    let mut empty_app = App::with_today(&tmp, vec![], 1, today);
+    let mut empty_app = App::with_today(&tmp, vec![], None, today);
     empty_app.handle_key_event(key(KeyCode::PageDown));
     empty_app.handle_key_event(key(KeyCode::PageUp));
     assert_eq!(empty_app.table_state.selected(), None);
@@ -455,7 +460,7 @@ fn test_tui_list_page_up_and_page_down() {
         comment: None,
     };
 
-    let mut app = App::with_today(&tmp, vec![person], 1, today);
+    let mut app = App::with_today(&tmp, vec![person], None, today);
     assert_eq!(app.due_todos().len(), 50);
     assert_eq!(app.table_state.selected(), Some(0));
 
@@ -543,7 +548,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
         comment: None,
     };
 
-    let mut app = App::with_config(&tmp, vec![person], 1, today, cfg_custom.tui);
+    let mut app = App::with_config(&tmp, vec![person], None, today, cfg_custom.tui);
     assert_eq!(app.table_state.selected(), Some(0));
 
     app.handle_key_event(key(KeyCode::PageDown));
@@ -646,8 +651,8 @@ fn test_tui_search_highlights_matching_text() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    // todo_days = 5 shows Alice's "Follow up on Rust workshop proposal" and "Send invoice"
-    let mut app = App::with_today(&tmp, people, 5, today);
+    // todo_days = Some(5) shows Alice's "Follow up on Rust workshop proposal" and "Send invoice"
+    let mut app = App::with_today(&tmp, people, Some(5), today);
 
     // Enter search mode and type "rust" (live typing before pressing Enter)
     app.handle_key_event(key(KeyCode::Char('/')));
@@ -683,15 +688,15 @@ fn test_tui_search_highlights_matching_text() {
         assert_eq!(cell.fg, Color::Black, "expected black fg on matched char");
     }
 
-    // Verify non-matching text ("Follow") on the same (selected) row has Blue bg, NOT Yellow
+    // Verify non-matching text ("Follow") on the same (selected) row has DarkGray bg, NOT Yellow
     let follow_byte = line_text.find("Follow").expect("Follow substring");
     let follow_col = line_text[..follow_byte].chars().count();
     for offset in 0..6 {
         let cell = &buffer[((follow_col + offset) as u16, y)];
         assert_eq!(
             cell.bg,
-            Color::Blue,
-            "expected selected row blue bg on non-matched char"
+            Color::DarkGray,
+            "expected selected row dark-gray bg on non-matched char"
         );
     }
 
@@ -771,7 +776,7 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
         todo: todos,
     };
 
-    let mut app = App::with_config(&tmp, vec![person], 1, today, TuiConfig { page_size: 10 });
+    let mut app = App::with_config(&tmp, vec![person], None, today, TuiConfig { page_size: 10 });
 
     // Enter search mode and filter to the 30 "alpha" tasks
     app.handle_key_event(key(KeyCode::Char('/')));
@@ -804,6 +809,105 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
     type_str(&mut app, " task 0");
     assert_eq!(app.due_todos().len(), 10);
     assert_eq!(app.table_state.selected(), Some(9));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_loads_all_todos_and_colors_future_items_blue() {
+    let tmp = make_temp_cm_dir("all-todos-blue");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let person = Person {
+        filename: tmp
+            .join("people")
+            .join("timeline.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "Timeline Person".to_string(),
+        home: None,
+        linkedin: "https://linkedin.com/in/timeline".to_string(),
+        title: None,
+        company: None,
+        city: None,
+        state: None,
+        country: Some(Country::USA),
+        github: None,
+        gitlab: None,
+        crates: None,
+        comment: None,
+        technologies: vec![Technology::Rust],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: Status::Active,
+        todo: vec![
+            Todo {
+                date: "2026.11.17".to_string(),
+                how: None,
+                text: "Overdue task".to_string(),
+            },
+            Todo {
+                date: "2026.11.18".to_string(),
+                how: None,
+                text: "Today task".to_string(),
+            },
+            Todo {
+                date: "2026.11.19".to_string(),
+                how: None,
+                text: "Tomorrow task".to_string(),
+            },
+            Todo {
+                date: "2026.11.20".to_string(),
+                how: None,
+                text: "Two days future task".to_string(),
+            },
+            Todo {
+                date: "2027.01.15".to_string(),
+                how: None,
+                text: "Far future task".to_string(),
+            },
+        ],
+    };
+
+    // Default TUI mode (todo_days = None) loads ALL 5 TODO items
+    let mut app = App::with_today(&tmp, vec![person], None, today);
+    let rows = app.due_todos();
+    assert_eq!(rows.len(), 5);
+    assert!(rows[0].is_overdue && !rows[0].is_future);
+    assert!(!rows[1].is_overdue && !rows[1].is_future);
+    assert!(!rows[2].is_overdue && !rows[2].is_future);
+    assert!(!rows[3].is_overdue && rows[3].is_future);
+    assert!(!rows[4].is_overdue && rows[4].is_future);
+
+    let backend = TestBackend::new(120, 20);
+    let mut terminal = Terminal::new(backend).expect("create test terminal");
+    terminal.draw(|frame| app.draw(frame)).expect("draw frame");
+    let buffer = terminal.backend().buffer();
+
+    let find_cell_fg = |needle: &str| -> Color {
+        for y in 0..buffer.area.height {
+            let mut row_str = String::new();
+            for x in 0..buffer.area.width {
+                row_str.push_str(buffer[(x, y)].symbol());
+            }
+            if let Some(byte_pos) = row_str.find(needle) {
+                let col = row_str[..byte_pos].chars().count();
+                return buffer[(col as u16, y)].fg;
+            }
+        }
+        panic!("Did not find '{needle}' in rendered buffer");
+    };
+
+    // Overdue date is Red, today & tomorrow dates are Green, 2+ days future items are Blue
+    assert_eq!(find_cell_fg("2026.11.17"), Color::Red);
+    assert_eq!(find_cell_fg("2026.11.18"), Color::Green);
+    assert_eq!(find_cell_fg("2026.11.19"), Color::Green);
+    assert_eq!(find_cell_fg("2026.11.20"), Color::Blue);
+    assert_eq!(find_cell_fg("Two days future task"), Color::Blue);
+    assert_eq!(find_cell_fg("2027.01.15"), Color::Blue);
+    assert_eq!(find_cell_fg("Far future task"), Color::Blue);
+    assert_ne!(find_cell_fg("Tomorrow task"), Color::Blue);
 
     let _ = fs::remove_dir_all(&tmp);
 }

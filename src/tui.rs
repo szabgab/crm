@@ -32,6 +32,7 @@ pub struct TodoRow {
     pub how: String,
     pub text: String,
     pub is_overdue: bool,
+    pub is_future: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -313,7 +314,7 @@ pub enum Screen {
 pub struct App {
     pub cm_path: PathBuf,
     pub people: Vec<Person>,
-    pub todo_days: u8,
+    pub todo_days: Option<u8>,
     pub today: NaiveDate,
     pub tui_config: TuiConfig,
     pub search_query: String,
@@ -329,7 +330,7 @@ impl App {
     pub fn new(
         cm_path: impl Into<PathBuf>,
         people: Vec<Person>,
-        todo_days: u8,
+        todo_days: Option<u8>,
         tui_config: TuiConfig,
     ) -> Self {
         Self::with_config(
@@ -344,7 +345,7 @@ impl App {
     pub fn with_today(
         cm_path: impl Into<PathBuf>,
         people: Vec<Person>,
-        todo_days: u8,
+        todo_days: Option<u8>,
         today: NaiveDate,
     ) -> Self {
         Self::with_config(cm_path, people, todo_days, today, TuiConfig::default())
@@ -353,7 +354,7 @@ impl App {
     pub fn with_config(
         cm_path: impl Into<PathBuf>,
         people: Vec<Person>,
-        todo_days: u8,
+        todo_days: Option<u8>,
         today: NaiveDate,
         tui_config: TuiConfig,
     ) -> Self {
@@ -376,17 +377,25 @@ impl App {
     }
 
     pub fn due_todos(&self) -> Vec<TodoRow> {
-        let end_date = self.today + chrono::Duration::days(i64::from(self.todo_days));
-        let end_date_str = end_date.format("%Y.%m.%d").to_string();
+        let end_date_str = self.todo_days.map(|days| {
+            (self.today + chrono::Duration::days(i64::from(days)))
+                .format("%Y.%m.%d")
+                .to_string()
+        });
         let today_str = self.today.format("%Y.%m.%d").to_string();
+        let future_cutoff_str = (self.today + chrono::Duration::days(2))
+            .format("%Y.%m.%d")
+            .to_string();
         let query = self.search_query.to_lowercase();
 
         let mut rows = Vec::new();
         for (person_idx, person) in self.people.iter().enumerate() {
             let company_str = person.company.as_deref().unwrap_or("-");
             for (todo_idx, todo) in person.todo.iter().enumerate() {
-                if todo.date > end_date_str {
-                    continue;
+                if let Some(ref end_str) = end_date_str {
+                    if todo.date > *end_str {
+                        continue;
+                    }
                 }
                 if !query.is_empty() {
                     let matches_name = person.name.to_lowercase().contains(&query);
@@ -411,6 +420,7 @@ impl App {
                         .unwrap_or_else(|| "-".to_string()),
                     text: todo.text.clone(),
                     is_overdue: todo.date < today_str,
+                    is_future: todo.date >= future_cutoff_str,
                 });
             }
         }
@@ -544,11 +554,15 @@ impl App {
                 self.page_up_rows();
             }
             KeyCode::Char('+') | KeyCode::Char('=') => {
-                self.todo_days = self.todo_days.saturating_add(1);
+                self.todo_days = Some(self.todo_days.map_or(1, |d| d.saturating_add(1)));
                 self.normalize_table_selection();
             }
             KeyCode::Char('-') => {
-                self.todo_days = self.todo_days.saturating_sub(1);
+                self.todo_days = Some(self.todo_days.map_or(1, |d| d.saturating_sub(1)));
+                self.normalize_table_selection();
+            }
+            KeyCode::Char('a') => {
+                self.todo_days = None;
                 self.normalize_table_selection();
             }
             KeyCode::Char('/') => {
@@ -1479,9 +1493,12 @@ impl App {
         } else {
             String::new()
         };
+        let window_display = match self.todo_days {
+            Some(days) => format!("Due within: {days} day(s)"),
+            None => "Window: All".to_string(),
+        };
         let header_text = format!(
-            "CRM TODOs | Due within: {} day(s) | Showing: {}{}",
-            self.todo_days,
+            "CRM TODOs | {window_display} | Showing: {}{}",
             rows_data.len(),
             search_display
         );
@@ -1505,16 +1522,15 @@ impl App {
         };
 
         let selected_idx = self.table_state.selected();
-        let selected_row_style = Style::default()
-            .bg(Color::Blue)
-            .fg(Color::White)
-            .add_modifier(Modifier::BOLD);
 
         let table_rows: Vec<Row> = rows_data
             .iter()
             .enumerate()
             .map(|(idx, r)| {
-                let date_style = if r.is_overdue {
+                let is_selected = selected_idx == Some(idx);
+                let date_style = if r.is_future {
+                    Style::default().fg(Color::Blue)
+                } else if r.is_overdue {
                     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(Color::Green)
@@ -1531,10 +1547,21 @@ impl App {
                     Cell::from(r.how.clone()),
                     Cell::from(highlight_matches(&r.text, search_re.as_ref())),
                 ]);
-                if selected_idx == Some(idx) {
-                    row.style(selected_row_style)
-                } else {
-                    row
+                match (r.is_future, is_selected) {
+                    (true, true) => row.style(
+                        Style::default()
+                            .bg(Color::DarkGray)
+                            .fg(Color::Blue)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    (true, false) => row.style(Style::default().fg(Color::Blue)),
+                    (false, true) => row.style(
+                        Style::default()
+                            .bg(Color::DarkGray)
+                            .fg(Color::White)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    (false, false) => row,
                 }
             })
             .collect();
@@ -1572,7 +1599,7 @@ impl App {
         } else {
             let step = self.tui_config.effective_page_size();
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | +/-: Days | /: Search | n: New Person | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | +/-: Days | a: All | /: Search | n: New Person | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
@@ -2152,7 +2179,7 @@ fn cycle_channel(current: Option<Channel>, delta: isize) -> Option<Channel> {
 pub fn run_tui(
     cm_path: &str,
     people: Vec<Person>,
-    todo_days: u8,
+    todo_days: Option<u8>,
     tui_config: TuiConfig,
 ) -> anyhow::Result<()> {
     enable_raw_mode()?;
