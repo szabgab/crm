@@ -18,8 +18,8 @@ use ratatui::widgets::{
 use ratatui::{Frame, Terminal};
 
 use crate::{
-    save_person, slugify_person_filename, validate_person, validate_person_filename, Channel, City,
-    Company, Country, Event, Language, Person, Relationship, State, Status, Technology, Todo,
+    save_person, slugify_person_filename, validate_person, validate_person_filename, Channel,
+    Company, Event, Language, LocationsConfig, Person, Relationship, Status, Technology, Todo,
     TuiConfig,
 };
 
@@ -327,6 +327,7 @@ pub struct App {
     pub todo_days: Option<u8>,
     pub today: NaiveDate,
     pub tui_config: TuiConfig,
+    pub locations: LocationsConfig,
     pub search_query: String,
     pub search_active: bool,
     pub table_state: TableState,
@@ -345,6 +346,7 @@ impl App {
         companies: Vec<Company>,
         todo_days: Option<u8>,
         tui_config: TuiConfig,
+        locations: LocationsConfig,
     ) -> Self {
         Self::with_config(
             cm_path,
@@ -354,6 +356,7 @@ impl App {
             tui_config,
         )
         .with_companies(companies)
+        .with_locations(locations)
     }
 
     pub fn with_today(
@@ -379,6 +382,7 @@ impl App {
             todo_days,
             today,
             tui_config,
+            locations: LocationsConfig::default(),
             search_query: String::new(),
             search_active: false,
             table_state: TableState::default(),
@@ -396,6 +400,11 @@ impl App {
     pub fn with_companies(mut self, companies: Vec<Company>) -> Self {
         self.companies = companies;
         self.normalize_meetups_selection();
+        self
+    }
+
+    pub fn with_locations(mut self, locations: LocationsConfig) -> Self {
+        self.locations = locations;
         self
     }
 
@@ -1086,11 +1095,13 @@ impl App {
                     }
                 }
                 DetailItem::City => {
-                    let selected = match st.draft.city {
+                    let selected = match st.draft.city.as_deref() {
                         None => 0,
-                        Some(c) => City::ALL
+                        Some(c) => self
+                            .locations
+                            .cities
                             .iter()
-                            .position(|x| *x == c)
+                            .position(|x| x == c)
                             .map(|i| i + 1)
                             .unwrap_or(0),
                     };
@@ -1105,11 +1116,13 @@ impl App {
                     }
                 }
                 DetailItem::State => {
-                    let selected = match st.draft.state {
+                    let selected = match st.draft.state.as_deref() {
                         None => 0,
-                        Some(s) => State::ALL
+                        Some(s) => self
+                            .locations
+                            .states
                             .iter()
-                            .position(|x| *x == s)
+                            .position(|x| x == s)
                             .map(|i| i + 1)
                             .unwrap_or(0),
                     };
@@ -1124,9 +1137,14 @@ impl App {
                     }
                 }
                 DetailItem::Country => {
-                    let selected = match st.draft.country {
+                    let selected = match st.draft.country.as_deref() {
                         None => 0,
-                        Some(c) => Country::ALL.iter().position(|x| *x == c).unwrap_or(0),
+                        Some(c) => self
+                            .locations
+                            .countries
+                            .iter()
+                            .position(|x| x == c)
+                            .unwrap_or(0),
                     };
                     EditModal::SingleEnum {
                         label: "Country (required)",
@@ -1319,7 +1337,12 @@ impl App {
                         snapshot,
                         ..
                     } => {
-                        let options = filtered_single_enum_options(*target, *allow_none, filter);
+                        let options = filtered_single_enum_options(
+                            *target,
+                            *allow_none,
+                            filter,
+                            &self.locations,
+                        );
                         match key.code {
                             KeyCode::Up => {
                                 *selected = selected.saturating_sub(1);
@@ -1339,7 +1362,12 @@ impl App {
                             }
                             KeyCode::Enter => {
                                 if let Some((opt_idx, _)) = options.get(*selected) {
-                                    apply_single_enum_target(&mut st.draft, *target, *opt_idx);
+                                    apply_single_enum_target(
+                                        &mut st.draft,
+                                        *target,
+                                        *opt_idx,
+                                        &self.locations,
+                                    );
                                     action = ModalAction::Commit;
                                 }
                             }
@@ -1510,7 +1538,7 @@ impl App {
         // Existing person: keep events/todo sorted ascending by valid date, then validate & save
         let save_result = if let Screen::PersonDetail(st) = &mut self.screen {
             sort_person_items_if_valid(&mut st.draft);
-            save_person(&st.draft, self.today)
+            save_person(&st.draft, self.today, &self.locations)
         } else {
             Ok(())
         };
@@ -1560,7 +1588,7 @@ impl App {
             st.clamp_focus();
 
             if is_existing {
-                match save_person(&st.draft, self.today) {
+                match save_person(&st.draft, self.today, &self.locations) {
                     Ok(()) => {
                         if let Some(pidx) = st.person_idx {
                             self.people[pidx] = st.draft.clone();
@@ -1582,7 +1610,7 @@ impl App {
         match &mut self.screen {
             Screen::PersonDetail(st) => {
                 sort_person_items_if_valid(&mut st.draft);
-                match save_person(&st.draft, self.today) {
+                match save_person(&st.draft, self.today, &self.locations) {
                     Ok(()) => {
                         if let Some(idx) = st.person_idx {
                             self.people[idx] = st.draft.clone();
@@ -1610,11 +1638,11 @@ impl App {
                 }
                 st.draft.filename = full_path.to_string_lossy().to_string();
                 sort_person_items_if_valid(&mut st.draft);
-                if let Err(err) = validate_person(&st.draft, self.today) {
+                if let Err(err) = validate_person(&st.draft, self.today, &self.locations) {
                     self.error_message = Some(format!("{err}"));
                     return;
                 }
-                if let Err(err) = save_person(&st.draft, self.today) {
+                if let Err(err) = save_person(&st.draft, self.today, &self.locations) {
                     self.error_message = Some(format!("Failed to write file: {err}"));
                     return;
                 }
@@ -2066,7 +2094,7 @@ impl App {
         );
 
         if let Some(modal) = &st.edit_modal {
-            draw_edit_modal(frame, modal, area);
+            draw_edit_modal(frame, modal, area, &self.locations);
         }
     }
 }
@@ -2080,17 +2108,11 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
         DetailItem::Title => format!("Title         : {}", p.title.as_deref().unwrap_or("")),
         DetailItem::Company => format!("Company       : {}", p.company.as_deref().unwrap_or("")),
         DetailItem::Status => format!("Status*       : {}", p.status.as_str()),
-        DetailItem::City => format!(
-            "City          : {}",
-            p.city.map(|c| c.as_str()).unwrap_or("")
-        ),
-        DetailItem::State => format!(
-            "State         : {}",
-            p.state.map(|s| s.as_str()).unwrap_or("")
-        ),
+        DetailItem::City => format!("City          : {}", p.city.as_deref().unwrap_or("")),
+        DetailItem::State => format!("State         : {}", p.state.as_deref().unwrap_or("")),
         DetailItem::Country => format!(
             "Country*      : {}",
-            p.country.map(|c| c.as_str()).unwrap_or("<Missing>")
+            p.country.as_deref().unwrap_or("<Missing>")
         ),
         DetailItem::Home => format!("Home          : {}", p.home.as_deref().unwrap_or("")),
         DetailItem::Linkedin => format!("LinkedIn*     : {}", p.linkedin),
@@ -2129,7 +2151,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
     }
 }
 
-fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect) {
+fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect, locations: &LocationsConfig) {
     let popup = centered_rect(70, 60, area);
     frame.render_widget(Clear, popup);
 
@@ -2166,7 +2188,7 @@ fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect) {
             allow_none,
             ..
         } => {
-            let options = filtered_single_enum_options(*target, *allow_none, filter);
+            let options = filtered_single_enum_options(*target, *allow_none, filter, locations);
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([Constraint::Length(3), Constraint::Min(3)])
@@ -2182,7 +2204,7 @@ fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect) {
 
             let list_items: Vec<ListItem> = options
                 .iter()
-                .map(|(_, name)| ListItem::new(*name))
+                .map(|(_, name)| ListItem::new(name.as_str()))
                 .collect();
             let list = List::new(list_items)
                 .block(Block::default().borders(Borders::ALL))
@@ -2440,21 +2462,22 @@ fn filtered_single_enum_options(
     target: SingleEnumTarget,
     allow_none: bool,
     filter: &str,
-) -> Vec<(Option<usize>, &'static str)> {
+    locations: &LocationsConfig,
+) -> Vec<(Option<usize>, String)> {
     let q = filter.to_lowercase();
     let mut out = Vec::new();
     if allow_none && (q.is_empty() || "<none>".contains(&q)) {
-        out.push((None, "<None>"));
+        out.push((None, "<None>".to_string()));
     }
-    let items: Vec<&'static str> = match target {
+    let items: Vec<&str> = match target {
         SingleEnumTarget::Status => Status::ALL.iter().map(Status::as_str).collect(),
-        SingleEnumTarget::City => City::ALL.iter().map(City::as_str).collect(),
-        SingleEnumTarget::State => State::ALL.iter().map(State::as_str).collect(),
-        SingleEnumTarget::Country => Country::ALL.iter().map(Country::as_str).collect(),
+        SingleEnumTarget::City => locations.cities.iter().map(String::as_str).collect(),
+        SingleEnumTarget::State => locations.states.iter().map(String::as_str).collect(),
+        SingleEnumTarget::Country => locations.countries.iter().map(String::as_str).collect(),
     };
     for (idx, name) in items.into_iter().enumerate() {
         if q.is_empty() || name.to_lowercase().contains(&q) {
-            out.push((Some(idx), name));
+            out.push((Some(idx), name.to_string()));
         }
     }
     out
@@ -2464,6 +2487,7 @@ fn apply_single_enum_target(
     person: &mut Person,
     target: SingleEnumTarget,
     selected_idx: Option<usize>,
+    locations: &LocationsConfig,
 ) {
     match target {
         SingleEnumTarget::Status => {
@@ -2472,13 +2496,13 @@ fn apply_single_enum_target(
             }
         }
         SingleEnumTarget::City => {
-            person.city = selected_idx.map(|i| City::ALL[i]);
+            person.city = selected_idx.and_then(|i| locations.cities.get(i).cloned());
         }
         SingleEnumTarget::State => {
-            person.state = selected_idx.map(|i| State::ALL[i]);
+            person.state = selected_idx.and_then(|i| locations.states.get(i).cloned());
         }
         SingleEnumTarget::Country => {
-            person.country = selected_idx.map(|i| Country::ALL[i]);
+            person.country = selected_idx.and_then(|i| locations.countries.get(i).cloned());
         }
     }
 }
@@ -2583,6 +2607,7 @@ pub fn run_tui(
     companies: Vec<Company>,
     todo_days: Option<u8>,
     tui_config: TuiConfig,
+    locations: LocationsConfig,
 ) -> anyhow::Result<()> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -2590,7 +2615,7 @@ pub fn run_tui(
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new(cm_path, people, companies, todo_days, tui_config);
+    let mut app = App::new(cm_path, people, companies, todo_days, tui_config, locations);
     let result = run_event_loop(&mut terminal, &mut app);
 
     disable_raw_mode()?;

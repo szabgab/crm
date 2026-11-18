@@ -1,7 +1,14 @@
 use crm::{
-    read_companies, read_people, Channel, City, Country, Language, Relationship, State, Status,
-    Technology,
+    read_companies, read_people, validate_person_locations, Channel, Language, LocationsConfig,
+    Relationship, Status, Technology,
 };
+
+const TEST_LOCATIONS_TOML: &str = r#"
+[locations]
+countries = ["Canada", "Israel", "The Netherlands", "USA"]
+states = ["California", "New York"]
+cities = ["New York", "San Francisco", "Tel Aviv"]
+"#;
 
 #[test]
 fn test_read_valid_people() {
@@ -18,9 +25,9 @@ fn test_read_valid_people() {
         .ends_with("tests/data/valid/people/alice-smith.yaml"));
     assert_eq!(alice.name, "Alice Smith");
     assert_eq!(alice.title.as_deref(), Some("Senior Backend Engineer"));
-    assert!(matches!(alice.city, Some(City::NewYork)));
-    assert!(matches!(alice.state, Some(State::NewYork)));
-    assert!(matches!(alice.country, Some(Country::USA)));
+    assert_eq!(alice.city.as_deref(), Some("New York"));
+    assert_eq!(alice.state.as_deref(), Some("New York"));
+    assert_eq!(alice.country.as_deref(), Some("USA"));
     assert_eq!(alice.company.as_deref(), Some("Acme Corp"));
     assert_eq!(
         alice.home.as_deref(),
@@ -74,7 +81,7 @@ fn test_read_valid_people() {
     assert!(bob.title.is_none());
     assert!(bob.city.is_none());
     assert!(bob.state.is_none());
-    assert!(matches!(bob.country, Some(Country::TheNetherlands)));
+    assert_eq!(bob.country.as_deref(), Some("The Netherlands"));
     assert!(bob.company.is_none());
     assert!(bob.home.is_none());
     assert_eq!(bob.linkedin, "https://www.linkedin.com/in/bobjones");
@@ -96,8 +103,8 @@ fn test_read_valid_people() {
         .filename
         .ends_with("tests/data/valid/people/charlie-brown.yaml"));
     assert_eq!(charlie.name, "Charlie Brown");
-    assert!(matches!(charlie.city, Some(City::TelAviv)));
-    assert!(matches!(charlie.country, Some(Country::Israel)));
+    assert_eq!(charlie.city.as_deref(), Some("Tel Aviv"));
+    assert_eq!(charlie.country.as_deref(), Some("Israel"));
     assert!(matches!(charlie.status, Status::Scheduled));
     assert_eq!(charlie.languages.len(), 3);
     assert_eq!(charlie.todo.len(), 1);
@@ -258,7 +265,7 @@ fn test_cli_validate_flag_valid_and_invalid() {
     let valid_cm = manifest_dir.join("tests/data/valid");
     fs::write(
         valid_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", valid_cm.display()),
+        format!("cm = \"{}\"\n{TEST_LOCATIONS_TOML}", valid_cm.display()),
     )
     .expect("write .crm.toml");
 
@@ -331,7 +338,10 @@ fn test_cli_validate_flag_valid_and_invalid() {
     .expect("copy unsorted events person");
     fs::write(
         unsorted_ev_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", unsorted_ev_cm.display()),
+        format!(
+            "cm = \"{}\"\n{TEST_LOCATIONS_TOML}",
+            unsorted_ev_cm.display()
+        ),
     )
     .expect("write .crm.toml");
     let unsorted_ev_out = Command::new(bin)
@@ -364,7 +374,10 @@ fn test_cli_validate_flag_valid_and_invalid() {
     .expect("copy unsorted todo person");
     fs::write(
         unsorted_todo_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", unsorted_todo_cm.display()),
+        format!(
+            "cm = \"{}\"\n{TEST_LOCATIONS_TOML}",
+            unsorted_todo_cm.display()
+        ),
     )
     .expect("write .crm.toml");
     let unsorted_todo_out = Command::new(bin)
@@ -418,7 +431,7 @@ todo:
     fs::write(cm_dir.join("people/warn-person.yaml"), person_yaml).expect("write person");
     fs::write(
         home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", cm_dir.display()),
+        format!("cm = \"{}\"\n{TEST_LOCATIONS_TOML}", cm_dir.display()),
     )
     .expect("write .crm.toml");
 
@@ -457,4 +470,42 @@ todo:
     );
 
     let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn test_validate_person_locations_against_config() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let locations = LocationsConfig {
+        countries: vec![
+            "Israel".to_string(),
+            "The Netherlands".to_string(),
+            "USA".to_string(),
+        ],
+        states: vec!["New York".to_string()],
+        cities: vec!["New York".to_string(), "Tel Aviv".to_string()],
+    };
+
+    for person in &people {
+        validate_person_locations(person, &locations).expect("valid locations");
+    }
+
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+
+    // Unknown country fails
+    let mut bad_country = alice.clone();
+    bad_country.country = Some("Atlantis".to_string());
+    let err = validate_person_locations(&bad_country, &locations).unwrap_err();
+    assert!(err.to_string().contains("Invalid country 'Atlantis'"));
+
+    // Unknown state fails
+    let mut bad_state = alice.clone();
+    bad_state.state = Some("UnknownState".to_string());
+    let err = validate_person_locations(&bad_state, &locations).unwrap_err();
+    assert!(err.to_string().contains("Invalid state 'UnknownState'"));
+
+    // Unknown city fails
+    let mut bad_city = alice.clone();
+    bad_city.city = Some("UnknownCity".to_string());
+    let err = validate_person_locations(&bad_city, &locations).unwrap_err();
+    assert!(err.to_string().contains("Invalid city 'UnknownCity'"));
 }

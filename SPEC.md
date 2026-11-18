@@ -16,6 +16,7 @@ The application reads its configuration from a TOML file located in the user's h
 | :--- | :--- | :--- | :--- | :--- |
 | `cm` | `String` | Yes | — | Path to the base directory holding the CRM data subdirectories (`people/` and `companies/`). |
 | `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [SPEC-TUI.md](SPEC-TUI.md)). |
+| `locations` | `LocationsConfig` (`[locations]` table) | No | Empty lists | Allowed `countries`, `states`, and `cities` used to validate `Person` records and populate TUI location pickers. |
 
 #### `[tui]` Table (`TuiConfig`)
 
@@ -23,12 +24,25 @@ The application reads its configuration from a TOML file located in the user's h
 | :--- | :--- | :--- | :--- | :--- |
 | `page_size` | `usize` | No | `20` | Number of rows moved by `PageUp`/`PageDown` in the TUI main listing (values `< 1` are clamped to `1`). |
 
+#### `[locations]` Table (`LocationsConfig`)
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `countries` | `Vec<String>` | No | `[]` | Allowed country names for `Person::country`. |
+| `states` | `Vec<String>` | No | `[]` | Allowed state/province names for `Person::state`. |
+| `cities` | `Vec<String>` | No | `[]` | Allowed city names for `Person::city`. |
+
 Example `~/.crm.toml`:
 ```toml
 cm = "/path/to/notes/cm"
 
 [tui]
 page_size = 20
+
+[locations]
+countries = ["Canada", "Israel", "The Netherlands", "USA"]
+states = ["California", "New York"]
+cities = ["New York", "San Francisco", "Tel Aviv"]
 ```
 
 ---
@@ -61,9 +75,9 @@ Represents an individual contact in the CRM.
 | `filename` | `String` | No | `""` (populated after load) | Overwritten at runtime with the full path to the YAML file. |
 | `name` | `String` | Yes | — | Full name of the person. |
 | `title` | `String` | No | `None` | Job title or role. |
-| `city` | `City` (Enum) | No | `None` | City of residence/work. |
-| `state` | `State` (Enum) | No | `None` | State/province of residence/work. |
-| `country` | `Country` (Enum) | **Yes*** | `None` | Country of residence/work. (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.) |
+| `city` | `String` | No | `None` | City of residence/work (validated against `[locations].cities`). |
+| `state` | `String` | No | `None` | State/province of residence/work (validated against `[locations].states`). |
+| `country` | `String` | **Yes*** | `None` | Country of residence/work (validated against `[locations].countries`). (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.) |
 | `company` | `String` | No | `None` | Associated company name. |
 | `home` | `String` | No | `None` | Personal website or homepage URL. |
 | `linkedin` | `String` | Yes | — | LinkedIn profile URL or identifier. |
@@ -120,24 +134,24 @@ All enums are deserialized strictly from their variant names unless renamed via 
 - **`Language`**: `Arabic`, `Chinese`, `Dutch`, `English`, `French`, `German`, `Hebrew`, `Hungarian`, `Italian`, `Japanese`, `Korean`, `Ladino`, `Persian`, `Polish`, `Portuguese`, `Spanish`, `Turkish`
 - **`Status`**: `Active`, `Bad`, `Dormant`, `Scheduled`, `Waiting`
 - **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Other`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
-- **`City`**: `Aarhus`, `Austin`, `Barcelona`, `Berlin`, `Boston`, `Boulder`, `Budapest`, `Calgary`, `Cracow`, `Delft`, `Dubai`, `Haifa`, `Herzeliya`, `Knightdale`, `Lisbon`, `London`, `Madrid`, `Milan`, `Modiin`, `Munich`, `New York`, `Nuremberg`, `Oranjestad`, `Paris`, `Portland`, `San Francisco`, `Seattle`, `Split`, `Stockholm`, `Tel Aviv`, `The Hague`, `Tokyo`, `Vienna`, `Zagreb`
-- **`State`**:
-  - Germany: `Bavaria`
-  - UK: `England`
-  - USA: `California`, `Colorado`, `Florida`, `New York`, `North Carolina`, `Oregon`, `Texas`, `Washington`
-- **`Country`**: `Argentina`, `Armenia`, `Aruba`, `Austria`, `Australia`, `Azerbaijan`, `Bangladesh`, `Belgium`, `Bolivia`, `Brazil`, `Bulgaria`, `Cambodia`, `Canada`, `China`, `Colombia`, `Croatia`, `Czech Republic`, `Cyprus`, `Denmark`, `Egypt`, `Estonia`, `Finland`, `France`, `Georgia`, `Germany`, `Greece`, `Hong Kong`, `Hungary`, `India`, `Indonesia`, `Ireland`, `Israel`, `Italy`, `Japan`, `Jordan`, `Kazakhstan`, `Kenya`, `Korea`, `Laos`, `Luxembourg`, `Malaysia`, `Mexico`, `Nepal`, `New Zealand`, `Nigeria`, `North Macedonia`, `Norway`, `Pakistan`, `Philippines`, `Poland`, `Portugal`, `Russia`, `Serbia`, `Singapore`, `Slovenia`, `South Africa`, `South Korea`, `Spain`, `Sweden`, `Switzerland`, `Taiwan`, `Thailand`, `The Netherlands`, `Turkey`, `Uruguay`, `Ukraine`, `UK`, `UAE`, `USA`, `Vietnam`
+
+*(Valid `city`, `state`, and `country` values are not hardcoded enums; they are configured under `[locations]` in `~/.crm.toml`.)*
 
 ---
 
 ## Runtime Validation
 
-On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records via `validate_person_dates_and_order`:
+On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records via `validate_person_locations` and `validate_person_dates_and_order`:
 
-1. **Event Dates & Order**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
+1. **Locations (`[locations]`)**:
+   - `person.country` must be present and listed in `[locations].countries`.
+   - If `person.state` is set, it must be listed in `[locations].states`.
+   - If `person.city` is set, it must be listed in `[locations].cities`.
+2. **Event Dates & Order**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
    - If parsing fails, the application returns an error with the date string and `person.filename`.
    - If the parsed date is strictly greater than the current local date (`now.date_naive()`), the application returns an error indicating that an event date is in the future.
    - Events **must** be sorted in ascending chronological order by date (`prev_date <= date`; equal dates are allowed). Any out-of-order event returns an error.
-2. **Todo Dates & Order**: Every `todo.date` in `person.todo` is parsed using the format `%Y.%m.%d`.
+3. **Todo Dates & Order**: Every `todo.date` in `person.todo` is parsed using the format `%Y.%m.%d`.
    - If parsing fails, the application returns an error with the date string and `person.filename`.
    - Past (overdue) dates are allowed.
    - TODO items **must** be sorted in ascending chronological order by date (`prev_date <= date`; equal dates are allowed). Any out-of-order TODO item returns an error.

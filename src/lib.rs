@@ -31,11 +31,23 @@ impl TuiConfig {
     }
 }
 
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct LocationsConfig {
+    #[serde(default)]
+    pub countries: Vec<String>,
+    #[serde(default)]
+    pub states: Vec<String>,
+    #[serde(default)]
+    pub cities: Vec<String>,
+}
+
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub cm: String,
     #[serde(default)]
     pub tui: TuiConfig,
+    #[serde(default)]
+    pub locations: LocationsConfig,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,408 +275,6 @@ impl Status {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum City {
-    Aarhus,
-    Austin,
-    Barcelona,
-    Berlin,
-    Boston,
-    Boulder,
-    Budapest,
-    Calgary,
-    Cracow,
-    Delft,
-    Dubai,
-    Haifa,
-    Herzeliya,
-    Knightdale,
-    Lisbon,
-    London,
-    Madrid,
-    Milan,
-    Modiin,
-    Munich,
-    #[serde(rename = "New York")]
-    NewYork,
-    Nuremberg,
-    Oranjestad,
-    Paris,
-    Portland,
-    #[serde(rename = "San Francisco")]
-    SanFrancisco,
-    Seattle,
-    Split,
-    Stockholm,
-    #[serde(rename = "Tel Aviv")]
-    TelAviv,
-    #[serde(rename = "The Hague")]
-    TheHague,
-    Tokyo,
-    Vienna,
-    Zagreb,
-}
-
-impl City {
-    pub const ALL: &'static [Self] = &[
-        Self::Aarhus,
-        Self::Austin,
-        Self::Barcelona,
-        Self::Berlin,
-        Self::Boston,
-        Self::Boulder,
-        Self::Budapest,
-        Self::Calgary,
-        Self::Cracow,
-        Self::Delft,
-        Self::Dubai,
-        Self::Haifa,
-        Self::Herzeliya,
-        Self::Knightdale,
-        Self::Lisbon,
-        Self::London,
-        Self::Madrid,
-        Self::Milan,
-        Self::Modiin,
-        Self::Munich,
-        Self::NewYork,
-        Self::Nuremberg,
-        Self::Oranjestad,
-        Self::Paris,
-        Self::Portland,
-        Self::SanFrancisco,
-        Self::Seattle,
-        Self::Split,
-        Self::Stockholm,
-        Self::TelAviv,
-        Self::TheHague,
-        Self::Tokyo,
-        Self::Vienna,
-        Self::Zagreb,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Aarhus => "Aarhus",
-            Self::Austin => "Austin",
-            Self::Barcelona => "Barcelona",
-            Self::Berlin => "Berlin",
-            Self::Boston => "Boston",
-            Self::Boulder => "Boulder",
-            Self::Budapest => "Budapest",
-            Self::Calgary => "Calgary",
-            Self::Cracow => "Cracow",
-            Self::Delft => "Delft",
-            Self::Dubai => "Dubai",
-            Self::Haifa => "Haifa",
-            Self::Herzeliya => "Herzeliya",
-            Self::Knightdale => "Knightdale",
-            Self::Lisbon => "Lisbon",
-            Self::London => "London",
-            Self::Madrid => "Madrid",
-            Self::Milan => "Milan",
-            Self::Modiin => "Modiin",
-            Self::Munich => "Munich",
-            Self::NewYork => "New York",
-            Self::Nuremberg => "Nuremberg",
-            Self::Oranjestad => "Oranjestad",
-            Self::Paris => "Paris",
-            Self::Portland => "Portland",
-            Self::SanFrancisco => "San Francisco",
-            Self::Seattle => "Seattle",
-            Self::Split => "Split",
-            Self::Stockholm => "Stockholm",
-            Self::TelAviv => "Tel Aviv",
-            Self::TheHague => "The Hague",
-            Self::Tokyo => "Tokyo",
-            Self::Vienna => "Vienna",
-            Self::Zagreb => "Zagreb",
-        }
-    }
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum State {
-    // Germany
-    Bavaria,
-
-    // UK
-    England,
-
-    // USA
-    California,
-    Colorado,
-    Florida,
-    #[serde(rename = "New York")]
-    NewYork,
-    #[serde(rename = "North Carolina")]
-    NorthCarolina,
-    Oregon,
-    Texas,
-    Washington,
-}
-
-impl State {
-    pub const ALL: &'static [Self] = &[
-        Self::Bavaria,
-        Self::England,
-        Self::California,
-        Self::Colorado,
-        Self::Florida,
-        Self::NewYork,
-        Self::NorthCarolina,
-        Self::Oregon,
-        Self::Texas,
-        Self::Washington,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Bavaria => "Bavaria",
-            Self::England => "England",
-            Self::California => "California",
-            Self::Colorado => "Colorado",
-            Self::Florida => "Florida",
-            Self::NewYork => "New York",
-            Self::NorthCarolina => "North Carolina",
-            Self::Oregon => "Oregon",
-            Self::Texas => "Texas",
-            Self::Washington => "Washington",
-        }
-    }
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Country {
-    Argentina,
-    Armenia,
-    Aruba,
-    Austria,
-    Australia,
-    Azerbaijan,
-    Bangladesh,
-    Belgium,
-    Bolivia,
-    Brazil,
-    Bulgaria,
-    Cambodia,
-    Canada,
-    China,
-    Colombia,
-    Croatia,
-    #[serde(rename = "Czech Republic")]
-    CzechRepublic,
-    Cyprus,
-    Denmark,
-    Egypt,
-    Estonia,
-    Finland,
-    France,
-    Georgia,
-    Germany,
-    Greece,
-    #[serde(rename = "Hong Kong")]
-    HongKong,
-    Hungary,
-    India,
-    Indonesia,
-    Ireland,
-    Israel,
-    Italy,
-    Japan,
-    Jordan,
-    Kazakhstan,
-    Kenya,
-    Korea,
-    Laos,
-    Luxembourg,
-    Malaysia,
-    Mexico,
-    Nepal,
-    #[serde(rename = "New Zealand")]
-    NewZealand,
-    Nigeria,
-    #[serde(rename = "North Macedonia")]
-    NorthMacedonia,
-    Norway,
-    Pakistan,
-    Philippines,
-    Poland,
-    Portugal,
-    Russia,
-    Serbia,
-    Singapore,
-    Slovenia,
-    #[serde(rename = "South Africa")]
-    SouthAfrica,
-    #[serde(rename = "South Korea")]
-    SouthKorea,
-    Spain,
-    Sweden,
-    Switzerland,
-    Taiwan,
-    Thailand,
-    #[serde(rename = "The Netherlands")]
-    TheNetherlands,
-    Turkey,
-    Uruguay,
-    Ukraine,
-    UK,
-    UAE,
-    USA,
-    Vietnam,
-}
-
-impl Country {
-    pub const ALL: &'static [Self] = &[
-        Self::Argentina,
-        Self::Armenia,
-        Self::Aruba,
-        Self::Austria,
-        Self::Australia,
-        Self::Azerbaijan,
-        Self::Bangladesh,
-        Self::Belgium,
-        Self::Bolivia,
-        Self::Brazil,
-        Self::Bulgaria,
-        Self::Cambodia,
-        Self::Canada,
-        Self::China,
-        Self::Colombia,
-        Self::Croatia,
-        Self::CzechRepublic,
-        Self::Cyprus,
-        Self::Denmark,
-        Self::Egypt,
-        Self::Estonia,
-        Self::Finland,
-        Self::France,
-        Self::Georgia,
-        Self::Germany,
-        Self::Greece,
-        Self::HongKong,
-        Self::Hungary,
-        Self::India,
-        Self::Indonesia,
-        Self::Ireland,
-        Self::Israel,
-        Self::Italy,
-        Self::Japan,
-        Self::Jordan,
-        Self::Kazakhstan,
-        Self::Kenya,
-        Self::Korea,
-        Self::Laos,
-        Self::Luxembourg,
-        Self::Malaysia,
-        Self::Mexico,
-        Self::Nepal,
-        Self::NewZealand,
-        Self::Nigeria,
-        Self::NorthMacedonia,
-        Self::Norway,
-        Self::Pakistan,
-        Self::Philippines,
-        Self::Poland,
-        Self::Portugal,
-        Self::Russia,
-        Self::Serbia,
-        Self::Singapore,
-        Self::Slovenia,
-        Self::SouthAfrica,
-        Self::SouthKorea,
-        Self::Spain,
-        Self::Sweden,
-        Self::Switzerland,
-        Self::Taiwan,
-        Self::Thailand,
-        Self::TheNetherlands,
-        Self::Turkey,
-        Self::Uruguay,
-        Self::Ukraine,
-        Self::UK,
-        Self::UAE,
-        Self::USA,
-        Self::Vietnam,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Argentina => "Argentina",
-            Self::Armenia => "Armenia",
-            Self::Aruba => "Aruba",
-            Self::Austria => "Austria",
-            Self::Australia => "Australia",
-            Self::Azerbaijan => "Azerbaijan",
-            Self::Bangladesh => "Bangladesh",
-            Self::Belgium => "Belgium",
-            Self::Bolivia => "Bolivia",
-            Self::Brazil => "Brazil",
-            Self::Bulgaria => "Bulgaria",
-            Self::Cambodia => "Cambodia",
-            Self::Canada => "Canada",
-            Self::China => "China",
-            Self::Colombia => "Colombia",
-            Self::Croatia => "Croatia",
-            Self::CzechRepublic => "Czech Republic",
-            Self::Cyprus => "Cyprus",
-            Self::Denmark => "Denmark",
-            Self::Egypt => "Egypt",
-            Self::Estonia => "Estonia",
-            Self::Finland => "Finland",
-            Self::France => "France",
-            Self::Georgia => "Georgia",
-            Self::Germany => "Germany",
-            Self::Greece => "Greece",
-            Self::HongKong => "Hong Kong",
-            Self::Hungary => "Hungary",
-            Self::India => "India",
-            Self::Indonesia => "Indonesia",
-            Self::Ireland => "Ireland",
-            Self::Israel => "Israel",
-            Self::Italy => "Italy",
-            Self::Japan => "Japan",
-            Self::Jordan => "Jordan",
-            Self::Kazakhstan => "Kazakhstan",
-            Self::Kenya => "Kenya",
-            Self::Korea => "Korea",
-            Self::Laos => "Laos",
-            Self::Luxembourg => "Luxembourg",
-            Self::Malaysia => "Malaysia",
-            Self::Mexico => "Mexico",
-            Self::Nepal => "Nepal",
-            Self::NewZealand => "New Zealand",
-            Self::Nigeria => "Nigeria",
-            Self::NorthMacedonia => "North Macedonia",
-            Self::Norway => "Norway",
-            Self::Pakistan => "Pakistan",
-            Self::Philippines => "Philippines",
-            Self::Poland => "Poland",
-            Self::Portugal => "Portugal",
-            Self::Russia => "Russia",
-            Self::Serbia => "Serbia",
-            Self::Singapore => "Singapore",
-            Self::Slovenia => "Slovenia",
-            Self::SouthAfrica => "South Africa",
-            Self::SouthKorea => "South Korea",
-            Self::Spain => "Spain",
-            Self::Sweden => "Sweden",
-            Self::Switzerland => "Switzerland",
-            Self::Taiwan => "Taiwan",
-            Self::Thailand => "Thailand",
-            Self::TheNetherlands => "The Netherlands",
-            Self::Turkey => "Turkey",
-            Self::Uruguay => "Uruguay",
-            Self::Ukraine => "Ukraine",
-            Self::UK => "UK",
-            Self::UAE => "UAE",
-            Self::USA => "USA",
-            Self::Vietnam => "Vietnam",
-        }
-    }
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channel {
     Conference,
     Course,
@@ -746,9 +356,9 @@ pub struct Person {
     pub linkedin: String,
     pub title: Option<String>,
     pub company: Option<String>,
-    pub city: Option<City>,
-    pub state: Option<State>,
-    pub country: Option<Country>,
+    pub city: Option<String>,
+    pub state: Option<String>,
+    pub country: Option<String>,
     pub github: Option<String>,
     pub gitlab: Option<String>,
     pub crates: Option<String>,
@@ -856,6 +466,42 @@ pub fn collect_missing_how_warnings(people: &[Person]) -> Vec<String> {
     warnings
 }
 
+pub fn validate_person_locations(
+    person: &Person,
+    locations: &LocationsConfig,
+) -> anyhow::Result<()> {
+    let country = person
+        .country
+        .as_deref()
+        .ok_or_else(|| anyhow::anyhow!("Country is required in '{}'", person.filename))?;
+    if !locations.countries.iter().any(|c| c == country) {
+        return Err(anyhow::anyhow!(
+            "Invalid country '{}' in '{}' (not listed in [locations].countries)",
+            country,
+            person.filename
+        ));
+    }
+    if let Some(state) = person.state.as_deref() {
+        if !locations.states.iter().any(|s| s == state) {
+            return Err(anyhow::anyhow!(
+                "Invalid state '{}' in '{}' (not listed in [locations].states)",
+                state,
+                person.filename
+            ));
+        }
+    }
+    if let Some(city) = person.city.as_deref() {
+        if !locations.cities.iter().any(|c| c == city) {
+            return Err(anyhow::anyhow!(
+                "Invalid city '{}' in '{}' (not listed in [locations].cities)",
+                city,
+                person.filename
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     let mut prev_event_date: Option<NaiveDate> = None;
     for event in &person.events {
@@ -912,7 +558,11 @@ pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> any
     Ok(())
 }
 
-pub fn validate_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
+pub fn validate_person(
+    person: &Person,
+    today: NaiveDate,
+    locations: &LocationsConfig,
+) -> anyhow::Result<()> {
     if person.name.trim().is_empty() {
         return Err(anyhow::anyhow!("Person name cannot be empty"));
     }
@@ -922,6 +572,7 @@ pub fn validate_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> 
     if person.linkedin.trim().is_empty() {
         return Err(anyhow::anyhow!("LinkedIn field cannot be empty"));
     }
+    validate_person_locations(person, locations)?;
     validate_person_dates_and_order(person, today)?;
     Ok(())
 }
@@ -992,8 +643,12 @@ pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
     Ok(out)
 }
 
-pub fn save_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
-    validate_person(person, today)?;
+pub fn save_person(
+    person: &Person,
+    today: NaiveDate,
+    locations: &LocationsConfig,
+) -> anyhow::Result<()> {
+    validate_person(person, today, locations)?;
     let path = Path::new(&person.filename);
     let file_name = path
         .file_name()

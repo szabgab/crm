@@ -6,7 +6,7 @@ use google_contacts_csv::Record;
 
 use crm::{
     collect_missing_how_warnings, read_companies, read_people, validate_person_dates_and_order,
-    Config,
+    validate_person_locations, Config,
 };
 
 #[derive(Parser)]
@@ -79,6 +79,7 @@ fn main() -> anyhow::Result<()> {
     // }
 
     for person in &people {
+        validate_person_locations(person, &config.locations)?;
         validate_person_dates_and_order(person, now.date_naive())?;
     }
 
@@ -110,7 +111,14 @@ fn main() -> anyhow::Result<()> {
     }
 
     if !args.meetups && args.todo.is_none() && !args.warn {
-        crm::tui::run_tui(config.cm.as_str(), people, companies, None, config.tui)?;
+        crm::tui::run_tui(
+            config.cm.as_str(),
+            people,
+            companies,
+            None,
+            config.tui,
+            config.locations,
+        )?;
         return Ok(());
     }
 

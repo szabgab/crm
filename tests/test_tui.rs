@@ -11,9 +11,26 @@ use ratatui::Terminal;
 use crm::tui::{App, DetailItem, Screen};
 use crm::{
     read_companies, read_people, save_person, slugify_person_filename, validate_person,
-    validate_person_filename, Channel, Config, Country, Event, Person, Status, Technology, Todo,
-    TuiConfig,
+    validate_person_filename, Channel, Config, Event, LocationsConfig, Person, Status, Technology,
+    Todo, TuiConfig,
 };
+
+fn test_locations() -> LocationsConfig {
+    LocationsConfig {
+        countries: vec![
+            "Canada".to_string(),
+            "Israel".to_string(),
+            "The Netherlands".to_string(),
+            "USA".to_string(),
+        ],
+        states: vec!["California".to_string(), "New York".to_string()],
+        cities: vec![
+            "New York".to_string(),
+            "San Francisco".to_string(),
+            "Tel Aviv".to_string(),
+        ],
+    }
+}
 
 static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -92,9 +109,9 @@ fn test_save_and_reload_person_roundtrip() {
         filename: filepath.to_string_lossy().to_string(),
         name: "Jane Doe".to_string(),
         title: Some("Staff Engineer".to_string()),
-        city: Some(crm::City::SanFrancisco),
-        state: Some(crm::State::California),
-        country: Some(Country::USA),
+        city: Some("San Francisco".to_string()),
+        state: Some("California".to_string()),
+        country: Some("USA".to_string()),
         company: Some("Example Inc".to_string()),
         home: Some("https://janedoe.example.com".to_string()),
         linkedin: "https://linkedin.com/in/janedoe".to_string(),
@@ -118,7 +135,8 @@ fn test_save_and_reload_person_roundtrip() {
         comment: Some("Great conversation".to_string()),
     };
 
-    save_person(&person, today).expect("save valid person");
+    let locations = test_locations();
+    save_person(&person, today, &locations).expect("save valid person");
     let saved_yaml = fs::read_to_string(&filepath).expect("read saved yaml");
     let top_level_keys: Vec<&str> = saved_yaml
         .lines()
@@ -170,7 +188,7 @@ fn test_save_and_reload_person_roundtrip() {
     // Validation errors
     let mut bad = person.clone();
     bad.country = None;
-    assert!(validate_person(&bad, today).is_err());
+    assert!(validate_person(&bad, today, &locations).is_err());
 
     let mut future_ev = person.clone();
     future_ev.events.push(Event {
@@ -178,11 +196,11 @@ fn test_save_and_reload_person_roundtrip() {
         how: None,
         text: "Future event".to_string(),
     });
-    assert!(validate_person(&future_ev, today).is_err());
+    assert!(validate_person(&future_ev, today, &locations).is_err());
 
     let mut bad_todo_date = person.clone();
     bad_todo_date.todo[0].date = "2026-11-20".to_string();
-    assert!(validate_person(&bad_todo_date, today).is_err());
+    assert!(validate_person(&bad_todo_date, today, &locations).is_err());
 
     // Unsorted events fail validation; equal dates pass
     let mut unsorted_ev = person.clone();
@@ -191,7 +209,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: None,
         text: "Earlier event after later event".to_string(),
     });
-    assert!(validate_person(&unsorted_ev, today).is_err());
+    assert!(validate_person(&unsorted_ev, today, &locations).is_err());
 
     let mut equal_ev = person.clone();
     equal_ev.events.push(Event {
@@ -199,7 +217,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: None,
         text: "Same day second event".to_string(),
     });
-    assert!(validate_person(&equal_ev, today).is_ok());
+    assert!(validate_person(&equal_ev, today, &locations).is_ok());
 
     // Unsorted todos fail validation; equal dates pass
     let mut unsorted_todo = person.clone();
@@ -208,7 +226,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: None,
         text: "Earlier todo after later todo".to_string(),
     });
-    assert!(validate_person(&unsorted_todo, today).is_err());
+    assert!(validate_person(&unsorted_todo, today, &locations).is_err());
 
     let mut equal_todo = person.clone();
     equal_todo.todo.push(Todo {
@@ -216,7 +234,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: None,
         text: "Same day second todo".to_string(),
     });
-    assert!(validate_person(&equal_todo, today).is_ok());
+    assert!(validate_person(&equal_todo, today, &locations).is_ok());
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -292,7 +310,7 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
     // todo_days = Some(5) shows Alice's 2026.11.10 (todo_idx 1), 2026.11.20 (todo_idx 0), and Bob Jones (no TODO)
-    let mut app = App::with_today(&tmp, people, Some(5), today);
+    let mut app = App::with_today(&tmp, people, Some(5), today).with_locations(test_locations());
     let rows = app.due_todos();
     assert_eq!(rows.len(), 3);
     let first_todo_idx = rows[0].todo_idx.expect("first row is a todo");
@@ -350,7 +368,7 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, Some(1), today);
+    let mut app = App::with_today(&tmp, people, Some(1), today).with_locations(test_locations());
     assert_eq!(
         app.due_todos()
             .iter()
@@ -395,7 +413,7 @@ fn test_tui_create_new_person_file() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today);
+    let mut app = App::with_today(&tmp, people, None, today).with_locations(test_locations());
     // Press 'n' to open NewPersonView
     app.handle_key_event(key(KeyCode::Char('n')));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
@@ -455,7 +473,7 @@ fn test_tui_create_new_person_file() {
     assert!(expected_path.exists());
     let reloaded = read_people(tmp.to_str().unwrap()).expect("read people with new file");
     let dana = reloaded.iter().find(|p| p.name == "Dana White").unwrap();
-    assert_eq!(dana.country, Some(Country::Canada));
+    assert_eq!(dana.country.as_deref(), Some("Canada"));
     assert_eq!(dana.linkedin, "https://www.linkedin.com/in/danawhite");
     assert_eq!(dana.status, Status::Active);
 
@@ -492,7 +510,7 @@ fn test_tui_list_page_up_and_page_down() {
         title: None,
         city: None,
         state: None,
-        country: Some(Country::USA),
+        country: Some("USA".to_string()),
         company: None,
         home: None,
         linkedin: "https://linkedin.com/in/many".to_string(),
@@ -580,7 +598,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
         title: None,
         city: None,
         state: None,
-        country: Some(Country::USA),
+        country: Some("USA".to_string()),
         company: None,
         home: None,
         linkedin: "https://linkedin.com/in/custom".to_string(),
@@ -629,7 +647,7 @@ fn test_save_person_stores_empty_fields() {
         company: None,
         city: None,
         state: None,
-        country: Some(Country::Canada),
+        country: Some("Canada".to_string()),
         github: None,
         gitlab: None,
         crates: None,
@@ -646,7 +664,7 @@ fn test_save_person_stores_empty_fields() {
         todo: vec![],
     };
 
-    save_person(&person, today).expect("save minimal person");
+    save_person(&person, today, &test_locations()).expect("save minimal person");
     let saved_yaml = fs::read_to_string(&filepath).expect("read saved yaml");
     let top_level_keys: Vec<&str> = saved_yaml
         .lines()
@@ -811,7 +829,7 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
         company: None,
         city: None,
         state: None,
-        country: Some(Country::USA),
+        country: Some("USA".to_string()),
         github: None,
         gitlab: None,
         crates: None,
@@ -879,7 +897,7 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
         company: None,
         city: None,
         state: None,
-        country: Some(Country::USA),
+        country: Some("USA".to_string()),
         github: None,
         gitlab: None,
         crates: None,
@@ -1034,7 +1052,7 @@ fn test_tui_lists_and_searches_people_without_todos() {
         company: company.map(str::to_string),
         city: None,
         state: None,
-        country: Some(Country::USA),
+        country: Some("USA".to_string()),
         github: None,
         gitlab: None,
         crates: None,

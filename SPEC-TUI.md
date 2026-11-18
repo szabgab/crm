@@ -158,7 +158,7 @@ When the user presses `Enter` on a row in `TodoListView`, the screen switches to
 The full-screen view is divided into navigable sections:
 1. **Header**: Shows `person.name`, `person.status`, and the underlying file path (`person.filename`).
 2. **Profile & Metadata Section** (2-column grid of fields):
-   - **Identity & Location**: `name` (required), `title`, `company`, `status` (required, Enum), `city` (Enum), `state` (Enum), `country` (required, Enum).
+   - **Identity & Location**: `name` (required), `title`, `company`, `status` (required, Enum), `city` (from `[locations].cities`), `state` (from `[locations].states`), `country` (required, from `[locations].countries`).
    - **Links**: `home`, `linkedin` (required), `github`, `gitlab`, `crates`.
    - **Tags (Multi-select Enums)**: `technologies`, `relationships`, `languages`.
    - **Comment**: `comment` (free-form text).
@@ -187,9 +187,9 @@ The full-screen view is divided into navigable sections:
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
 - **Text Fields** (`name`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `comment`, `todo.text`, `event.text`, `todo.date`, `event.date`):
   - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
-- **Single-Value Enum Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
-  - Filterable popup picker listing all valid enum variants ( plus `<None>` for optional enums `city`, `state`, `how`).
-  - Typing filters variants; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.
+- **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
+  - Filterable popup picker listing all valid enum variants (or configured `[locations]` entries for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`, `how`).
+  - Typing filters options; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.
 - **Multi-Value Enum Lists** (`technologies`, `relationships`, `languages`):
   - Multi-select checklist popup of all enum variants.
   - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and saves.
@@ -198,7 +198,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
 When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`):
 1. **Validation**:
    - Required strings (`name`, `linkedin`) must be non-empty.
-   - `country` must be `Some(...)`.
+   - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
 2. **Error Handling**:
@@ -245,8 +245,7 @@ Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML 
 To ensure files created or modified by the TUI remain 100% compatible with `read_people` and `#[serde(deny_unknown_fields)]`:
 
 1. **`Serialize` Derive**:
-   - Add `serde::Serialize` to `Technology`, `Relationship`, `Language`, `Status`, `City`, `State`, `Country`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs`.
-   - Existing `#[serde(rename = "...")]` attributes on multi-word `City`, `State`, and `Country` variants automatically apply to both serialization and deserialization.
+   - `serde::Serialize` is derived on `Technology`, `Relationship`, `Language`, `Status`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, and `country` are serialized directly as strings).
 2. **Exclude Runtime-Only `filename`**:
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
 3. **Include Empty & Optional Fields**:
