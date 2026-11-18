@@ -319,6 +319,34 @@ pub fn collect_missing_how_warnings(people: &[Person]) -> Vec<String> {
     warnings
 }
 
+fn validate_in_list(
+    value: &str,
+    allowed: &[String],
+    field: &str,
+    config_key: &str,
+    filename: &str,
+) -> anyhow::Result<()> {
+    if !allowed.iter().any(|item| item == value) {
+        return Err(anyhow::anyhow!(
+            "Invalid {field} '{value}' in '{filename}' (not listed in {config_key})"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_all_in_list(
+    values: &[String],
+    allowed: &[String],
+    field: &str,
+    config_key: &str,
+    filename: &str,
+) -> anyhow::Result<()> {
+    for value in values {
+        validate_in_list(value, allowed, field, config_key, filename)?;
+    }
+    Ok(())
+}
+
 pub fn validate_person_locations(
     person: &Person,
     locations: &LocationsConfig,
@@ -327,30 +355,30 @@ pub fn validate_person_locations(
         .country
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("Country is required in '{}'", person.filename))?;
-    if !locations.countries.iter().any(|c| c == country) {
-        return Err(anyhow::anyhow!(
-            "Invalid country '{}' in '{}' (not listed in [locations].countries)",
-            country,
-            person.filename
-        ));
-    }
+    validate_in_list(
+        country,
+        &locations.countries,
+        "country",
+        "[locations].countries",
+        &person.filename,
+    )?;
     if let Some(state) = person.state.as_deref() {
-        if !locations.states.iter().any(|s| s == state) {
-            return Err(anyhow::anyhow!(
-                "Invalid state '{}' in '{}' (not listed in [locations].states)",
-                state,
-                person.filename
-            ));
-        }
+        validate_in_list(
+            state,
+            &locations.states,
+            "state",
+            "[locations].states",
+            &person.filename,
+        )?;
     }
     if let Some(city) = person.city.as_deref() {
-        if !locations.cities.iter().any(|c| c == city) {
-            return Err(anyhow::anyhow!(
-                "Invalid city '{}' in '{}' (not listed in [locations].cities)",
-                city,
-                person.filename
-            ));
-        }
+        validate_in_list(
+            city,
+            &locations.cities,
+            "city",
+            "[locations].cities",
+            &person.filename,
+        )?;
     }
     Ok(())
 }
@@ -359,32 +387,26 @@ pub fn validate_person_languages(
     person: &Person,
     people_config: &PeopleConfig,
 ) -> anyhow::Result<()> {
-    for lang in &person.languages {
-        if !people_config.languages.iter().any(|l| l == lang) {
-            return Err(anyhow::anyhow!(
-                "Invalid language '{}' in '{}' (not listed in [people].languages)",
-                lang,
-                person.filename
-            ));
-        }
-    }
-    Ok(())
+    validate_all_in_list(
+        &person.languages,
+        &people_config.languages,
+        "language",
+        "[people].languages",
+        &person.filename,
+    )
 }
 
 pub fn validate_person_technologies(
     person: &Person,
     people_config: &PeopleConfig,
 ) -> anyhow::Result<()> {
-    for tech in &person.technologies {
-        if !people_config.technologies.iter().any(|t| t == tech) {
-            return Err(anyhow::anyhow!(
-                "Invalid technology '{}' in '{}' (not listed in [people].technologies)",
-                tech,
-                person.filename
-            ));
-        }
-    }
-    Ok(())
+    validate_all_in_list(
+        &person.technologies,
+        &people_config.technologies,
+        "technology",
+        "[people].technologies",
+        &person.filename,
+    )
 }
 
 pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
