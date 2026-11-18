@@ -22,16 +22,16 @@ languages:
   - English
   - Spanish
 todo:
+  - date: "2026.11.10"
+    text: Send invoice
   - date: "2026.11.20"
     how: Email
     text: Follow up on Rust workshop proposal
-  - date: "2026.11.10"
-    text: Send invoice
 events:
-  - date: "2026.10.15"
-    how: Zoom
-    text: Discussed Q4 training requirements
   - date: "2026.09.01"
     how: Conference
     text: Met at RustConf
+  - date: "2026.10.15"
+    how: Zoom
+    text: Discussed Q4 training requirements
 comment: Very interested in async Rust training.

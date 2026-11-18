@@ -859,16 +859,13 @@ impl App {
                     });
                 }
                 ItemKind::Event => {
-                    let index = 0;
-                    st.draft.events.insert(
-                        0,
-                        Event {
-                            date: today_str.clone(),
-                            how: None,
-                            text: String::new(),
-                        },
-                    );
-                    st.focus_item(DetailItem::Event(0));
+                    let index = st.draft.events.len();
+                    st.draft.events.push(Event {
+                        date: today_str.clone(),
+                        how: None,
+                        text: String::new(),
+                    });
+                    st.focus_item(DetailItem::Event(index));
                     st.edit_modal = Some(EditModal::ItemEditor {
                         kind: ItemKind::Event,
                         index,
@@ -897,11 +894,12 @@ impl App {
                 how: todo.how,
                 text: todo.text.clone(),
             };
-            st.draft.events.insert(0, event);
-            st.focus_item(DetailItem::Event(0));
+            let index = st.draft.events.len();
+            st.draft.events.push(event);
+            st.focus_item(DetailItem::Event(index));
             st.edit_modal = Some(EditModal::ItemEditor {
                 kind: ItemKind::Event,
-                index: 0,
+                index,
                 field: ItemField::Text,
                 date: today_str,
                 how: todo.how,
@@ -1476,8 +1474,9 @@ impl App {
             return;
         }
 
-        // Existing person: validate and save to YAML upon leaving edit mode
-        let save_result = if let Screen::PersonDetail(st) = &self.screen {
+        // Existing person: keep events/todo sorted ascending by valid date, then validate & save
+        let save_result = if let Screen::PersonDetail(st) = &mut self.screen {
+            sort_person_items_if_valid(&mut st.draft);
             save_person(&st.draft, self.today)
         } else {
             Ok(())
@@ -1548,18 +1547,21 @@ impl App {
 
     fn save_current_screen(&mut self) {
         match &mut self.screen {
-            Screen::PersonDetail(st) => match save_person(&st.draft, self.today) {
-                Ok(()) => {
-                    if let Some(idx) = st.person_idx {
-                        self.people[idx] = st.draft.clone();
+            Screen::PersonDetail(st) => {
+                sort_person_items_if_valid(&mut st.draft);
+                match save_person(&st.draft, self.today) {
+                    Ok(()) => {
+                        if let Some(idx) = st.person_idx {
+                            self.people[idx] = st.draft.clone();
+                        }
+                        self.error_message = None;
+                        self.status_message = Some("Saved changes to YAML.".to_string());
                     }
-                    self.error_message = None;
-                    self.status_message = Some("Saved changes to YAML.".to_string());
+                    Err(err) => {
+                        self.error_message = Some(format!("Cannot save: {err}"));
+                    }
                 }
-                Err(err) => {
-                    self.error_message = Some(format!("Cannot save: {err}"));
-                }
-            },
+            }
             Screen::NewPerson(st) => {
                 if let Err(err) = validate_person_filename(&st.draft_filename) {
                     self.error_message = Some(format!("{err}"));
@@ -1574,6 +1576,7 @@ impl App {
                     return;
                 }
                 st.draft.filename = full_path.to_string_lossy().to_string();
+                sort_person_items_if_valid(&mut st.draft);
                 if let Err(err) = validate_person(&st.draft, self.today) {
                     self.error_message = Some(format!("{err}"));
                     return;
@@ -2362,6 +2365,23 @@ fn apply_item_editor(
                 e.text = text.trim().to_string();
             }
         }
+    }
+}
+
+fn sort_person_items_if_valid(person: &mut Person) {
+    if person
+        .events
+        .iter()
+        .all(|e| NaiveDate::parse_from_str(&e.date, "%Y.%m.%d").is_ok())
+    {
+        person.events.sort_by(|a, b| a.date.cmp(&b.date));
+    }
+    if person
+        .todo
+        .iter()
+        .all(|t| NaiveDate::parse_from_str(&t.date, "%Y.%m.%d").is_ok())
+    {
+        person.todo.sort_by(|a, b| a.date.cmp(&b.date));
     }
 }
 

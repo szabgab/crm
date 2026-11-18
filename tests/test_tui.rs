@@ -184,6 +184,40 @@ fn test_save_and_reload_person_roundtrip() {
     bad_todo_date.todo[0].date = "2026-11-20".to_string();
     assert!(validate_person(&bad_todo_date, today).is_err());
 
+    // Unsorted events fail validation; equal dates pass
+    let mut unsorted_ev = person.clone();
+    unsorted_ev.events.push(Event {
+        date: "2026.11.01".to_string(),
+        how: None,
+        text: "Earlier event after later event".to_string(),
+    });
+    assert!(validate_person(&unsorted_ev, today).is_err());
+
+    let mut equal_ev = person.clone();
+    equal_ev.events.push(Event {
+        date: "2026.11.10".to_string(),
+        how: None,
+        text: "Same day second event".to_string(),
+    });
+    assert!(validate_person(&equal_ev, today).is_ok());
+
+    // Unsorted todos fail validation; equal dates pass
+    let mut unsorted_todo = person.clone();
+    unsorted_todo.todo.push(Todo {
+        date: "2026.11.15".to_string(),
+        how: None,
+        text: "Earlier todo after later todo".to_string(),
+    });
+    assert!(validate_person(&unsorted_todo, today).is_err());
+
+    let mut equal_todo = person.clone();
+    equal_todo.todo.push(Todo {
+        date: "2026.11.20".to_string(),
+        how: None,
+        text: "Same day second todo".to_string(),
+    });
+    assert!(validate_person(&equal_todo, today).is_ok());
+
     let _ = fs::remove_dir_all(&tmp);
 }
 
@@ -334,12 +368,13 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
         0
     );
 
-    // Verify persisted on disk
+    // Verify persisted on disk (appended at end to preserve ascending event date order)
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
     assert_eq!(alice.todo.len(), 1);
-    assert_eq!(alice.events[0].date, "2026.11.18");
-    assert_eq!(alice.events[0].text, "Send invoice");
+    let last_event = alice.events.last().expect("alice has events");
+    assert_eq!(last_event.date, "2026.11.18");
+    assert_eq!(last_event.text, "Send invoice");
 
     let _ = fs::remove_dir_all(&tmp);
 }

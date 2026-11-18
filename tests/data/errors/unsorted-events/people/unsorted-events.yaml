@@ -1,0 +1,13 @@
+name: Unsorted Events Person
+country: USA
+linkedin: https://www.linkedin.com/in/unsortedevents
+technologies:
+  - Rust
+status: Active
+events:
+  - date: "2026.10.15"
+    how: Zoom
+    text: Newer event first
+  - date: "2026.09.01"
+    how: Conference
+    text: Older event second

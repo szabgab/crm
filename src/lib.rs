@@ -827,6 +827,62 @@ pub fn validate_person_filename(filename: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
+    let mut prev_event_date: Option<NaiveDate> = None;
+    for event in &person.events {
+        let date = NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").map_err(|err| {
+            anyhow::anyhow!(
+                "Invalid event date '{}' in '{}' (expected YYYY.MM.DD): {err}",
+                event.date,
+                person.filename
+            )
+        })?;
+        if date > today {
+            return Err(anyhow::anyhow!(
+                "Event date '{}' cannot be in the future (today is {}) in '{}'",
+                event.date,
+                today.format("%Y.%m.%d"),
+                person.filename
+            ));
+        }
+        if let Some(prev) = prev_event_date {
+            if date < prev {
+                return Err(anyhow::anyhow!(
+                    "Events are not sorted by date ascending in '{}': '{}' comes after '{}'",
+                    person.filename,
+                    event.date,
+                    prev.format("%Y.%m.%d")
+                ));
+            }
+        }
+        prev_event_date = Some(date);
+    }
+
+    let mut prev_todo_date: Option<NaiveDate> = None;
+    for todo in &person.todo {
+        let date = NaiveDate::parse_from_str(&todo.date, "%Y.%m.%d").map_err(|err| {
+            anyhow::anyhow!(
+                "Invalid todo date '{}' in '{}' (expected YYYY.MM.DD): {err}",
+                todo.date,
+                person.filename
+            )
+        })?;
+        if let Some(prev) = prev_todo_date {
+            if date < prev {
+                return Err(anyhow::anyhow!(
+                    "Todo items are not sorted by date ascending in '{}': '{}' comes after '{}'",
+                    person.filename,
+                    todo.date,
+                    prev.format("%Y.%m.%d")
+                ));
+            }
+        }
+        prev_todo_date = Some(date);
+    }
+
+    Ok(())
+}
+
 pub fn validate_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     if person.name.trim().is_empty() {
         return Err(anyhow::anyhow!("Person name cannot be empty"));
@@ -837,29 +893,7 @@ pub fn validate_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> 
     if person.linkedin.trim().is_empty() {
         return Err(anyhow::anyhow!("LinkedIn field cannot be empty"));
     }
-    for event in &person.events {
-        let date = NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").map_err(|err| {
-            anyhow::anyhow!(
-                "Invalid event date '{}' (expected YYYY.MM.DD): {err}",
-                event.date
-            )
-        })?;
-        if date > today {
-            return Err(anyhow::anyhow!(
-                "Event date '{}' cannot be in the future (today is {})",
-                event.date,
-                today.format("%Y.%m.%d")
-            ));
-        }
-    }
-    for todo in &person.todo {
-        NaiveDate::parse_from_str(&todo.date, "%Y.%m.%d").map_err(|err| {
-            anyhow::anyhow!(
-                "Invalid todo date '{}' (expected YYYY.MM.DD): {err}",
-                todo.date
-            )
-        })?;
-    }
+    validate_person_dates_and_order(person, today)?;
     Ok(())
 }
 

@@ -4,7 +4,7 @@ use std::fs::File;
 use clap::Parser;
 use google_contacts_csv::Record;
 
-use crm::{read_companies, read_people, Config};
+use crm::{read_companies, read_people, validate_person_dates_and_order, Config};
 
 #[derive(Parser)]
 #[command(version)]
@@ -69,46 +69,7 @@ fn main() -> anyhow::Result<()> {
     // }
 
     for person in &people {
-        //println!("{:?}:", person);
-        for event in &person.events {
-            let date =
-                chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").unwrap_or_else(|err| {
-                    panic!(
-                        "{err}: Could not parse date '{}' of '{}'",
-                        event.date, person.filename
-                    )
-                });
-            //println!("date: {:?}", date);
-            if date.cmp(&now.date_naive()) == std::cmp::Ordering::Greater {
-                panic!(
-                    "There is an event date {:?} < {:?} in the future in file {}",
-                    date,
-                    now.date_naive(),
-                    person.filename
-                );
-            }
-            //event.date
-            //println!("{:?}", event);
-        }
-        for event in &person.todo {
-            let _date =
-                chrono::NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").unwrap_or_else(|err| {
-                    panic!(
-                        "{err}. Could not parse date '{}' of {}",
-                        event.date, person.name
-                    )
-                });
-            //println!("date: {:?}", date);
-            // It is ok to have overdue todo items, we don't have to panic.
-            // if date.cmp(&now.date_naive()) == std::cmp::Ordering::Less {
-            //     panic!(
-            //         "There is a todo date {:?} < {:?} in the past for {}",
-            //         date,
-            //         now.date_naive(),
-            //         person.name
-            //     );
-            // }
-        }
+        validate_person_dates_and_order(person, now.date_naive())?;
     }
 
     // TODO: case insensitive search ?

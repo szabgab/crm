@@ -47,19 +47,19 @@ fn test_read_valid_people() {
     assert!(matches!(alice.languages[0], Language::English));
     assert!(matches!(alice.languages[1], Language::Spanish));
     assert_eq!(alice.todo.len(), 2);
-    assert_eq!(alice.todo[0].date, "2026.11.20");
-    assert!(matches!(alice.todo[0].how, Some(Channel::Email)));
-    assert_eq!(alice.todo[0].text, "Follow up on Rust workshop proposal");
-    assert_eq!(alice.todo[1].date, "2026.11.10");
-    assert!(alice.todo[1].how.is_none());
-    assert_eq!(alice.todo[1].text, "Send invoice");
+    assert_eq!(alice.todo[0].date, "2026.11.10");
+    assert!(alice.todo[0].how.is_none());
+    assert_eq!(alice.todo[0].text, "Send invoice");
+    assert_eq!(alice.todo[1].date, "2026.11.20");
+    assert!(matches!(alice.todo[1].how, Some(Channel::Email)));
+    assert_eq!(alice.todo[1].text, "Follow up on Rust workshop proposal");
     assert_eq!(alice.events.len(), 2);
-    assert_eq!(alice.events[0].date, "2026.10.15");
-    assert!(matches!(alice.events[0].how, Some(Channel::Zoom)));
-    assert_eq!(alice.events[0].text, "Discussed Q4 training requirements");
-    assert_eq!(alice.events[1].date, "2026.09.01");
-    assert!(matches!(alice.events[1].how, Some(Channel::Conference)));
-    assert_eq!(alice.events[1].text, "Met at RustConf");
+    assert_eq!(alice.events[0].date, "2026.09.01");
+    assert!(matches!(alice.events[0].how, Some(Channel::Conference)));
+    assert_eq!(alice.events[0].text, "Met at RustConf");
+    assert_eq!(alice.events[1].date, "2026.10.15");
+    assert!(matches!(alice.events[1].how, Some(Channel::Zoom)));
+    assert_eq!(alice.events[1].text, "Discussed Q4 training requirements");
     assert_eq!(
         alice.comment.as_deref(),
         Some("Very interested in async Rust training.")
@@ -316,4 +316,70 @@ fn test_cli_validate_flag_valid_and_invalid() {
         !tui_flag_output.status.success(),
         "Expected --tui to be rejected as an unknown argument"
     );
+
+    // 4. Unsorted events fail --validate
+    let unsorted_ev_home =
+        std::env::temp_dir().join(format!("crm-validate-unsorted-ev-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&unsorted_ev_home);
+    let unsorted_ev_cm = unsorted_ev_home.join("cm");
+    fs::create_dir_all(unsorted_ev_cm.join("companies")).expect("create companies dir");
+    fs::create_dir_all(unsorted_ev_cm.join("people")).expect("create people dir");
+    fs::copy(
+        manifest_dir.join("tests/data/errors/unsorted-events/people/unsorted-events.yaml"),
+        unsorted_ev_cm.join("people/unsorted-events.yaml"),
+    )
+    .expect("copy unsorted events person");
+    fs::write(
+        unsorted_ev_home.join(".crm.toml"),
+        format!("cm = \"{}\"\n", unsorted_ev_cm.display()),
+    )
+    .expect("write .crm.toml");
+    let unsorted_ev_out = Command::new(bin)
+        .env("HOME", &unsorted_ev_home)
+        .arg("--validate")
+        .output()
+        .expect("run crm --validate on unsorted events");
+    assert!(
+        !unsorted_ev_out.status.success(),
+        "Expected non-zero exit on unsorted events"
+    );
+    assert!(
+        String::from_utf8_lossy(&unsorted_ev_out.stderr).contains("Events are not sorted"),
+        "Unexpected stderr: {}",
+        String::from_utf8_lossy(&unsorted_ev_out.stderr)
+    );
+    let _ = fs::remove_dir_all(&unsorted_ev_home);
+
+    // 5. Unsorted todo items fail --validate
+    let unsorted_todo_home =
+        std::env::temp_dir().join(format!("crm-validate-unsorted-todo-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&unsorted_todo_home);
+    let unsorted_todo_cm = unsorted_todo_home.join("cm");
+    fs::create_dir_all(unsorted_todo_cm.join("companies")).expect("create companies dir");
+    fs::create_dir_all(unsorted_todo_cm.join("people")).expect("create people dir");
+    fs::copy(
+        manifest_dir.join("tests/data/errors/unsorted-todo/people/unsorted-todo.yaml"),
+        unsorted_todo_cm.join("people/unsorted-todo.yaml"),
+    )
+    .expect("copy unsorted todo person");
+    fs::write(
+        unsorted_todo_home.join(".crm.toml"),
+        format!("cm = \"{}\"\n", unsorted_todo_cm.display()),
+    )
+    .expect("write .crm.toml");
+    let unsorted_todo_out = Command::new(bin)
+        .env("HOME", &unsorted_todo_home)
+        .arg("--validate")
+        .output()
+        .expect("run crm --validate on unsorted todo");
+    assert!(
+        !unsorted_todo_out.status.success(),
+        "Expected non-zero exit on unsorted todo"
+    );
+    assert!(
+        String::from_utf8_lossy(&unsorted_todo_out.stderr).contains("Todo items are not sorted"),
+        "Unexpected stderr: {}",
+        String::from_utf8_lossy(&unsorted_todo_out.stderr)
+    );
+    let _ = fs::remove_dir_all(&unsorted_todo_home);
 }

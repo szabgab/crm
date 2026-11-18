@@ -131,14 +131,16 @@ All enums are deserialized strictly from their variant names unless renamed via 
 
 ## Runtime Validation
 
-On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records:
+On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records via `validate_person_dates_and_order`:
 
-1. **Event Dates**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
-   - If parsing fails, the application panics with the error, date string, and `person.filename`.
-   - If the parsed date is strictly greater than the current local date (`now.date_naive()`), the application panics indicating that an event date is in the future.
-2. **Todo Dates**: Every `event.date` in `person.todo` is parsed using the format `%Y.%m.%d`.
-   - If parsing fails, the application panics with the error, date string, and `person.name`.
+1. **Event Dates & Order**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
+   - If parsing fails, the application returns an error with the date string and `person.filename`.
+   - If the parsed date is strictly greater than the current local date (`now.date_naive()`), the application returns an error indicating that an event date is in the future.
+   - Events **must** be sorted in ascending chronological order by date (`prev_date <= date`; equal dates are allowed). Any out-of-order event returns an error.
+2. **Todo Dates & Order**: Every `todo.date` in `person.todo` is parsed using the format `%Y.%m.%d`.
+   - If parsing fails, the application returns an error with the date string and `person.filename`.
    - Past (overdue) dates are allowed.
+   - TODO items **must** be sorted in ascending chronological order by date (`prev_date <= date`; equal dates are allowed). Any out-of-order TODO item returns an error.
 
 ---
 

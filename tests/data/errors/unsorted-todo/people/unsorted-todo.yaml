@@ -1,0 +1,13 @@
+name: Unsorted Todo Person
+country: USA
+linkedin: https://www.linkedin.com/in/unsortedtodo
+technologies:
+  - Rust
+status: Active
+todo:
+  - date: "2026.11.20"
+    how: Email
+    text: Later todo first
+  - date: "2026.11.10"
+    text: Earlier todo second
+events: []
