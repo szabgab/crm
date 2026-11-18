@@ -3,9 +3,8 @@ use std::fs::File;
 
 use clap::Parser;
 use google_contacts_csv::Record;
-use serde::Deserialize;
 
-use crm::{read_companies, read_people};
+use crm::{read_companies, read_people, Config};
 
 #[derive(Parser)]
 #[command(version)]
@@ -26,13 +25,6 @@ struct Cli {
 
 // todo items with date and text and a tool to list all the todo items that have passed their date or are due today
 // another command to list todo items that are due in the next 7 days
-
-#[derive(Deserialize, Debug)]
-#[allow(dead_code)]
-struct Config {
-    //google_contacts: String,
-    cm: String,
-}
 
 #[allow(dead_code)]
 fn read_google_contatcs_file(filepath: &str) -> Result<Vec<Record>, Box<dyn Error>> {
@@ -134,7 +126,7 @@ fn main() -> anyhow::Result<()> {
 
     if args.tui {
         let todo_days = args.todo.unwrap_or(1);
-        crm::tui::run_tui(config.cm.as_str(), people, todo_days)?;
+        crm::tui::run_tui(config.cm.as_str(), people, todo_days, config.tui)?;
         return Ok(());
     }
 

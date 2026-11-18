@@ -10,7 +10,7 @@ use ratatui::Terminal;
 use crm::tui::{App, DetailItem, Screen};
 use crm::{
     read_people, save_person, slugify_person_filename, validate_person, validate_person_filename,
-    Channel, Country, Event, Person, Status, Technology, Todo,
+    Channel, Config, Country, Event, Person, Status, Technology, Todo, TuiConfig,
 };
 
 static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -436,6 +436,82 @@ fn test_tui_list_page_up_and_page_down() {
 
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("PgUp/PgDn: ±20"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_config_tui_page_size_parsing_and_paging() {
+    // Missing [tui] section defaults to page_size = 20
+    let cfg_default: Config = toml::from_str(r#"cm = "/tmp/cm""#).expect("parse minimal config");
+    assert_eq!(cfg_default.tui.page_size, 20);
+    assert_eq!(cfg_default.tui.effective_page_size(), 20);
+
+    // Empty [tui] section defaults to page_size = 20
+    let cfg_empty_tui: Config =
+        toml::from_str("cm = \"/tmp/cm\"\n\n[tui]\n").expect("parse empty tui table");
+    assert_eq!(cfg_empty_tui.tui.page_size, 20);
+
+    // Custom page_size = 7
+    let cfg_custom: Config =
+        toml::from_str("cm = \"/tmp/cm\"\n\n[tui]\npage_size = 7\n").expect("parse custom tui");
+    assert_eq!(cfg_custom.tui.page_size, 7);
+    assert_eq!(cfg_custom.tui.effective_page_size(), 7);
+
+    // Zero clamps to 1
+    let cfg_zero = TuiConfig { page_size: 0 };
+    assert_eq!(cfg_zero.effective_page_size(), 1);
+
+    // Verify App uses configured page_size for PageDown, PageUp, and footer text
+    let tmp = make_temp_cm_dir("custom-paging");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let todos: Vec<Todo> = (0..25)
+        .map(|i| Todo {
+            date: "2026.11.18".to_string(),
+            how: None,
+            text: format!("Item {i:02}"),
+        })
+        .collect();
+    let person = Person {
+        filename: tmp
+            .join("people")
+            .join("custom-paging.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "Custom Paging".to_string(),
+        title: None,
+        city: None,
+        state: None,
+        country: Some(Country::USA),
+        company: None,
+        home: None,
+        linkedin: "https://linkedin.com/in/custom".to_string(),
+        github: None,
+        gitlab: None,
+        crates: None,
+        technologies: vec![Technology::Rust],
+        relationships: None,
+        status: Status::Active,
+        languages: vec![],
+        todo: todos,
+        events: vec![],
+        comment: None,
+    };
+
+    let mut app = App::with_config(&tmp, vec![person], 1, today, cfg_custom.tui);
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(7));
+
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.table_state.selected(), Some(14));
+
+    app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(app.table_state.selected(), Some(7));
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("PgUp/PgDn: ±7"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

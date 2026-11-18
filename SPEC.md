@@ -12,13 +12,23 @@ The application reads its configuration from a TOML file located in the user's h
 
 ### Configuration Schema (`Config`)
 
-| Field | Type | Required | Description |
-| :--- | :--- | :--- | :--- |
-| `cm` | `String` | Yes | Path to the base directory holding the CRM data subdirectories (`people/` and `companies/`). |
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `cm` | `String` | Yes | — | Path to the base directory holding the CRM data subdirectories (`people/` and `companies/`). |
+| `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [SPEC-TUI.md](SPEC-TUI.md)). |
+
+#### `[tui]` Table (`TuiConfig`)
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `page_size` | `usize` | No | `20` | Number of rows moved by `PageUp`/`PageDown` in the TUI main listing (values `< 1` are clamped to `1`). |
 
 Example `~/.crm.toml`:
 ```toml
 cm = "/path/to/notes/cm"
+
+[tui]
+page_size = 20
 ```
 
 ---

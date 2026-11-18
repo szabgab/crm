@@ -19,7 +19,7 @@ use ratatui::{Frame, Terminal};
 
 use crate::{
     save_person, slugify_person_filename, validate_person, validate_person_filename, Channel, City,
-    Country, Event, Language, Person, Relationship, State, Status, Technology, Todo,
+    Country, Event, Language, Person, Relationship, State, Status, Technology, Todo, TuiConfig,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,6 +315,7 @@ pub struct App {
     pub people: Vec<Person>,
     pub todo_days: u8,
     pub today: NaiveDate,
+    pub tui_config: TuiConfig,
     pub search_query: String,
     pub search_active: bool,
     pub table_state: TableState,
@@ -325,8 +326,19 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(cm_path: impl Into<PathBuf>, people: Vec<Person>, todo_days: u8) -> Self {
-        Self::with_today(cm_path, people, todo_days, Local::now().date_naive())
+    pub fn new(
+        cm_path: impl Into<PathBuf>,
+        people: Vec<Person>,
+        todo_days: u8,
+        tui_config: TuiConfig,
+    ) -> Self {
+        Self::with_config(
+            cm_path,
+            people,
+            todo_days,
+            Local::now().date_naive(),
+            tui_config,
+        )
     }
 
     pub fn with_today(
@@ -335,11 +347,22 @@ impl App {
         todo_days: u8,
         today: NaiveDate,
     ) -> Self {
+        Self::with_config(cm_path, people, todo_days, today, TuiConfig::default())
+    }
+
+    pub fn with_config(
+        cm_path: impl Into<PathBuf>,
+        people: Vec<Person>,
+        todo_days: u8,
+        today: NaiveDate,
+        tui_config: TuiConfig,
+    ) -> Self {
         let mut app = Self {
             cm_path: cm_path.into(),
             people,
             todo_days,
             today,
+            tui_config,
             search_query: String::new(),
             search_active: false,
             table_state: TableState::default(),
@@ -477,16 +500,18 @@ impl App {
             KeyCode::PageDown => {
                 let len = self.due_todos().len();
                 if len > 0 {
+                    let step = self.tui_config.effective_page_size();
                     let current = self.table_state.selected().unwrap_or(0);
-                    let next = current.saturating_add(20).min(len - 1);
+                    let next = current.saturating_add(step).min(len - 1);
                     self.table_state.select(Some(next));
                 }
             }
             KeyCode::PageUp => {
                 let len = self.due_todos().len();
                 if len > 0 {
+                    let step = self.tui_config.effective_page_size();
                     let current = self.table_state.selected().unwrap_or(0);
-                    let prev = current.saturating_sub(20);
+                    let prev = current.saturating_sub(step);
                     self.table_state.select(Some(prev));
                 }
             }
@@ -1495,9 +1520,10 @@ impl App {
         } else if self.search_active {
             Line::from("Search mode: type to filter | Enter: Apply | Esc: Clear")
         } else {
-            Line::from(
-                "↑/↓: Navigate | PgUp/PgDn: ±20 | Enter: Details | +/-: Days | /: Search | n: New Person | q: Quit",
-            )
+            let step = self.tui_config.effective_page_size();
+            Line::from(format!(
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | +/-: Days | /: Search | n: New Person | q: Quit"
+            ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
         frame.render_widget(footer, chunks[2]);
@@ -2043,14 +2069,19 @@ fn cycle_channel(current: Option<Channel>, delta: isize) -> Option<Channel> {
     }
 }
 
-pub fn run_tui(cm_path: &str, people: Vec<Person>, todo_days: u8) -> anyhow::Result<()> {
+pub fn run_tui(
+    cm_path: &str,
+    people: Vec<Person>,
+    todo_days: u8,
+    tui_config: TuiConfig,
+) -> anyhow::Result<()> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new(cm_path, people, todo_days);
+    let mut app = App::new(cm_path, people, todo_days, tui_config);
     let result = run_event_loop(&mut terminal, &mut app);
 
     disable_raw_mode()?;

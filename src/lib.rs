@@ -5,6 +5,39 @@ use serde::{Deserialize, Serialize};
 
 pub mod tui;
 
+pub const DEFAULT_TUI_PAGE_SIZE: usize = 20;
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct TuiConfig {
+    #[serde(default = "default_tui_page_size")]
+    pub page_size: usize,
+}
+
+fn default_tui_page_size() -> usize {
+    DEFAULT_TUI_PAGE_SIZE
+}
+
+impl Default for TuiConfig {
+    fn default() -> Self {
+        Self {
+            page_size: DEFAULT_TUI_PAGE_SIZE,
+        }
+    }
+}
+
+impl TuiConfig {
+    pub fn effective_page_size(&self) -> usize {
+        self.page_size.max(1)
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub cm: String,
+    #[serde(default)]
+    pub tui: TuiConfig,
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Technology {
     AI,
