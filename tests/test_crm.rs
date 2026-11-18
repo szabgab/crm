@@ -1,6 +1,6 @@
 use crm::{
-    read_companies, read_people, validate_person_locations, Channel, Language, LocationsConfig,
-    Relationship, Status, Technology,
+    read_companies, read_people, validate_person_languages, validate_person_locations, Channel,
+    LocationsConfig, PeopleConfig, Relationship, Status, Technology,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
@@ -8,6 +8,9 @@ const TEST_LOCATIONS_TOML: &str = r#"
 countries = ["Canada", "Israel", "The Netherlands", "USA"]
 states = ["California", "New York"]
 cities = ["New York", "San Francisco", "Tel Aviv"]
+
+[people]
+languages = ["English", "Hebrew", "Hungarian", "Spanish"]
 "#;
 
 #[test]
@@ -50,9 +53,7 @@ fn test_read_valid_people() {
     assert!(matches!(alice_rels[0], Relationship::Client));
     assert!(matches!(alice_rels[1], Relationship::Speaker));
     assert!(matches!(alice.status, Status::Active));
-    assert_eq!(alice.languages.len(), 2);
-    assert!(matches!(alice.languages[0], Language::English));
-    assert!(matches!(alice.languages[1], Language::Spanish));
+    assert_eq!(alice.languages, vec!["English", "Spanish"]);
     assert_eq!(alice.todo.len(), 2);
     assert_eq!(alice.todo[0].date, "2026.11.10");
     assert!(alice.todo[0].how.is_none());
@@ -511,6 +512,29 @@ fn test_validate_person_locations_against_config() {
 }
 
 #[test]
+fn test_validate_person_languages_against_config() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let people_config = PeopleConfig {
+        languages: vec![
+            "English".to_string(),
+            "Hebrew".to_string(),
+            "Hungarian".to_string(),
+            "Spanish".to_string(),
+        ],
+    };
+
+    for person in &people {
+        validate_person_languages(person, &people_config).expect("valid languages");
+    }
+
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+    let mut bad_lang = alice.clone();
+    bad_lang.languages.push("Klingon".to_string());
+    let err = validate_person_languages(&bad_lang, &people_config).unwrap_err();
+    assert!(err.to_string().contains("Invalid language 'Klingon'"));
+}
+
+#[test]
 fn test_skeleton_config_file_parses_and_validates_fixtures() {
     let content = std::fs::read_to_string("crm.toml.example").expect("read crm.toml.example");
     let config: crm::Config = toml::from_str(&content).expect("parse crm.toml.example");
@@ -518,10 +542,13 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
     assert!(!config.locations.countries.is_empty());
     assert!(!config.locations.states.is_empty());
     assert!(!config.locations.cities.is_empty());
+    assert!(!config.people.languages.is_empty());
 
     let people = read_people("tests/data/valid").expect("read valid people");
     for person in &people {
         validate_person_locations(person, &config.locations)
             .expect("valid fixture should pass skeleton config locations");
+        validate_person_languages(person, &config.people)
+            .expect("valid fixture should pass skeleton config languages");
     }
 }

@@ -41,6 +41,12 @@ pub struct LocationsConfig {
     pub cities: Vec<String>,
 }
 
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct PeopleConfig {
+    #[serde(default)]
+    pub languages: Vec<String>,
+}
+
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub cm: String,
@@ -48,6 +54,8 @@ pub struct Config {
     pub tui: TuiConfig,
     #[serde(default)]
     pub locations: LocationsConfig,
+    #[serde(default)]
+    pub people: PeopleConfig,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,71 +189,6 @@ impl Relationship {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Language {
-    Arabic,
-    Chinese,
-    Dutch,
-    English,
-    French,
-    German,
-    Hebrew,
-    Hungarian,
-    Italian,
-    Japanese,
-    Korean,
-    Ladino,
-    Persian,
-    Polish,
-    Portuguese,
-    Spanish,
-    Turkish,
-}
-
-impl Language {
-    pub const ALL: &'static [Self] = &[
-        Self::Arabic,
-        Self::Chinese,
-        Self::Dutch,
-        Self::English,
-        Self::French,
-        Self::German,
-        Self::Hebrew,
-        Self::Hungarian,
-        Self::Italian,
-        Self::Japanese,
-        Self::Korean,
-        Self::Ladino,
-        Self::Persian,
-        Self::Polish,
-        Self::Portuguese,
-        Self::Spanish,
-        Self::Turkish,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Arabic => "Arabic",
-            Self::Chinese => "Chinese",
-            Self::Dutch => "Dutch",
-            Self::English => "English",
-            Self::French => "French",
-            Self::German => "German",
-            Self::Hebrew => "Hebrew",
-            Self::Hungarian => "Hungarian",
-            Self::Italian => "Italian",
-            Self::Japanese => "Japanese",
-            Self::Korean => "Korean",
-            Self::Ladino => "Ladino",
-            Self::Persian => "Persian",
-            Self::Polish => "Polish",
-            Self::Portuguese => "Portuguese",
-            Self::Spanish => "Spanish",
-            Self::Turkish => "Turkish",
-        }
-    }
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Active,
     Bad,
@@ -365,7 +308,7 @@ pub struct Person {
     pub comment: Option<String>,
     pub technologies: Vec<Technology>,
     #[serde(default = "get_default_languages")]
-    pub languages: Vec<Language>,
+    pub languages: Vec<String>,
     pub relationships: Option<Vec<Relationship>>,
     pub events: Vec<Event>,
     pub status: Status,
@@ -396,7 +339,7 @@ fn get_empty_string() -> String {
     String::new()
 }
 
-fn get_default_languages() -> Vec<Language> {
+fn get_default_languages() -> Vec<String> {
     vec![]
 }
 
@@ -502,6 +445,22 @@ pub fn validate_person_locations(
     Ok(())
 }
 
+pub fn validate_person_languages(
+    person: &Person,
+    people_config: &PeopleConfig,
+) -> anyhow::Result<()> {
+    for lang in &person.languages {
+        if !people_config.languages.iter().any(|l| l == lang) {
+            return Err(anyhow::anyhow!(
+                "Invalid language '{}' in '{}' (not listed in [people].languages)",
+                lang,
+                person.filename
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     let mut prev_event_date: Option<NaiveDate> = None;
     for event in &person.events {
@@ -562,6 +521,7 @@ pub fn validate_person(
     person: &Person,
     today: NaiveDate,
     locations: &LocationsConfig,
+    people_config: &PeopleConfig,
 ) -> anyhow::Result<()> {
     if person.name.trim().is_empty() {
         return Err(anyhow::anyhow!("Person name cannot be empty"));
@@ -573,6 +533,7 @@ pub fn validate_person(
         return Err(anyhow::anyhow!("LinkedIn field cannot be empty"));
     }
     validate_person_locations(person, locations)?;
+    validate_person_languages(person, people_config)?;
     validate_person_dates_and_order(person, today)?;
     Ok(())
 }
@@ -647,8 +608,9 @@ pub fn save_person(
     person: &Person,
     today: NaiveDate,
     locations: &LocationsConfig,
+    people_config: &PeopleConfig,
 ) -> anyhow::Result<()> {
-    validate_person(person, today, locations)?;
+    validate_person(person, today, locations, people_config)?;
     let path = Path::new(&person.filename);
     let file_name = path
         .file_name()

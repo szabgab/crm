@@ -160,7 +160,7 @@ The full-screen view is divided into navigable sections:
 2. **Profile & Metadata Section** (2-column grid of fields):
    - **Identity & Location**: `name` (required), `title`, `company`, `status` (required, Enum), `city` (from `[locations].cities`), `state` (from `[locations].states`), `country` (required, from `[locations].countries`).
    - **Links**: `home`, `linkedin` (required), `github`, `gitlab`, `crates`.
-   - **Tags (Multi-select Enums)**: `technologies`, `relationships`, `languages`.
+   - **Tags (Multi-select Lists)**: `technologies`, `relationships`, `languages` (from `[people].languages`).
    - **Comment**: `comment` (free-form text).
 3. **TODO Items Section (`person.todo`)**:
    - List of `Todo` entries (`date`, `how`, `text`).
@@ -190,8 +190,8 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
   - Filterable popup picker listing all valid enum variants (or configured `[locations]` entries for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`, `how`).
   - Typing filters options; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.
-- **Multi-Value Enum Lists** (`technologies`, `relationships`, `languages`):
-  - Multi-select checklist popup of all enum variants.
+- **Multi-Value Lists** (`technologies`, `relationships`, `languages`):
+  - Multi-select checklist popup of all valid variants (or configured `[people].languages` entries for `languages`).
   - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and saves.
 
 #### Save on Leaving Edit Mode
@@ -245,7 +245,7 @@ Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML 
 To ensure files created or modified by the TUI remain 100% compatible with `read_people` and `#[serde(deny_unknown_fields)]`:
 
 1. **`Serialize` Derive**:
-   - `serde::Serialize` is derived on `Technology`, `Relationship`, `Language`, `Status`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, and `country` are serialized directly as strings).
+   - `serde::Serialize` is derived on `Technology`, `Relationship`, `Status`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, and `languages` entries are serialized directly as strings).
 2. **Exclude Runtime-Only `filename`**:
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
 3. **Include Empty & Optional Fields**:

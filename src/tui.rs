@@ -19,7 +19,7 @@ use ratatui::{Frame, Terminal};
 
 use crate::{
     save_person, slugify_person_filename, validate_person, validate_person_filename, Channel,
-    Company, Event, Language, LocationsConfig, Person, Relationship, Status, Technology, Todo,
+    Company, Event, LocationsConfig, PeopleConfig, Person, Relationship, Status, Technology, Todo,
     TuiConfig,
 };
 
@@ -328,6 +328,7 @@ pub struct App {
     pub today: NaiveDate,
     pub tui_config: TuiConfig,
     pub locations: LocationsConfig,
+    pub people_config: PeopleConfig,
     pub search_query: String,
     pub search_active: bool,
     pub table_state: TableState,
@@ -347,6 +348,7 @@ impl App {
         todo_days: Option<u8>,
         tui_config: TuiConfig,
         locations: LocationsConfig,
+        people_config: PeopleConfig,
     ) -> Self {
         Self::with_config(
             cm_path,
@@ -357,6 +359,7 @@ impl App {
         )
         .with_companies(companies)
         .with_locations(locations)
+        .with_people_config(people_config)
     }
 
     pub fn with_today(
@@ -383,6 +386,7 @@ impl App {
             today,
             tui_config,
             locations: LocationsConfig::default(),
+            people_config: PeopleConfig::default(),
             search_query: String::new(),
             search_active: false,
             table_state: TableState::default(),
@@ -405,6 +409,11 @@ impl App {
 
     pub fn with_locations(mut self, locations: LocationsConfig) -> Self {
         self.locations = locations;
+        self
+    }
+
+    pub fn with_people_config(mut self, people_config: PeopleConfig) -> Self {
+        self.people_config = people_config;
         self
     }
 
@@ -1194,7 +1203,9 @@ impl App {
                     }
                 }
                 DetailItem::Languages => {
-                    let chosen = Language::ALL
+                    let chosen = self
+                        .people_config
+                        .languages
                         .iter()
                         .enumerate()
                         .filter(|(_, l)| st.draft.languages.contains(l))
@@ -1384,7 +1395,7 @@ impl App {
                         chosen,
                         ..
                     } => {
-                        let total = multi_enum_len(*target);
+                        let total = multi_enum_len(*target, &self.people_config);
                         match key.code {
                             KeyCode::Up | KeyCode::Char('k') => {
                                 *selected = selected.saturating_sub(1);
@@ -1395,15 +1406,22 @@ impl App {
                                 }
                             }
                             KeyCode::Char(' ') => {
-                                if let Some(pos) = chosen.iter().position(|x| x == selected) {
-                                    chosen.remove(pos);
-                                } else {
-                                    chosen.push(*selected);
-                                    chosen.sort_unstable();
+                                if total > 0 {
+                                    if let Some(pos) = chosen.iter().position(|x| x == selected) {
+                                        chosen.remove(pos);
+                                    } else {
+                                        chosen.push(*selected);
+                                        chosen.sort_unstable();
+                                    }
                                 }
                             }
                             KeyCode::Enter | KeyCode::Esc => {
-                                apply_multi_enum_target(&mut st.draft, *target, chosen);
+                                apply_multi_enum_target(
+                                    &mut st.draft,
+                                    *target,
+                                    chosen,
+                                    &self.people_config,
+                                );
                                 action = ModalAction::Commit;
                             }
                             _ => {}
@@ -1538,7 +1556,7 @@ impl App {
         // Existing person: keep events/todo sorted ascending by valid date, then validate & save
         let save_result = if let Screen::PersonDetail(st) = &mut self.screen {
             sort_person_items_if_valid(&mut st.draft);
-            save_person(&st.draft, self.today, &self.locations)
+            save_person(&st.draft, self.today, &self.locations, &self.people_config)
         } else {
             Ok(())
         };
@@ -1588,7 +1606,7 @@ impl App {
             st.clamp_focus();
 
             if is_existing {
-                match save_person(&st.draft, self.today, &self.locations) {
+                match save_person(&st.draft, self.today, &self.locations, &self.people_config) {
                     Ok(()) => {
                         if let Some(pidx) = st.person_idx {
                             self.people[pidx] = st.draft.clone();
@@ -1610,7 +1628,7 @@ impl App {
         match &mut self.screen {
             Screen::PersonDetail(st) => {
                 sort_person_items_if_valid(&mut st.draft);
-                match save_person(&st.draft, self.today, &self.locations) {
+                match save_person(&st.draft, self.today, &self.locations, &self.people_config) {
                     Ok(()) => {
                         if let Some(idx) = st.person_idx {
                             self.people[idx] = st.draft.clone();
@@ -1638,11 +1656,15 @@ impl App {
                 }
                 st.draft.filename = full_path.to_string_lossy().to_string();
                 sort_person_items_if_valid(&mut st.draft);
-                if let Err(err) = validate_person(&st.draft, self.today, &self.locations) {
+                if let Err(err) =
+                    validate_person(&st.draft, self.today, &self.locations, &self.people_config)
+                {
                     self.error_message = Some(format!("{err}"));
                     return;
                 }
-                if let Err(err) = save_person(&st.draft, self.today, &self.locations) {
+                if let Err(err) =
+                    save_person(&st.draft, self.today, &self.locations, &self.people_config)
+                {
                     self.error_message = Some(format!("Failed to write file: {err}"));
                     return;
                 }
@@ -2094,7 +2116,7 @@ impl App {
         );
 
         if let Some(modal) = &st.edit_modal {
-            draw_edit_modal(frame, modal, area, &self.locations);
+            draw_edit_modal(frame, modal, area, &self.locations, &self.people_config);
         }
     }
 }
@@ -2132,8 +2154,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
             format!("Relationships : [{}]", list.join(", "))
         }
         DetailItem::Languages => {
-            let list: Vec<&str> = p.languages.iter().map(Language::as_str).collect();
-            format!("Languages     : [{}]", list.join(", "))
+            format!("Languages     : [{}]", p.languages.join(", "))
         }
         DetailItem::Comment => format!("Comment       : {}", p.comment.as_deref().unwrap_or("")),
         DetailItem::Todo(idx) => {
@@ -2151,7 +2172,13 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
     }
 }
 
-fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect, locations: &LocationsConfig) {
+fn draw_edit_modal(
+    frame: &mut Frame,
+    modal: &EditModal,
+    area: Rect,
+    locations: &LocationsConfig,
+    people_config: &PeopleConfig,
+) {
     let popup = centered_rect(70, 60, area);
     frame.render_widget(Clear, popup);
 
@@ -2227,7 +2254,7 @@ fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect, locations: 
             chosen,
             ..
         } => {
-            let names = multi_enum_names(*target);
+            let names = multi_enum_names(*target, people_config);
             let list_items: Vec<ListItem> = names
                 .iter()
                 .enumerate()
@@ -2250,7 +2277,9 @@ fn draw_edit_modal(frame: &mut Frame, modal: &EditModal, area: Rect, locations: 
                         .add_modifier(Modifier::BOLD),
                 );
             let mut ls = ListState::default();
-            ls.select(Some(*selected));
+            if !names.is_empty() {
+                ls.select(Some((*selected).min(names.len() - 1)));
+            }
             frame.render_stateful_widget(list, popup, &mut ls);
         }
         EditModal::ItemEditor {
@@ -2507,25 +2536,30 @@ fn apply_single_enum_target(
     }
 }
 
-fn multi_enum_len(target: MultiEnumTarget) -> usize {
+fn multi_enum_len(target: MultiEnumTarget, people_config: &PeopleConfig) -> usize {
     match target {
         MultiEnumTarget::Technologies => Technology::ALL.len(),
         MultiEnumTarget::Relationships => Relationship::ALL.len(),
-        MultiEnumTarget::Languages => Language::ALL.len(),
+        MultiEnumTarget::Languages => people_config.languages.len(),
     }
 }
 
-fn multi_enum_names(target: MultiEnumTarget) -> Vec<&'static str> {
+fn multi_enum_names(target: MultiEnumTarget, people_config: &PeopleConfig) -> Vec<&str> {
     match target {
         MultiEnumTarget::Technologies => Technology::ALL.iter().map(Technology::as_str).collect(),
         MultiEnumTarget::Relationships => {
             Relationship::ALL.iter().map(Relationship::as_str).collect()
         }
-        MultiEnumTarget::Languages => Language::ALL.iter().map(Language::as_str).collect(),
+        MultiEnumTarget::Languages => people_config.languages.iter().map(String::as_str).collect(),
     }
 }
 
-fn apply_multi_enum_target(person: &mut Person, target: MultiEnumTarget, chosen: &[usize]) {
+fn apply_multi_enum_target(
+    person: &mut Person,
+    target: MultiEnumTarget,
+    chosen: &[usize],
+    people_config: &PeopleConfig,
+) {
     match target {
         MultiEnumTarget::Technologies => {
             person.technologies = chosen.iter().map(|&i| Technology::ALL[i]).collect();
@@ -2535,7 +2569,10 @@ fn apply_multi_enum_target(person: &mut Person, target: MultiEnumTarget, chosen:
             person.relationships = if rels.is_empty() { None } else { Some(rels) };
         }
         MultiEnumTarget::Languages => {
-            person.languages = chosen.iter().map(|&i| Language::ALL[i]).collect();
+            person.languages = chosen
+                .iter()
+                .filter_map(|&i| people_config.languages.get(i).cloned())
+                .collect();
         }
     }
 }
@@ -2608,6 +2645,7 @@ pub fn run_tui(
     todo_days: Option<u8>,
     tui_config: TuiConfig,
     locations: LocationsConfig,
+    people_config: PeopleConfig,
 ) -> anyhow::Result<()> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -2615,7 +2653,15 @@ pub fn run_tui(
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new(cm_path, people, companies, todo_days, tui_config, locations);
+    let mut app = App::new(
+        cm_path,
+        people,
+        companies,
+        todo_days,
+        tui_config,
+        locations,
+        people_config,
+    );
     let result = run_event_loop(&mut terminal, &mut app);
 
     disable_raw_mode()?;

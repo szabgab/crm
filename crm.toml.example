@@ -147,3 +147,27 @@ cities = [
     "Vienna",
     "Zagreb",
 ]
+
+# People-related allowed values used to validate `<cm>/people/*.yaml`
+# and populate the TUI picker popups.
+[people]
+# Allowed language names for `Person::languages`.
+languages = [
+    "Arabic",
+    "Chinese",
+    "Dutch",
+    "English",
+    "French",
+    "German",
+    "Hebrew",
+    "Hungarian",
+    "Italian",
+    "Japanese",
+    "Korean",
+    "Ladino",
+    "Persian",
+    "Polish",
+    "Portuguese",
+    "Spanish",
+    "Turkish",
+]
