@@ -19,8 +19,7 @@ use ratatui::{Frame, Terminal};
 
 use crate::{
     save_person, slugify_person_filename, validate_person, validate_person_filename, Channel,
-    Company, Event, LocationsConfig, PeopleConfig, Person, Relationship, Status, Technology, Todo,
-    TuiConfig,
+    Company, Event, LocationsConfig, PeopleConfig, Person, Relationship, Status, Todo, TuiConfig,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1166,7 +1165,9 @@ impl App {
                     }
                 }
                 DetailItem::Technologies => {
-                    let chosen = Technology::ALL
+                    let chosen = self
+                        .people_config
+                        .technologies
                         .iter()
                         .enumerate()
                         .filter(|(_, t)| st.draft.technologies.contains(t))
@@ -2142,8 +2143,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
         DetailItem::Gitlab => format!("GitLab        : {}", p.gitlab.as_deref().unwrap_or("")),
         DetailItem::Crates => format!("Crates        : {}", p.crates.as_deref().unwrap_or("")),
         DetailItem::Technologies => {
-            let list: Vec<&str> = p.technologies.iter().map(Technology::as_str).collect();
-            format!("Technologies  : [{}]", list.join(", "))
+            format!("Technologies  : [{}]", p.technologies.join(", "))
         }
         DetailItem::Relationships => {
             let list: Vec<&str> = p
@@ -2538,7 +2538,7 @@ fn apply_single_enum_target(
 
 fn multi_enum_len(target: MultiEnumTarget, people_config: &PeopleConfig) -> usize {
     match target {
-        MultiEnumTarget::Technologies => Technology::ALL.len(),
+        MultiEnumTarget::Technologies => people_config.technologies.len(),
         MultiEnumTarget::Relationships => Relationship::ALL.len(),
         MultiEnumTarget::Languages => people_config.languages.len(),
     }
@@ -2546,7 +2546,11 @@ fn multi_enum_len(target: MultiEnumTarget, people_config: &PeopleConfig) -> usiz
 
 fn multi_enum_names(target: MultiEnumTarget, people_config: &PeopleConfig) -> Vec<&str> {
     match target {
-        MultiEnumTarget::Technologies => Technology::ALL.iter().map(Technology::as_str).collect(),
+        MultiEnumTarget::Technologies => people_config
+            .technologies
+            .iter()
+            .map(String::as_str)
+            .collect(),
         MultiEnumTarget::Relationships => {
             Relationship::ALL.iter().map(Relationship::as_str).collect()
         }
@@ -2562,7 +2566,10 @@ fn apply_multi_enum_target(
 ) {
     match target {
         MultiEnumTarget::Technologies => {
-            person.technologies = chosen.iter().map(|&i| Technology::ALL[i]).collect();
+            person.technologies = chosen
+                .iter()
+                .filter_map(|&i| people_config.technologies.get(i).cloned())
+                .collect();
         }
         MultiEnumTarget::Relationships => {
             let rels: Vec<Relationship> = chosen.iter().map(|&i| Relationship::ALL[i]).collect();

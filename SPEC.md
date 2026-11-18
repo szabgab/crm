@@ -17,7 +17,7 @@ The application reads its configuration from a TOML file located in the user's h
 | `cm` | `String` | Yes | — | Path to the base directory holding the CRM data subdirectories (`people/` and `companies/`). |
 | `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [SPEC-TUI.md](SPEC-TUI.md)). |
 | `locations` | `LocationsConfig` (`[locations]` table) | No | Empty lists | Allowed `countries`, `states`, and `cities` used to validate `Person` records and populate TUI location pickers. |
-| `people` | `PeopleConfig` (`[people]` table) | No | Empty lists | Allowed `languages` used to validate `Person` records and populate the TUI languages picker. |
+| `people` | `PeopleConfig` (`[people]` table) | No | Empty lists | Allowed `languages` and `technologies` used to validate `Person` records and populate the corresponding TUI pickers. |
 
 #### `[tui]` Table (`TuiConfig`)
 
@@ -38,6 +38,7 @@ The application reads its configuration from a TOML file located in the user's h
 | Field | Type | Required | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `languages` | `Vec<String>` | No | `[]` | Allowed language names for `Person::languages`. |
+| `technologies` | `Vec<String>` | No | `[]` | Allowed technology names for `Person::technologies`. |
 
 Example `~/.crm.toml`:
 ```toml
@@ -53,6 +54,7 @@ cities = ["New York", "San Francisco", "Tel Aviv"]
 
 [people]
 languages = ["English", "Hebrew", "Hungarian", "Spanish"]
+technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
 ```
 
 ---
@@ -94,7 +96,7 @@ Represents an individual contact in the CRM.
 | `github` | `String` | No | `None` | GitHub username or URL. |
 | `gitlab` | `String` | No | `None` | GitLab username or URL. |
 | `crates` | `String` | No | `None` | crates.io profile/username. |
-| `technologies` | `Vec<Technology>` | Yes | — | List of technologies associated with the person. |
+| `technologies` | `Vec<String>` | Yes | — | List of technologies associated with the person (validated against `[people].technologies`). |
 | `relationships` | `Vec<Relationship>` | No | `None` | List of relationship types with the user. |
 | `status` | `Status` (Enum) | Yes | — | Current contact status. |
 | `languages` | `Vec<String>` | No | `[]` | Spoken/written languages (validated against `[people].languages`). |
@@ -139,25 +141,25 @@ Represents an organization or company in the CRM.
 
 All enums are deserialized strictly from their variant names unless renamed via `#[serde(rename = "...")]`.
 
-- **`Technology`**: `AI`, `Android`, `Clojure`, `Cpp`, `Dart`, `DotNet`, `Elixir`, `Flutter`, `Git`, `GitHub`, `GitLab`, `Golang`, `Java`, `JavaScript`, `NodeJS`, `Perl`, `PHP`, `Postgres`, `Python`, `Raku`, `Ruby`, `Rust`, `Scala`, `TypeScript`, `Zig`, `Web3`
 - **`Relationship`**: `Client`, `Family`, `Friend`, `Hosting`, `Organizer`, `Speaker`, `Sponsor`, `Student`
 - **`Status`**: `Active`, `Bad`, `Dormant`, `Scheduled`, `Waiting`
 - **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Other`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
 
-*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages` values are configured under `[people]` in `~/.crm.toml`.)*
+*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages` and `technologies` values are configured under `[people]` in `~/.crm.toml`.)*
 
 ---
 
 ## Runtime Validation
 
-On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records via `validate_person_locations`, `validate_person_languages`, and `validate_person_dates_and_order`:
+On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records via `validate_person_locations`, `validate_person_languages`, `validate_person_technologies`, and `validate_person_dates_and_order`:
 
 1. **Locations (`[locations]`)**:
    - `person.country` must be present and listed in `[locations].countries`.
    - If `person.state` is set, it must be listed in `[locations].states`.
    - If `person.city` is set, it must be listed in `[locations].cities`.
-2. **Languages (`[people]`)**:
+2. **Languages & Technologies (`[people]`)**:
    - Every entry in `person.languages` must be listed in `[people].languages`.
+   - Every entry in `person.technologies` must be listed in `[people].technologies`.
 3. **Event Dates & Order**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
    - If parsing fails, the application returns an error with the date string and `person.filename`.
    - If the parsed date is strictly greater than the current local date (`now.date_naive()`), the application returns an error indicating that an event date is in the future.

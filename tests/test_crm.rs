@@ -1,6 +1,6 @@
 use crm::{
-    read_companies, read_people, validate_person_languages, validate_person_locations, Channel,
-    LocationsConfig, PeopleConfig, Relationship, Status, Technology,
+    read_companies, read_people, validate_person_languages, validate_person_locations,
+    validate_person_technologies, Channel, LocationsConfig, PeopleConfig, Relationship, Status,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
@@ -11,6 +11,7 @@ cities = ["New York", "San Francisco", "Tel Aviv"]
 
 [people]
 languages = ["English", "Hebrew", "Hungarian", "Spanish"]
+technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
 "#;
 
 #[test]
@@ -40,11 +41,10 @@ fn test_read_valid_people() {
     assert_eq!(alice.github.as_deref(), Some("alicesmith"));
     assert_eq!(alice.gitlab.as_deref(), Some("alice_gl"));
     assert_eq!(alice.crates.as_deref(), Some("alice_crates"));
-    assert_eq!(alice.technologies.len(), 4);
-    assert!(matches!(alice.technologies[0], Technology::Rust));
-    assert!(matches!(alice.technologies[1], Technology::Python));
-    assert!(matches!(alice.technologies[2], Technology::Postgres));
-    assert!(matches!(alice.technologies[3], Technology::Git));
+    assert_eq!(
+        alice.technologies,
+        vec!["Rust", "Python", "Postgres", "Git"]
+    );
     let alice_rels = alice
         .relationships
         .as_ref()
@@ -89,8 +89,7 @@ fn test_read_valid_people() {
     assert!(bob.github.is_none());
     assert!(bob.gitlab.is_none());
     assert!(bob.crates.is_none());
-    assert_eq!(bob.technologies.len(), 1);
-    assert!(matches!(bob.technologies[0], Technology::Golang));
+    assert_eq!(bob.technologies, vec!["Golang"]);
     assert!(bob.relationships.is_none());
     assert!(matches!(bob.status, Status::Dormant));
     assert!(bob.languages.is_empty());
@@ -199,10 +198,16 @@ fn test_error_person_missing_required_field() {
 
 #[test]
 fn test_error_person_invalid_enum_variant() {
-    let err = read_people("tests/data/errors/person-invalid-enum")
-        .expect_err("Should fail on invalid Technology enum variant");
+    let people = read_people("tests/data/errors/person-invalid-enum")
+        .expect("YAML parses as strings; config validation catches unknown technology");
+    let people_config = PeopleConfig {
+        languages: vec![],
+        technologies: vec!["Rust".to_string(), "Python".to_string()],
+    };
+    let err = validate_person_technologies(&people[0], &people_config)
+        .expect_err("Should fail on technology not listed in [people].technologies");
     assert!(
-        err.to_string().contains("unknown variant `Haskell`"),
+        err.to_string().contains("Invalid technology 'Haskell'"),
         "Unexpected error: {err}"
     );
 }
@@ -521,6 +526,7 @@ fn test_validate_person_languages_against_config() {
             "Hungarian".to_string(),
             "Spanish".to_string(),
         ],
+        technologies: vec![],
     };
 
     for person in &people {
@@ -535,6 +541,34 @@ fn test_validate_person_languages_against_config() {
 }
 
 #[test]
+fn test_validate_person_technologies_against_config() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let people_config = PeopleConfig {
+        languages: vec![],
+        technologies: vec![
+            "AI".to_string(),
+            "Cpp".to_string(),
+            "Git".to_string(),
+            "Golang".to_string(),
+            "Postgres".to_string(),
+            "Python".to_string(),
+            "Rust".to_string(),
+            "TypeScript".to_string(),
+        ],
+    };
+
+    for person in &people {
+        validate_person_technologies(person, &people_config).expect("valid technologies");
+    }
+
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+    let mut bad_tech = alice.clone();
+    bad_tech.technologies.push("COBOL".to_string());
+    let err = validate_person_technologies(&bad_tech, &people_config).unwrap_err();
+    assert!(err.to_string().contains("Invalid technology 'COBOL'"));
+}
+
+#[test]
 fn test_skeleton_config_file_parses_and_validates_fixtures() {
     let content = std::fs::read_to_string("crm.toml.example").expect("read crm.toml.example");
     let config: crm::Config = toml::from_str(&content).expect("parse crm.toml.example");
@@ -543,6 +577,7 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
     assert!(!config.locations.states.is_empty());
     assert!(!config.locations.cities.is_empty());
     assert!(!config.people.languages.is_empty());
+    assert!(!config.people.technologies.is_empty());
 
     let people = read_people("tests/data/valid").expect("read valid people");
     for person in &people {
@@ -550,5 +585,7 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
             .expect("valid fixture should pass skeleton config locations");
         validate_person_languages(person, &config.people)
             .expect("valid fixture should pass skeleton config languages");
+        validate_person_technologies(person, &config.people)
+            .expect("valid fixture should pass skeleton config technologies");
     }
 }

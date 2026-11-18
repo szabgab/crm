@@ -171,3 +171,33 @@ languages = [
     "Spanish",
     "Turkish",
 ]
+
+# Allowed technology names for `Person::technologies`.
+technologies = [
+    "AI",
+    "Android",
+    "Clojure",
+    "Cpp",
+    "Dart",
+    "DotNet",
+    "Elixir",
+    "Flutter",
+    "Git",
+    "GitHub",
+    "GitLab",
+    "Golang",
+    "Java",
+    "JavaScript",
+    "NodeJS",
+    "Perl",
+    "PHP",
+    "Postgres",
+    "Python",
+    "Raku",
+    "Ruby",
+    "Rust",
+    "Scala",
+    "TypeScript",
+    "Zig",
+    "Web3",
+]

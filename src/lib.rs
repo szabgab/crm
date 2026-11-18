@@ -45,6 +45,8 @@ pub struct LocationsConfig {
 pub struct PeopleConfig {
     #[serde(default)]
     pub languages: Vec<String>,
+    #[serde(default)]
+    pub technologies: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -56,98 +58,6 @@ pub struct Config {
     pub locations: LocationsConfig,
     #[serde(default)]
     pub people: PeopleConfig,
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Technology {
-    AI,
-    Android,
-    Clojure,
-    Cpp,
-    Dart,
-    DotNet,
-    Elixir,
-    Flutter,
-    Git,
-    GitHub,
-    GitLab,
-    Golang,
-    Java,
-    JavaScript,
-    NodeJS,
-    Perl,
-    PHP,
-    Postgres,
-    Python,
-    Raku,
-    Ruby,
-    Rust,
-    Scala,
-    TypeScript,
-    Zig,
-    Web3,
-}
-
-impl Technology {
-    pub const ALL: &'static [Self] = &[
-        Self::AI,
-        Self::Android,
-        Self::Clojure,
-        Self::Cpp,
-        Self::Dart,
-        Self::DotNet,
-        Self::Elixir,
-        Self::Flutter,
-        Self::Git,
-        Self::GitHub,
-        Self::GitLab,
-        Self::Golang,
-        Self::Java,
-        Self::JavaScript,
-        Self::NodeJS,
-        Self::Perl,
-        Self::PHP,
-        Self::Postgres,
-        Self::Python,
-        Self::Raku,
-        Self::Ruby,
-        Self::Rust,
-        Self::Scala,
-        Self::TypeScript,
-        Self::Zig,
-        Self::Web3,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::AI => "AI",
-            Self::Android => "Android",
-            Self::Clojure => "Clojure",
-            Self::Cpp => "Cpp",
-            Self::Dart => "Dart",
-            Self::DotNet => "DotNet",
-            Self::Elixir => "Elixir",
-            Self::Flutter => "Flutter",
-            Self::Git => "Git",
-            Self::GitHub => "GitHub",
-            Self::GitLab => "GitLab",
-            Self::Golang => "Golang",
-            Self::Java => "Java",
-            Self::JavaScript => "JavaScript",
-            Self::NodeJS => "NodeJS",
-            Self::Perl => "Perl",
-            Self::PHP => "PHP",
-            Self::Postgres => "Postgres",
-            Self::Python => "Python",
-            Self::Raku => "Raku",
-            Self::Ruby => "Ruby",
-            Self::Rust => "Rust",
-            Self::Scala => "Scala",
-            Self::TypeScript => "TypeScript",
-            Self::Zig => "Zig",
-            Self::Web3 => "Web3",
-        }
-    }
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -306,7 +216,7 @@ pub struct Person {
     pub gitlab: Option<String>,
     pub crates: Option<String>,
     pub comment: Option<String>,
-    pub technologies: Vec<Technology>,
+    pub technologies: Vec<String>,
     #[serde(default = "get_default_languages")]
     pub languages: Vec<String>,
     pub relationships: Option<Vec<Relationship>>,
@@ -461,6 +371,22 @@ pub fn validate_person_languages(
     Ok(())
 }
 
+pub fn validate_person_technologies(
+    person: &Person,
+    people_config: &PeopleConfig,
+) -> anyhow::Result<()> {
+    for tech in &person.technologies {
+        if !people_config.technologies.iter().any(|t| t == tech) {
+            return Err(anyhow::anyhow!(
+                "Invalid technology '{}' in '{}' (not listed in [people].technologies)",
+                tech,
+                person.filename
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     let mut prev_event_date: Option<NaiveDate> = None;
     for event in &person.events {
@@ -534,6 +460,7 @@ pub fn validate_person(
     }
     validate_person_locations(person, locations)?;
     validate_person_languages(person, people_config)?;
+    validate_person_technologies(person, people_config)?;
     validate_person_dates_and_order(person, today)?;
     Ok(())
 }

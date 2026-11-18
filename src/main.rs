@@ -6,7 +6,7 @@ use google_contacts_csv::Record;
 
 use crm::{
     collect_missing_how_warnings, read_companies, read_people, validate_person_dates_and_order,
-    validate_person_languages, validate_person_locations, Config,
+    validate_person_languages, validate_person_locations, validate_person_technologies, Config,
 };
 
 #[derive(Parser)]
@@ -81,6 +81,7 @@ fn main() -> anyhow::Result<()> {
     for person in &people {
         validate_person_locations(person, &config.locations)?;
         validate_person_languages(person, &config.people)?;
+        validate_person_technologies(person, &config.people)?;
         validate_person_dates_and_order(person, now.date_naive())?;
     }
 

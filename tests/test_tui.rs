@@ -12,7 +12,7 @@ use crm::tui::{App, DetailItem, Screen};
 use crm::{
     read_companies, read_people, save_person, slugify_person_filename, validate_person,
     validate_person_filename, Channel, Config, Event, LocationsConfig, PeopleConfig, Person,
-    Status, Technology, Todo, TuiConfig,
+    Status, Todo, TuiConfig,
 };
 
 fn test_locations() -> LocationsConfig {
@@ -39,6 +39,16 @@ fn test_people_config() -> PeopleConfig {
             "Hebrew".to_string(),
             "Hungarian".to_string(),
             "Spanish".to_string(),
+        ],
+        technologies: vec![
+            "AI".to_string(),
+            "Cpp".to_string(),
+            "Git".to_string(),
+            "Golang".to_string(),
+            "Postgres".to_string(),
+            "Python".to_string(),
+            "Rust".to_string(),
+            "TypeScript".to_string(),
         ],
     }
 }
@@ -129,7 +139,7 @@ fn test_save_and_reload_person_roundtrip() {
         github: Some("janedoe".to_string()),
         gitlab: Some("janedoe_gl".to_string()),
         crates: Some("janedoe_crates".to_string()),
-        technologies: vec![Technology::Rust, Technology::Python],
+        technologies: vec!["Rust".to_string(), "Python".to_string()],
         relationships: Some(vec![crm::Relationship::Client]),
         status: Status::Active,
         languages: vec!["English".to_string()],
@@ -252,6 +262,11 @@ fn test_save_and_reload_person_roundtrip() {
     let mut bad_lang = person.clone();
     bad_lang.languages = vec!["Klingon".to_string()];
     assert!(validate_person(&bad_lang, today, &locations, &people_config).is_err());
+
+    // Unknown technology fails validation
+    let mut bad_tech = person.clone();
+    bad_tech.technologies = vec!["COBOL".to_string()];
+    assert!(validate_person(&bad_tech, today, &locations, &people_config).is_err());
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -540,7 +555,7 @@ fn test_tui_list_page_up_and_page_down() {
         github: None,
         gitlab: None,
         crates: None,
-        technologies: vec![Technology::Rust],
+        technologies: vec!["Rust".to_string()],
         relationships: None,
         status: Status::Active,
         languages: vec![],
@@ -628,7 +643,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
         github: None,
         gitlab: None,
         crates: None,
-        technologies: vec![Technology::Rust],
+        technologies: vec!["Rust".to_string()],
         relationships: None,
         status: Status::Active,
         languages: vec![],
@@ -858,7 +873,7 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
         gitlab: None,
         crates: None,
         comment: None,
-        technologies: vec![Technology::Rust],
+        technologies: vec!["Rust".to_string()],
         languages: vec![],
         relationships: None,
         events: vec![],
@@ -926,7 +941,7 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
         gitlab: None,
         crates: None,
         comment: None,
-        technologies: vec![Technology::Rust],
+        technologies: vec!["Rust".to_string()],
         languages: vec![],
         relationships: None,
         events: vec![],
@@ -1081,7 +1096,7 @@ fn test_tui_lists_and_searches_people_without_todos() {
         gitlab: None,
         crates: None,
         comment: None,
-        technologies: vec![Technology::Rust],
+        technologies: vec!["Rust".to_string()],
         languages: vec![],
         relationships: None,
         events: vec![],
