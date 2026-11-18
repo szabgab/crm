@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::NaiveDate;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
+use ratatui::style::Color;
 use ratatui::Terminal;
 
 use crm::tui::{App, DetailItem, Screen};
@@ -634,6 +635,90 @@ fn test_save_person_stores_empty_fields() {
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload minimal person");
     assert_eq!(reloaded.len(), 1);
     assert_eq!(reloaded[0], person);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_search_highlights_matching_text() {
+    let tmp = make_temp_cm_dir("search-highlight");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    // todo_days = 5 shows Alice's "Follow up on Rust workshop proposal" and "Send invoice"
+    let mut app = App::with_today(&tmp, people, 5, today);
+
+    // Enter search mode and type "rust" (live typing before pressing Enter)
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "rust");
+
+    let backend = TestBackend::new(120, 20);
+    let mut terminal = Terminal::new(backend).expect("create test terminal");
+    terminal.draw(|frame| app.draw(frame)).expect("draw frame");
+    let buffer = terminal.backend().buffer();
+
+    // Find the row containing "Follow up on Rust workshop proposal"
+    let mut matched_row_y = None;
+    let mut line_text = String::new();
+    for y in 0..buffer.area.height {
+        let mut row_str = String::new();
+        for x in 0..buffer.area.width {
+            row_str.push_str(buffer[(x, y)].symbol());
+        }
+        if row_str.contains("Follow up on Rust workshop proposal") {
+            matched_row_y = Some(y);
+            line_text = row_str;
+            break;
+        }
+    }
+    let y = matched_row_y.expect("expected matching todo row in rendered buffer");
+
+    // Verify the letters of "Rust" are highlighted with Yellow background & Black foreground
+    let rust_byte = line_text.find("Rust").expect("Rust substring");
+    let rust_col = line_text[..rust_byte].chars().count();
+    for offset in 0..4 {
+        let cell = &buffer[((rust_col + offset) as u16, y)];
+        assert_eq!(cell.bg, Color::Yellow, "expected yellow bg on matched char");
+        assert_eq!(cell.fg, Color::Black, "expected black fg on matched char");
+    }
+
+    // Verify non-matching text ("Follow") on the same (selected) row has Blue bg, NOT Yellow
+    let follow_byte = line_text.find("Follow").expect("Follow substring");
+    let follow_col = line_text[..follow_byte].chars().count();
+    for offset in 0..6 {
+        let cell = &buffer[((follow_col + offset) as u16, y)];
+        assert_eq!(
+            cell.bg,
+            Color::Blue,
+            "expected selected row blue bg on non-matched char"
+        );
+    }
+
+    // Also verify person name / company highlight when typing "acme"
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "acme");
+    terminal.draw(|frame| app.draw(frame)).expect("draw frame");
+    let buffer = terminal.backend().buffer();
+    let mut found_acme_highlight = false;
+    for row_y in 0..buffer.area.height {
+        let mut row_str = String::new();
+        for x in 0..buffer.area.width {
+            row_str.push_str(buffer[(x, row_y)].symbol());
+        }
+        if let Some(byte_pos) = row_str.find("Acme") {
+            let col = row_str[..byte_pos].chars().count();
+            if (0..4).all(|i| buffer[((col + i) as u16, row_y)].bg == Color::Yellow) {
+                found_acme_highlight = true;
+                break;
+            }
+        }
+    }
+    assert!(
+        found_acme_highlight,
+        "expected 'Acme' in company column to be highlighted"
+    );
 
     let _ = fs::remove_dir_all(&tmp);
 }

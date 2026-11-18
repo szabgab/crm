@@ -1467,21 +1467,47 @@ impl App {
         frame.render_widget(header, chunks[0]);
 
         // Table
+        let search_re = if self.search_query.is_empty() {
+            None
+        } else {
+            regex::RegexBuilder::new(&regex::escape(&self.search_query))
+                .case_insensitive(true)
+                .build()
+                .ok()
+        };
+
+        let selected_idx = self.table_state.selected();
+        let selected_row_style = Style::default()
+            .bg(Color::Blue)
+            .fg(Color::White)
+            .add_modifier(Modifier::BOLD);
+
         let table_rows: Vec<Row> = rows_data
             .iter()
-            .map(|r| {
+            .enumerate()
+            .map(|(idx, r)| {
                 let date_style = if r.is_overdue {
                     Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(Color::Green)
                 };
-                Row::new(vec![
+                let company_cell = if r.company == "-" {
+                    Cell::from("-")
+                } else {
+                    Cell::from(highlight_matches(&r.company, search_re.as_ref()))
+                };
+                let row = Row::new(vec![
                     Cell::from(r.date.clone()).style(date_style),
-                    Cell::from(r.person_name.clone()),
-                    Cell::from(r.company.clone()),
+                    Cell::from(highlight_matches(&r.person_name, search_re.as_ref())),
+                    company_cell,
                     Cell::from(r.how.clone()),
-                    Cell::from(r.text.clone()),
-                ])
+                    Cell::from(highlight_matches(&r.text, search_re.as_ref())),
+                ]);
+                if selected_idx == Some(idx) {
+                    row.style(selected_row_style)
+                } else {
+                    row
+                }
             })
             .collect();
 
@@ -1502,13 +1528,7 @@ impl App {
                     .add_modifier(Modifier::BOLD),
             ),
         )
-        .block(Block::default().borders(Borders::ALL).title(" Due TODOs "))
-        .row_highlight_style(
-            Style::default()
-                .bg(Color::Blue)
-                .fg(Color::White)
-                .add_modifier(Modifier::BOLD),
-        );
+        .block(Block::default().borders(Borders::ALL).title(" Due TODOs "));
 
         frame.render_stateful_widget(table, chunks[1], &mut self.table_state);
 
@@ -1853,6 +1873,36 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
             Constraint::Percentage((100 - percent_x) / 2),
         ])
         .split(popup_layout[1])[1]
+}
+
+pub fn highlight_matches(text: &str, re: Option<&regex::Regex>) -> Line<'static> {
+    let Some(re) = re else {
+        return Line::from(text.to_string());
+    };
+    let highlight_style = Style::default()
+        .bg(Color::Yellow)
+        .fg(Color::Black)
+        .add_modifier(Modifier::BOLD);
+    let mut spans = Vec::new();
+    let mut last = 0;
+    for m in re.find_iter(text) {
+        if m.start() > last {
+            spans.push(Span::raw(text[last..m.start()].to_string()));
+        }
+        spans.push(Span::styled(
+            text[m.start()..m.end()].to_string(),
+            highlight_style,
+        ));
+        last = m.end();
+    }
+    if last < text.len() {
+        spans.push(Span::raw(text[last..].to_string()));
+    }
+    if spans.is_empty() {
+        Line::from(text.to_string())
+    } else {
+        Line::from(spans)
+    }
 }
 
 fn insert_char_at(s: &mut String, char_idx: usize, ch: char) {

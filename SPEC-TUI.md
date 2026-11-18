@@ -81,6 +81,7 @@ stateDiagram-v2
   - `person.name`
   - `person.company` (if present)
   - `todo.text`
+- As the user types a search term (and while a filter is active), every case-insensitive match of the search query inside the `Person`, `Company`, and `Task` columns is highlighted (black bold text on yellow background).
 
 ### Layout
 1. **Top Bar (Header)**:
