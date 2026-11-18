@@ -721,7 +721,6 @@ impl Channel {
 #[serde(deny_unknown_fields)]
 pub struct Event {
     pub date: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub how: Option<Channel>,
     pub text: String,
 }
@@ -730,7 +729,6 @@ pub struct Event {
 #[serde(deny_unknown_fields)]
 pub struct Todo {
     pub date: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub how: Option<Channel>,
     pub text: String,
 }
@@ -741,38 +739,24 @@ pub struct Person {
     #[serde(default = "get_empty_string", skip_serializing)]
     pub filename: String,
     pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub home: Option<String>,
     pub linkedin: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub company: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub city: Option<City>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<State>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<Country>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub github: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub gitlab: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub crates: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
     pub technologies: Vec<Technology>,
-    #[serde(
-        default = "get_default_languages",
-        skip_serializing_if = "Vec::is_empty"
-    )]
+    #[serde(default = "get_default_languages")]
     pub languages: Vec<Language>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub relationships: Option<Vec<Relationship>>,
     pub events: Vec<Event>,
     pub status: Status,
-    #[serde(default = "get_default_todo", skip_serializing_if = "Vec::is_empty")]
+    #[serde(default = "get_default_todo")]
     pub todo: Vec<Todo>,
 }
 
@@ -790,9 +774,7 @@ pub struct Company {
     pub filename: String,
     pub name: String,
     pub url: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub comments: Option<String>,
     pub meetups: Vec<Meetup>,
 }
@@ -881,6 +863,52 @@ pub fn validate_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> 
     Ok(())
 }
 
+const NULLABLE_PERSON_KEYS: &[&str] = &[
+    "home",
+    "title",
+    "company",
+    "city",
+    "state",
+    "country",
+    "github",
+    "gitlab",
+    "crates",
+    "comment",
+    "relationships",
+];
+
+pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
+    let raw = serde_yml::to_string(person)?;
+    let mut current_top_key = "";
+    let mut out = String::with_capacity(raw.len());
+
+    for line in raw.lines() {
+        let is_top_level = !line.starts_with(' ') && !line.starts_with('-');
+        if is_top_level {
+            current_top_key = line.split(':').next().unwrap_or("");
+            if let Some(key) = line.strip_suffix(": null") {
+                if NULLABLE_PERSON_KEYS.contains(&key) {
+                    out.push_str(key);
+                    out.push_str(":\n");
+                    continue;
+                }
+            }
+        } else if matches!(current_top_key, "events" | "todo") {
+            if let Some(prefix) = line.strip_suffix("how: null") {
+                if prefix.chars().all(|c| c == ' ' || c == '-') {
+                    out.push_str(prefix);
+                    out.push_str("how:\n");
+                    continue;
+                }
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+
+    Ok(out)
+}
+
 pub fn save_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     validate_person(person, today)?;
     let path = Path::new(&person.filename);
@@ -892,7 +920,7 @@ pub fn save_person(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let yaml = serde_yml::to_string(person)?;
+    let yaml = serialize_person_yaml(person)?;
     std::fs::write(path, yaml)?;
     Ok(())
 }

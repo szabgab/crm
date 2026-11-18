@@ -545,3 +545,81 @@ fn test_config_tui_page_size_parsing_and_paging() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_save_person_stores_empty_fields() {
+    let tmp = make_temp_cm_dir("empty-fields");
+    let filepath = tmp.join("people").join("minimal-person.yaml");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let person = Person {
+        filename: filepath.to_string_lossy().to_string(),
+        name: "Minimal Person".to_string(),
+        home: None,
+        linkedin: "https://linkedin.com/in/minimal".to_string(),
+        title: None,
+        company: None,
+        city: None,
+        state: None,
+        country: Some(Country::Canada),
+        github: None,
+        gitlab: None,
+        crates: None,
+        comment: None,
+        technologies: vec![],
+        languages: vec![],
+        relationships: None,
+        events: vec![Event {
+            date: "2026.11.18".to_string(),
+            how: None,
+            text: "Met online".to_string(),
+        }],
+        status: Status::Active,
+        todo: vec![],
+    };
+
+    save_person(&person, today).expect("save minimal person");
+    let saved_yaml = fs::read_to_string(&filepath).expect("read saved yaml");
+    let top_level_keys: Vec<&str> = saved_yaml
+        .lines()
+        .filter(|line| !line.starts_with(' ') && !line.starts_with('-') && line.contains(':'))
+        .map(|line| line.split(':').next().unwrap())
+        .collect();
+
+    assert_eq!(
+        top_level_keys,
+        vec![
+            "name",
+            "home",
+            "linkedin",
+            "title",
+            "company",
+            "city",
+            "state",
+            "country",
+            "github",
+            "gitlab",
+            "crates",
+            "comment",
+            "technologies",
+            "languages",
+            "relationships",
+            "events",
+            "status",
+            "todo",
+        ]
+    );
+    // Verify empty optional fields leave the value space blank (no `null`)
+    assert!(!saved_yaml.contains(": null"));
+    assert!(saved_yaml.lines().any(|l| l == "home:"));
+    assert!(saved_yaml.lines().any(|l| l == "title:"));
+    assert!(saved_yaml.lines().any(|l| l == "relationships:"));
+    assert!(saved_yaml.lines().any(|l| l.trim() == "how:"));
+
+    // Verify full round-trip compatibility with read_people
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload minimal person");
+    assert_eq!(reloaded.len(), 1);
+    assert_eq!(reloaded[0], person);
+
+    let _ = fs::remove_dir_all(&tmp);
+}

@@ -214,9 +214,9 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
    - Existing `#[serde(rename = "...")]` attributes on multi-word `City`, `State`, and `Country` variants automatically apply to both serialization and deserialization.
 2. **Exclude Runtime-Only `filename`**:
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
-3. **Clean Optional Fields**:
-   - Annotate `Option<T>` fields (`title`, `city`, `state`, `country`, `company`, `home`, `github`, `gitlab`, `crates`, `relationships`, `comment`, `Event::how`, `Todo::how`) with `#[serde(skip_serializing_if = "Option::is_none")]` so omitted fields are not written as `null` unless desired.
-   - Annotate `languages` and `todo` with `#[serde(skip_serializing_if = "Vec::is_empty")]` to keep minimal files concise while preserving `technologies` and `events`.
+3. **Include Empty & Optional Fields**:
+   - All fields are always written to the YAML file so every saved `Person` file has the complete schema.
+   - `None` optional fields are written with an empty value after the colon (e.g., `home:`, `title:`, `how:`) rather than `null`, while empty list fields (`technologies`, `languages`, `events`, `todo`) are written as `[]`.
 4. **Hard-Coded Field Order**:
    - Saved `Person` YAML files emit top-level keys in the following fixed order (matching `Person`'s struct field order in `src/lib.rs`):
      `name`, `home`, `linkedin`, `title`, `company`, `city`, `state`, `country`, `github`, `gitlab`, `crates`, `comment`, `technologies`, `languages`, `relationships`, `events`, `status`, `todo`.
