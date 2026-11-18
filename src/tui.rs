@@ -621,8 +621,16 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Char('q') | KeyCode::Esc => {
+            KeyCode::Char('q') => {
                 self.should_quit = true;
+            }
+            KeyCode::Esc => {
+                if !self.search_query.is_empty() {
+                    self.search_query.clear();
+                    self.normalize_table_selection();
+                } else {
+                    self.should_quit = true;
+                }
             }
             KeyCode::Down | KeyCode::Char('j') => {
                 self.select_next_row();
@@ -1734,8 +1742,13 @@ impl App {
             )
         } else {
             let step = self.tui_config.effective_page_size();
+            let esc_hint = if self.search_query.is_empty() {
+                ""
+            } else {
+                " | Esc: Clear Filter"
+            };
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | n: New | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | n: New | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

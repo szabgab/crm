@@ -267,10 +267,17 @@ fn test_tui_list_navigation_days_and_search() {
     assert!(rendered.contains("Follow up on Rust workshop proposal"));
     assert!(!rendered.contains("+/-: Days"));
 
-    // Clear search with '/' then Esc
-    app.handle_key_event(key(KeyCode::Char('/')));
+    // Pressing Esc while a search filter is applied clears the filter without quitting
+    assert!(!app.search_active);
+    assert_eq!(app.search_query, "workshop");
     app.handle_key_event(key(KeyCode::Esc));
+    assert!(!app.should_quit);
+    assert!(app.search_query.is_empty());
     assert_eq!(app.due_todos().len(), 4);
+
+    // Pressing Esc again when no filter is active quits the TUI
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.should_quit);
 
     let _ = fs::remove_dir_all(&tmp);
 }

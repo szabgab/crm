@@ -119,7 +119,8 @@ stateDiagram-v2
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
-| `q` / `Esc` | Exit the TUI and restore the terminal. |
+| `q` | Exit the TUI and restore the terminal. |
+| `Esc` | If a search filter is active, clears the filter and restores the full list; otherwise exits the TUI and restores the terminal. |
 
 ---
 
