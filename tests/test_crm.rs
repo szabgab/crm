@@ -242,3 +242,68 @@ fn test_error_company_invalid_extension() {
 fn test_error_company_invalid_filename() {
     read_companies("tests/data/errors/company-invalid-filename");
 }
+
+#[test]
+fn test_cli_validate_flag_valid_and_invalid() {
+    use std::fs;
+    use std::process::Command;
+
+    let bin = env!("CARGO_BIN_EXE_crm");
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+
+    // 1. Valid data with --validate (even combined with --meetups) exits 0 and prints nothing
+    let valid_home = std::env::temp_dir().join(format!("crm-validate-ok-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&valid_home);
+    fs::create_dir_all(&valid_home).expect("create temp home");
+    let valid_cm = manifest_dir.join("tests/data/valid");
+    fs::write(
+        valid_home.join(".crm.toml"),
+        format!("cm = \"{}\"\n", valid_cm.display()),
+    )
+    .expect("write .crm.toml");
+
+    let output = Command::new(bin)
+        .env("HOME", &valid_home)
+        .args(["--validate", "--meetups"])
+        .output()
+        .expect("run crm --validate");
+    assert!(
+        output.status.success(),
+        "Expected success, stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stdout.is_empty(),
+        "Expected no stdout with --validate, got: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let _ = fs::remove_dir_all(&valid_home);
+
+    // 2. Invalid data (missing country) with --validate exits non-zero
+    let bad_home = std::env::temp_dir().join(format!("crm-validate-err-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&bad_home);
+    let bad_cm = bad_home.join("cm");
+    fs::create_dir_all(bad_cm.join("companies")).expect("create companies dir");
+    fs::create_dir_all(bad_cm.join("people")).expect("create people dir");
+    fs::copy(
+        manifest_dir.join("tests/data/errors/missing-country/people/no-country.yaml"),
+        bad_cm.join("people/no-country.yaml"),
+    )
+    .expect("copy invalid person");
+    fs::write(
+        bad_home.join(".crm.toml"),
+        format!("cm = \"{}\"\n", bad_cm.display()),
+    )
+    .expect("write .crm.toml");
+
+    let bad_output = Command::new(bin)
+        .env("HOME", &bad_home)
+        .arg("--validate")
+        .output()
+        .expect("run crm --validate on invalid data");
+    assert!(
+        !bad_output.status.success(),
+        "Expected non-zero exit on invalid data"
+    );
+    let _ = fs::remove_dir_all(&bad_home);
+}

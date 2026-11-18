@@ -22,6 +22,7 @@ The existing `Cli` struct in `src/main.rs` is extended with a `--tui` flag:
 | `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI. Loads **all** TODO items by default. |
 | `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due in `N` days. When combined with `--tui`, optionally restricts the initial window to `N` days (otherwise all TODO items are loaded). |
 | `--meetups` | `bool` | `false` | Existing CLI flag to list company meetups (unchanged). |
+| `--validate` | `bool` | `false` | Run all configuration, schema, and date validations, then exit immediately without launching the TUI. |
 
 ### Invocation Examples
 - `cargo run -- --tui` — Launches the TUI loading **all** TODO items.

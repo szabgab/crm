@@ -20,6 +20,13 @@ struct Cli {
 
     #[arg(long, default_value_t = false, help = "Launch interactive TUI")]
     tui: bool,
+
+    #[arg(
+        long,
+        default_value_t = false,
+        help = "Validate configuration and all data files, then exit"
+    )]
+    validate: bool,
     //query: String,
 }
 
@@ -123,6 +130,10 @@ fn main() -> anyhow::Result<()> {
     //     println!("{:?}", person);
     //     //}
     // }
+
+    if args.validate {
+        return Ok(());
+    }
 
     if args.tui {
         crm::tui::run_tui(config.cm.as_str(), people, args.todo, config.tui)?;

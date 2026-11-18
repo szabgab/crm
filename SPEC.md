@@ -150,8 +150,15 @@ The CLI is implemented with `clap` (`Parser` derive):
 | :--- | :--- | :--- | :--- |
 | `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due within `N` days from now. |
 | `--meetups` | `bool` | `false` | List all meetups across all companies, sorted by date. |
+| `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI (see [SPEC-TUI.md](SPEC-TUI.md)). |
+| `--validate` | `bool` | `false` | Run all configuration, schema, file-naming, and date validations, then exit immediately with status `0` if valid (or non-zero on error). |
 | `-V`, `--version` | Flag | — | Print version information. |
 | `-h`, `--help` | Flag | — | Print help information. |
+
+### Behavior of `--validate`
+When `--validate` is passed:
+1. Loads `~/.crm.toml`, reads all companies and people from `cm`, and validates all event and TODO dates.
+2. Exits immediately with status `0` (without launching the TUI or printing meetups/TODOs), or exits with a non-zero error/panic if any validation fails.
 
 ### Behavior of `--meetups`
 When `--meetups` is passed:
