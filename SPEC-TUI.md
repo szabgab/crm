@@ -54,11 +54,14 @@ page_size = 15
 - `serde` (`Serialize` derive added alongside `Deserialize` on `Person`, `Todo`, `Event`, and all enums in `src/lib.rs`).
 
 ### Screen States
-The TUI operates as a full-screen view state machine with three primary screens:
+The TUI operates as a full-screen view state machine with four primary screens:
 
 ```mermaid
 stateDiagram-v2
     [*] --> TodoListView
+    TodoListView --> MeetupsListView : m / Tab (view all meetups)
+    MeetupsListView --> TodoListView : t / m / Tab / Esc (return to TODOs)
+    MeetupsListView --> [*] : q
     TodoListView --> PersonDetailView : Enter (open selected item's Person)
     PersonDetailView --> TodoListView : Esc (return to list)
     PersonDetailView --> FieldEditMode : Enter / e (edit focused field or item)
@@ -101,7 +104,7 @@ stateDiagram-v2
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | +/-: Days | a: All | /: Search | n: New Person | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | +/-: Days | a: All | /: Search | m/Tab: Meetups | n: New | q: Quit`.
 
 ### Keybindings (`TodoListView`)
 
@@ -116,8 +119,31 @@ stateDiagram-v2
 | `-` | Decrement `todo_days` (`N`) by 1 (initializing to `1` if currently in `All` mode, minimum `0`) and refresh the table. |
 | `a` | Clear the day limit (`todo_days = None`) to show all TODO items. |
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
+| `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `q` / `Esc` | Exit the TUI and restore the terminal. |
+
+---
+
+## 4b. Meetups List View (`MeetupsListView`)
+
+Lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the `--meetups` CLI output), sorted in ascending order by `meetup.date`.
+
+### Layout
+1. **Top Bar (Header)**: Displays `CRM Meetups | Total: <N>`.
+2. **Center Area (Table)**: 3-column selectable table (`Date`, `Group`, `Company`), with the selected row highlighted using a `DarkGray` background.
+3. **Bottom Bar (Footer)**: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | t/m/Tab/Esc: TODOs | q: Quit`.
+
+### Keybindings (`MeetupsListView`)
+
+| Key | Action |
+| :--- | :--- |
+| `Up` / `k` | Move selection up one row. |
+| `Down` / `j` | Move selection down one row. |
+| `PageUp` | Move selection up `tui.page_size` rows (clamped to the first row). |
+| `PageDown` | Move selection down `tui.page_size` rows (clamped to the last row). |
+| `t` / `m` / `Tab` / `Esc` | Switch back to `TodoListView`. |
+| `q` | Exit the TUI and restore the terminal. |
 
 ---
 

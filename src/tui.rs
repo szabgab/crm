@@ -19,8 +19,16 @@ use ratatui::{Frame, Terminal};
 
 use crate::{
     save_person, slugify_person_filename, validate_person, validate_person_filename, Channel, City,
-    Country, Event, Language, Person, Relationship, State, Status, Technology, Todo, TuiConfig,
+    Company, Country, Event, Language, Person, Relationship, State, Status, Technology, Todo,
+    TuiConfig,
 };
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeetupRow {
+    pub date: String,
+    pub group: String,
+    pub company_name: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodoRow {
@@ -307,6 +315,7 @@ impl DetailState {
 #[derive(Debug, Clone)]
 pub enum Screen {
     TodoList,
+    MeetupsList,
     PersonDetail(Box<DetailState>),
     NewPerson(Box<DetailState>),
 }
@@ -314,12 +323,14 @@ pub enum Screen {
 pub struct App {
     pub cm_path: PathBuf,
     pub people: Vec<Person>,
+    pub companies: Vec<Company>,
     pub todo_days: Option<u8>,
     pub today: NaiveDate,
     pub tui_config: TuiConfig,
     pub search_query: String,
     pub search_active: bool,
     pub table_state: TableState,
+    pub meetups_table_state: TableState,
     pub screen: Screen,
     pub error_message: Option<String>,
     pub status_message: Option<String>,
@@ -330,6 +341,7 @@ impl App {
     pub fn new(
         cm_path: impl Into<PathBuf>,
         people: Vec<Person>,
+        companies: Vec<Company>,
         todo_days: Option<u8>,
         tui_config: TuiConfig,
     ) -> Self {
@@ -340,6 +352,7 @@ impl App {
             Local::now().date_naive(),
             tui_config,
         )
+        .with_companies(companies)
     }
 
     pub fn with_today(
@@ -361,12 +374,14 @@ impl App {
         let mut app = Self {
             cm_path: cm_path.into(),
             people,
+            companies: Vec::new(),
             todo_days,
             today,
             tui_config,
             search_query: String::new(),
             search_active: false,
             table_state: TableState::default(),
+            meetups_table_state: TableState::default(),
             screen: Screen::TodoList,
             error_message: None,
             status_message: None,
@@ -374,6 +389,47 @@ impl App {
         };
         app.normalize_table_selection();
         app
+    }
+
+    pub fn with_companies(mut self, companies: Vec<Company>) -> Self {
+        self.companies = companies;
+        self.normalize_meetups_selection();
+        self
+    }
+
+    pub fn meetup_rows(&self) -> Vec<MeetupRow> {
+        let mut rows: Vec<MeetupRow> = self
+            .companies
+            .iter()
+            .flat_map(|company| {
+                company.meetups.iter().map(move |meetup| MeetupRow {
+                    date: meetup.date.clone(),
+                    group: meetup.group.clone(),
+                    company_name: company.name.clone(),
+                })
+            })
+            .collect();
+        rows.sort_by(|a, b| {
+            a.date
+                .cmp(&b.date)
+                .then_with(|| a.group.cmp(&b.group))
+                .then_with(|| a.company_name.cmp(&b.company_name))
+        });
+        rows
+    }
+
+    fn normalize_meetups_selection(&mut self) {
+        let len = self.meetup_rows().len();
+        if len == 0 {
+            self.meetups_table_state.select(None);
+        } else {
+            let idx = self
+                .meetups_table_state
+                .selected()
+                .unwrap_or(0)
+                .min(len - 1);
+            self.meetups_table_state.select(Some(idx));
+        }
     }
 
     pub fn due_todos(&self) -> Vec<TodoRow> {
@@ -453,6 +509,7 @@ impl App {
         }
         match &self.screen {
             Screen::TodoList => self.handle_todo_list_key(key),
+            Screen::MeetupsList => self.handle_meetups_list_key(key),
             Screen::PersonDetail(_) | Screen::NewPerson(_) => self.handle_detail_key(key),
         }
     }
@@ -573,6 +630,12 @@ impl App {
                 let state = DetailState::for_new(&self.cm_path);
                 self.screen = Screen::NewPerson(Box::new(state));
             }
+            KeyCode::Char('m') | KeyCode::Tab => {
+                self.status_message = None;
+                self.error_message = None;
+                self.screen = Screen::MeetupsList;
+                self.normalize_meetups_selection();
+            }
             KeyCode::Enter => {
                 let rows = self.due_todos();
                 if let Some(selected) = self.table_state.selected() {
@@ -589,10 +652,64 @@ impl App {
         }
     }
 
+    fn handle_meetups_list_key(&mut self, key: KeyEvent) {
+        self.error_message = None;
+        match key.code {
+            KeyCode::Char('q') => {
+                self.should_quit = true;
+            }
+            KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::Tab | KeyCode::Esc => {
+                self.status_message = None;
+                self.screen = Screen::TodoList;
+                self.normalize_table_selection();
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                let len = self.meetup_rows().len();
+                if len > 0 {
+                    let next = match self.meetups_table_state.selected() {
+                        Some(i) if i + 1 < len => i + 1,
+                        Some(_) => len - 1,
+                        None => 0,
+                    };
+                    self.meetups_table_state.select(Some(next));
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                let len = self.meetup_rows().len();
+                if len > 0 {
+                    let prev = match self.meetups_table_state.selected() {
+                        Some(i) if i > 0 => i - 1,
+                        _ => 0,
+                    };
+                    self.meetups_table_state.select(Some(prev));
+                }
+            }
+            KeyCode::PageDown => {
+                let len = self.meetup_rows().len();
+                if len > 0 {
+                    let step = self.tui_config.effective_page_size();
+                    let current = self.meetups_table_state.selected().unwrap_or(0);
+                    let next = current.saturating_add(step).min(len - 1);
+                    self.meetups_table_state.select(Some(next));
+                }
+            }
+            KeyCode::PageUp => {
+                let len = self.meetup_rows().len();
+                if len > 0 {
+                    let step = self.tui_config.effective_page_size();
+                    let current = self.meetups_table_state.selected().unwrap_or(0);
+                    let prev = current.saturating_sub(step);
+                    self.meetups_table_state.select(Some(prev));
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn handle_detail_key(&mut self, key: KeyEvent) {
         let is_modal_open = match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
-            Screen::TodoList => false,
+            Screen::TodoList | Screen::MeetupsList => false,
         };
         if is_modal_open {
             self.handle_modal_key(key);
@@ -608,7 +725,7 @@ impl App {
         let is_new = matches!(self.screen, Screen::NewPerson(_));
         let focused = match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
-            Screen::TodoList => None,
+            Screen::TodoList | Screen::MeetupsList => None,
         };
 
         match key.code {
@@ -1460,13 +1577,14 @@ impl App {
                 self.screen = Screen::TodoList;
                 self.normalize_table_selection();
             }
-            Screen::TodoList => {}
+            Screen::TodoList | Screen::MeetupsList => {}
         }
     }
 
     pub fn draw(&mut self, frame: &mut Frame) {
         match self.screen.clone() {
             Screen::TodoList => self.draw_todo_list(frame),
+            Screen::MeetupsList => self.draw_meetups_list(frame),
             Screen::PersonDetail(st) => self.draw_detail_view(frame, &st, false),
             Screen::NewPerson(st) => self.draw_detail_view(frame, &st, true),
         }
@@ -1599,11 +1717,85 @@ impl App {
         } else {
             let step = self.tui_config.effective_page_size();
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | +/-: Days | a: All | /: Search | n: New Person | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | +/-: Days | a: All | /: Search | m/Tab: Meetups | n: New | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
         frame.render_widget(footer, chunks[2]);
+    }
+
+    fn draw_meetups_list(&mut self, frame: &mut Frame) {
+        let area = frame.area();
+        let chunks = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([
+                Constraint::Length(3),
+                Constraint::Min(5),
+                Constraint::Length(2),
+            ])
+            .split(area);
+
+        let rows_data = self.meetup_rows();
+
+        let header = Paragraph::new(format!("CRM Meetups | Total: {}", rows_data.len()))
+            .style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
+            .block(Block::default().borders(Borders::ALL).title(" CRM TUI "));
+        frame.render_widget(header, chunks[0]);
+
+        let selected_idx = self.meetups_table_state.selected();
+        let selected_style = Style::default()
+            .bg(Color::DarkGray)
+            .fg(Color::White)
+            .add_modifier(Modifier::BOLD);
+
+        let table_rows: Vec<Row> = rows_data
+            .iter()
+            .enumerate()
+            .map(|(idx, r)| {
+                let row = Row::new(vec![
+                    Cell::from(r.date.clone()),
+                    Cell::from(r.group.clone()),
+                    Cell::from(r.company_name.clone()),
+                ]);
+                if selected_idx == Some(idx) {
+                    row.style(selected_style)
+                } else {
+                    row
+                }
+            })
+            .collect();
+
+        let table = Table::new(
+            table_rows,
+            [
+                Constraint::Length(12),
+                Constraint::Length(24),
+                Constraint::Min(20),
+            ],
+        )
+        .header(
+            Row::new(vec!["Date", "Group", "Company"]).style(
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        )
+        .block(Block::default().borders(Borders::ALL).title(" Meetups "));
+
+        frame.render_stateful_widget(table, chunks[1], &mut self.meetups_table_state);
+
+        let step = self.tui_config.effective_page_size();
+        let footer_line = Line::from(format!(
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | t/m/Tab/Esc: TODOs | q: Quit"
+        ));
+        frame.render_widget(
+            Paragraph::new(footer_line).wrap(Wrap { trim: true }),
+            chunks[2],
+        );
     }
 
     fn draw_detail_view(&self, frame: &mut Frame, st: &DetailState, is_new: bool) {
@@ -2179,6 +2371,7 @@ fn cycle_channel(current: Option<Channel>, delta: isize) -> Option<Channel> {
 pub fn run_tui(
     cm_path: &str,
     people: Vec<Person>,
+    companies: Vec<Company>,
     todo_days: Option<u8>,
     tui_config: TuiConfig,
 ) -> anyhow::Result<()> {
@@ -2188,7 +2381,7 @@ pub fn run_tui(
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut app = App::new(cm_path, people, todo_days, tui_config);
+    let mut app = App::new(cm_path, people, companies, todo_days, tui_config);
     let result = run_event_loop(&mut terminal, &mut app);
 
     disable_raw_mode()?;

@@ -10,8 +10,9 @@ use ratatui::Terminal;
 
 use crm::tui::{App, DetailItem, Screen};
 use crm::{
-    read_people, save_person, slugify_person_filename, validate_person, validate_person_filename,
-    Channel, Config, Country, Event, Person, Status, Technology, Todo, TuiConfig,
+    read_companies, read_people, save_person, slugify_person_filename, validate_person,
+    validate_person_filename, Channel, Config, Country, Event, Person, Status, Technology, Todo,
+    TuiConfig,
 };
 
 static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -910,4 +911,60 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
     assert_ne!(find_cell_fg("Tomorrow task"), Color::Blue);
 
     let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_meetups_view_and_switching() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app =
+        App::with_today("tests/data/valid", people, None, today).with_companies(companies);
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    // Switch to MeetupsList using 'm'
+    app.handle_key_event(key(KeyCode::Char('m')));
+    assert!(matches!(app.screen, Screen::MeetupsList));
+
+    let meetups = app.meetup_rows();
+    assert_eq!(meetups.len(), 2);
+    assert_eq!(meetups[0].date, "2026.09.15");
+    assert_eq!(meetups[0].group, "Python NYC");
+    assert_eq!(meetups[0].company_name, "Acme Corp");
+    assert_eq!(meetups[1].date, "2026.10.20");
+    assert_eq!(meetups[1].group, "NYC Rustaceans");
+    assert_eq!(meetups[1].company_name, "Acme Corp");
+
+    // Navigate inside MeetupsList with Down / Up / PageDown / PageUp
+    assert_eq!(app.meetups_table_state.selected(), Some(0));
+    app.handle_key_event(key(KeyCode::Down));
+    assert_eq!(app.meetups_table_state.selected(), Some(1));
+    app.handle_key_event(key(KeyCode::Up));
+    assert_eq!(app.meetups_table_state.selected(), Some(0));
+    app.handle_key_event(key(KeyCode::PageDown));
+    assert_eq!(app.meetups_table_state.selected(), Some(1));
+    app.handle_key_event(key(KeyCode::PageUp));
+    assert_eq!(app.meetups_table_state.selected(), Some(0));
+
+    // Render MeetupsList and verify content
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("CRM Meetups | Total: 2"));
+    assert!(rendered.contains("Python NYC"));
+    assert!(rendered.contains("NYC Rustaceans"));
+    assert!(rendered.contains("Acme Corp"));
+
+    // Switch back to TodoList using 't'
+    app.handle_key_event(key(KeyCode::Char('t')));
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    // Toggle back and forth with Tab, and back with Esc
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::TodoList));
+    app.handle_key_event(key(KeyCode::Char('m')));
+    assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::TodoList));
 }

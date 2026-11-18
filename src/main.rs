@@ -136,7 +136,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     if args.tui {
-        crm::tui::run_tui(config.cm.as_str(), people, args.todo, config.tui)?;
+        crm::tui::run_tui(config.cm.as_str(), people, companies, args.todo, config.tui)?;
         return Ok(());
     }
 
