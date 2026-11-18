@@ -1128,3 +1128,56 @@ fn test_tui_lists_and_searches_people_without_todos() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_help_popup_on_h() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app =
+        App::with_today("tests/data/valid", people, None, today).with_companies(companies);
+    assert!(!app.show_help);
+
+    // Pressing 'h' in TodoList opens the Help popup
+    app.handle_key_event(key(KeyCode::Char('h')));
+    assert!(app.show_help);
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Help — Keybindings"));
+    assert!(rendered.contains("TODOs & People Listing"));
+    assert!(rendered.contains("Switch to Meetups listing"));
+    assert!(rendered.contains("Quit the application"));
+
+    // Pressing 'q' while help is open closes help without quitting the app
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(!app.show_help);
+    assert!(!app.should_quit);
+
+    // Pressing 'h' in search mode types 'h' into the search query instead of opening help
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    assert!(!app.show_help);
+    assert_eq!(app.search_query, "h");
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Pressing 'h' in MeetupsList shows Meetups help and closes on Esc
+    app.handle_key_event(key(KeyCode::Char('m')));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    assert!(app.show_help);
+    let rendered_meetups = render_to_string(&mut app);
+    assert!(rendered_meetups.contains("Meetups Listing"));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(!app.show_help);
+    assert!(matches!(app.screen, Screen::MeetupsList));
+
+    // Pressing 'h' in PersonDetail shows Person Detail help and closes on 'h'
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    assert!(app.show_help);
+    let rendered_detail = render_to_string(&mut app);
+    assert!(rendered_detail.contains("Person Detail & Edit View"));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    assert!(!app.show_help);
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+}

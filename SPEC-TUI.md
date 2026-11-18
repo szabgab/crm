@@ -105,7 +105,7 @@ stateDiagram-v2
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | n: New | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | n: New | h: Help | q: Quit`.
 
 ### Keybindings (`TodoListView`)
 
@@ -119,6 +119,7 @@ stateDiagram-v2
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
+| `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
 | `q` | Exit the TUI and restore the terminal. |
 | `Esc` | If a search filter is active, clears the filter and restores the full list (does not quit the application). |
 
@@ -131,7 +132,7 @@ Lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the 
 ### Layout
 1. **Top Bar (Header)**: Displays `CRM Meetups | Total: <N>`.
 2. **Center Area (Table)**: 3-column selectable table (`Date`, `Group`, `Company`), with the selected row highlighted using a `DarkGray` background.
-3. **Bottom Bar (Footer)**: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | t/m/Tab/Esc: TODOs | q: Quit`.
+3. **Bottom Bar (Footer)**: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | t/m/Tab/Esc: TODOs | h: Help | q: Quit`.
 
 ### Keybindings (`MeetupsListView`)
 
@@ -142,6 +143,7 @@ Lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the 
 | `PageUp` | Move selection up `tui.page_size` rows (clamped to the first row). |
 | `PageDown` | Move selection down `tui.page_size` rows (clamped to the last row). |
 | `t` / `m` / `Tab` / `Esc` | Switch back to `TodoListView`. |
+| `h` | Open/close the **Help** popup window. |
 | `q` | Exit the TUI and restore the terminal. |
 
 ---

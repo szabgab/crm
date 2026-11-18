@@ -334,6 +334,7 @@ pub struct App {
     pub screen: Screen,
     pub error_message: Option<String>,
     pub status_message: Option<String>,
+    pub show_help: bool,
     pub should_quit: bool,
 }
 
@@ -385,6 +386,7 @@ impl App {
             screen: Screen::TodoList,
             error_message: None,
             status_message: None,
+            show_help: false,
             should_quit: false,
         };
         app.normalize_table_selection();
@@ -525,12 +527,37 @@ impl App {
         }
     }
 
+    fn is_input_active(&self) -> bool {
+        match &self.screen {
+            Screen::TodoList => self.search_active,
+            Screen::MeetupsList => false,
+            Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
+        }
+    }
+
     pub fn handle_key_event(&mut self, key: KeyEvent) {
         if key.kind != KeyEventKind::Press {
             return;
         }
         if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
             self.should_quit = true;
+            return;
+        }
+        if self.show_help {
+            if matches!(
+                key.code,
+                KeyCode::Esc
+                    | KeyCode::Char('h')
+                    | KeyCode::Char('q')
+                    | KeyCode::Char('?')
+                    | KeyCode::Enter
+            ) {
+                self.show_help = false;
+            }
+            return;
+        }
+        if !self.is_input_active() && key.code == KeyCode::Char('h') {
+            self.show_help = true;
             return;
         }
         match &self.screen {
@@ -1610,6 +1637,142 @@ impl App {
             Screen::PersonDetail(st) => self.draw_detail_view(frame, &st, false),
             Screen::NewPerson(st) => self.draw_detail_view(frame, &st, true),
         }
+        if self.show_help {
+            self.draw_help_popup(frame);
+        }
+    }
+
+    fn draw_help_popup(&self, frame: &mut Frame) {
+        let area = frame.area();
+        let popup = centered_rect(76, 76, area);
+        frame.render_widget(Clear, popup);
+
+        let step = self.tui_config.effective_page_size();
+        let page_desc = format!("Move selection up/down {step} rows");
+
+        let (section_title, entries): (&str, Vec<(&str, String)>) = match &self.screen {
+            Screen::TodoList => (
+                "TODOs & People Listing",
+                vec![
+                    ("Up / k", "Move selection up one row".to_string()),
+                    ("Down / j", "Move selection down one row".to_string()),
+                    ("PageUp / PageDown", page_desc),
+                    (
+                        "Enter",
+                        "Open Person Detail & Edit view for selected row".to_string(),
+                    ),
+                    (
+                        "/",
+                        "Start live search (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
+                    ),
+                    ("Esc", "Clear active search filter".to_string()),
+                    ("m / Tab", "Switch to Meetups listing".to_string()),
+                    ("n", "Create a new person file in people/".to_string()),
+                    ("h", "Show / close this help window".to_string()),
+                    ("q / Ctrl+C", "Quit the application".to_string()),
+                ],
+            ),
+            Screen::MeetupsList => (
+                "Meetups Listing",
+                vec![
+                    ("Up / k", "Move selection up one row".to_string()),
+                    ("Down / j", "Move selection down one row".to_string()),
+                    ("PageUp / PageDown", page_desc),
+                    (
+                        "t / m / Tab / Esc",
+                        "Switch back to TODOs & People listing".to_string(),
+                    ),
+                    ("h", "Show / close this help window".to_string()),
+                    ("q / Ctrl+C", "Quit the application".to_string()),
+                ],
+            ),
+            Screen::PersonDetail(_) => (
+                "Person Detail & Edit View",
+                vec![
+                    (
+                        "Up / k, Down / j",
+                        "Move focus between fields and items".to_string(),
+                    ),
+                    (
+                        "Tab / Shift+Tab",
+                        "Jump between Metadata, TODOs, and Events sections".to_string(),
+                    ),
+                    (
+                        "Enter / e",
+                        "Edit focused field, TODO, or Event (auto-saves on exit)".to_string(),
+                    ),
+                    ("a", "Add a new TODO or Event item".to_string()),
+                    (
+                        "d",
+                        "Delete focused TODO or Event (with confirmation)".to_string(),
+                    ),
+                    (
+                        "x / Space",
+                        "Complete focused TODO (moves it to Events with today's date)".to_string(),
+                    ),
+                    (
+                        "Ctrl+S",
+                        "Explicitly validate and save YAML file".to_string(),
+                    ),
+                    ("Esc", "Return to TODOs & People listing".to_string()),
+                    ("h", "Show / close this help window".to_string()),
+                ],
+            ),
+            Screen::NewPerson(_) => (
+                "New Person Form",
+                vec![
+                    ("Up / k, Down / j", "Move focus between fields".to_string()),
+                    ("Tab / Shift+Tab", "Jump between sections".to_string()),
+                    ("Enter / e", "Edit focused field".to_string()),
+                    ("a", "Add a TODO or Event item".to_string()),
+                    ("d", "Delete focused TODO or Event".to_string()),
+                    (
+                        "Ctrl+S",
+                        "Validate and save the new person YAML file".to_string(),
+                    ),
+                    ("Esc", "Cancel and return to listing".to_string()),
+                    ("h", "Show / close this help window".to_string()),
+                ],
+            ),
+        };
+
+        let mut lines = vec![
+            Line::from(Span::styled(
+                section_title,
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            )),
+            Line::from(""),
+        ];
+
+        for (keys, desc) in entries {
+            lines.push(Line::from(vec![
+                Span::styled(
+                    format!("{keys:<20}"),
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::raw(desc),
+            ]));
+        }
+
+        lines.push(Line::from(""));
+        lines.push(Line::from(Span::styled(
+            "Press Esc, h, or Enter to close this help window.",
+            Style::default().fg(Color::DarkGray),
+        )));
+
+        let help = Paragraph::new(lines)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Help — Keybindings ")
+                    .border_style(Style::default().fg(Color::Yellow)),
+            )
+            .wrap(Wrap { trim: false });
+        frame.render_widget(help, popup);
     }
 
     fn draw_todo_list(&mut self, frame: &mut Frame) {
@@ -1746,7 +1909,7 @@ impl App {
                 " | Esc: Clear Filter"
             };
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | n: New | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | n: New | h: Help | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
@@ -1819,7 +1982,7 @@ impl App {
 
         let step = self.tui_config.effective_page_size();
         let footer_line = Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | t/m/Tab/Esc: TODOs | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | t/m/Tab/Esc: TODOs | h: Help | q: Quit"
         ));
         frame.render_widget(
             Paragraph::new(footer_line).wrap(Wrap { trim: true }),
@@ -1890,11 +2053,11 @@ impl App {
             Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
         } else if is_new {
             Line::from(
-                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add Todo/Event | Ctrl+S: Save New | Esc: Cancel",
+                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add Todo/Event | Ctrl+S: Save New | h: Help | Esc: Cancel",
             )
         } else {
             Line::from(
-                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add | d: Delete | x/Space: Complete TODO | Esc: Back",
+                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add | d: Delete | x/Space: Complete TODO | h: Help | Esc: Back",
             )
         };
         frame.render_widget(
