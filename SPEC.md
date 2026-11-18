@@ -144,13 +144,12 @@ On every invocation, after loading companies and people from the `cm` path, the 
 
 ## Command-Line Interface (CLI)
 
-The CLI is implemented with `clap` (`Parser` derive):
+The CLI is implemented with `clap` (`Parser` derive). Running `crm` with **no arguments** validates the configuration and data files and launches the interactive Ratatui TUI (see [SPEC-TUI.md](SPEC-TUI.md)).
 
 | Flag / Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due within `N` days from now. |
-| `--meetups` | `bool` | `false` | List all meetups across all companies, sorted by date. |
-| `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI (see [SPEC-TUI.md](SPEC-TUI.md)). |
+| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due within `N` days from now (non-interactive CLI mode). |
+| `--meetups` | `bool` | `false` | List all meetups across all companies, sorted by date (non-interactive CLI mode). |
 | `--validate` | `bool` | `false` | Run all configuration, schema, file-naming, and date validations, then exit immediately with status `0` if valid (or non-zero on error). |
 | `-V`, `--version` | Flag | — | Print version information. |
 | `-h`, `--help` | Flag | — | Print help information. |

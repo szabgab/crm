@@ -18,9 +18,6 @@ struct Cli {
     #[arg(long, default_value_t = false)]
     meetups: bool,
 
-    #[arg(long, default_value_t = false, help = "Launch interactive TUI")]
-    tui: bool,
-
     #[arg(
         long,
         default_value_t = false,
@@ -135,8 +132,8 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    if args.tui {
-        crm::tui::run_tui(config.cm.as_str(), people, companies, args.todo, config.tui)?;
+    if !args.meetups && args.todo.is_none() {
+        crm::tui::run_tui(config.cm.as_str(), people, companies, None, config.tui)?;
         return Ok(());
     }
 

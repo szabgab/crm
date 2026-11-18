@@ -15,19 +15,20 @@ The TUI allows users to:
 
 ## 2. CLI Integration
 
-The existing `Cli` struct in `src/main.rs` is extended with a `--tui` flag:
+Launching the interactive Ratatui TUI (loading **all** TODO items) is the **default behavior** when `crm` is invoked with no command-line parameters:
 
 | Flag / Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--tui` | `bool` | `false` | Launch the interactive Ratatui TUI. Loads **all** TODO items by default. |
-| `--todo <N>` | `Option<u8>` | `None` | Show TODO items that have passed or are due in `N` days. When combined with `--tui`, optionally restricts the initial window to `N` days (otherwise all TODO items are loaded). |
-| `--meetups` | `bool` | `false` | Existing CLI flag to list company meetups (unchanged). |
+| *(no arguments)* | — | — | Launches the interactive Ratatui TUI loading **all** TODO items. |
+| `--todo <N>` | `Option<u8>` | `None` | Non-interactive CLI mode: prints TODO items that have passed or are due in `N` days. |
+| `--meetups` | `bool` | `false` | Non-interactive CLI mode: prints all company meetups sorted by date. |
 | `--validate` | `bool` | `false` | Run all configuration, schema, and date validations, then exit immediately without launching the TUI. |
 
 ### Invocation Examples
-- `cargo run -- --tui` — Launches the TUI loading **all** TODO items.
-- `cargo run -- --tui --todo 7` — Launches the TUI showing TODO items due within **7 days** (or overdue).
-- `cargo run -- --todo 7` — Runs the existing non-interactive CLI output (backward-compatible).
+- `cargo run` — Launches the TUI loading **all** TODO items.
+- `cargo run -- --validate` — Validates `~/.crm.toml` and all YAML files, then exits.
+- `cargo run -- --todo 7` — Runs the non-interactive CLI output for TODO items due within 7 days.
+- `cargo run -- --meetups` — Runs the non-interactive CLI output listing company meetups.
 
 ### Configuration (`~/.crm.toml`)
 TUI settings live under an optional `[tui]` TOML table in `~/.crm.toml` (`crm::TuiConfig`):

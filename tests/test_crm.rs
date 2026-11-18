@@ -306,4 +306,14 @@ fn test_cli_validate_flag_valid_and_invalid() {
         "Expected non-zero exit on invalid data"
     );
     let _ = fs::remove_dir_all(&bad_home);
+
+    // 3. --tui flag no longer exists (TUI is the default when no flags are provided)
+    let tui_flag_output = Command::new(bin)
+        .arg("--tui")
+        .output()
+        .expect("run crm --tui");
+    assert!(
+        !tui_flag_output.status.success(),
+        "Expected --tui to be rejected as an unknown argument"
+    );
 }
