@@ -119,7 +119,7 @@ All enums are deserialized strictly from their variant names unless renamed via 
 - **`Relationship`**: `Client`, `Family`, `Friend`, `Hosting`, `Organizer`, `Speaker`, `Sponsor`, `Student`
 - **`Language`**: `Arabic`, `Chinese`, `Dutch`, `English`, `French`, `German`, `Hebrew`, `Hungarian`, `Italian`, `Japanese`, `Korean`, `Ladino`, `Persian`, `Polish`, `Portuguese`, `Spanish`, `Turkish`
 - **`Status`**: `Active`, `Bad`, `Dormant`, `Scheduled`, `Waiting`
-- **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
+- **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Other`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
 - **`City`**: `Aarhus`, `Austin`, `Barcelona`, `Berlin`, `Boston`, `Boulder`, `Budapest`, `Calgary`, `Cracow`, `Delft`, `Dubai`, `Haifa`, `Herzeliya`, `Knightdale`, `Lisbon`, `London`, `Madrid`, `Milan`, `Modiin`, `Munich`, `New York`, `Nuremberg`, `Oranjestad`, `Paris`, `Portland`, `San Francisco`, `Seattle`, `Split`, `Stockholm`, `Tel Aviv`, `The Hague`, `Tokyo`, `Vienna`, `Zagreb`
 - **`State`**:
   - Germany: `Bavaria`

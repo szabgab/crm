@@ -404,7 +404,7 @@ technologies:
 status: Active
 events:
   - date: "2026.10.01"
-    how: Email
+    how: Other
     text: Event with channel
   - date: "2026.10.10"
     text: Event missing channel
@@ -422,8 +422,10 @@ todo:
     )
     .expect("write .crm.toml");
 
-    // Verify collect_missing_how_warnings directly
+    // Verify collect_missing_how_warnings directly (and `how: Other` parses cleanly)
     let people = read_people(cm_dir.to_str().unwrap()).expect("read people");
+    assert_eq!(people[0].events[0].how, Some(Channel::Other));
+    assert_eq!(Channel::Other.as_str(), "Other");
     let warnings = crm::collect_missing_how_warnings(&people);
     assert_eq!(warnings.len(), 2);
     assert!(warnings[0].contains("missing 'how' in event (2026.10.10)"));
