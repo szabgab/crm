@@ -69,7 +69,7 @@ stateDiagram-v2
     FieldEditMode --> PersonDetailView : Enter / Esc (validates & saves to YAML)
     TodoListView --> NewPersonView : n (create new person file)
     NewPersonView --> TodoListView : Save / Cancel (Esc)
-    TodoListView --> [*] : q / Esc
+    TodoListView --> [*] : q
 ```
 
 ---
@@ -120,7 +120,7 @@ stateDiagram-v2
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `q` | Exit the TUI and restore the terminal. |
-| `Esc` | If a search filter is active, clears the filter and restores the full list; otherwise exits the TUI and restores the terminal. |
+| `Esc` | If a search filter is active, clears the filter and restores the full list (does not quit the application). |
 
 ---
 

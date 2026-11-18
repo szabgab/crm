@@ -275,8 +275,10 @@ fn test_tui_list_navigation_days_and_search() {
     assert!(app.search_query.is_empty());
     assert_eq!(app.due_todos().len(), 4);
 
-    // Pressing Esc again when no filter is active quits the TUI
+    // Pressing Esc again when no filter is active does NOT quit the TUI; only 'q' quits
     app.handle_key_event(key(KeyCode::Esc));
+    assert!(!app.should_quit);
+    app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
 
     let _ = fs::remove_dir_all(&tmp);

@@ -628,8 +628,6 @@ impl App {
                 if !self.search_query.is_empty() {
                     self.search_query.clear();
                     self.normalize_table_selection();
-                } else {
-                    self.should_quit = true;
                 }
             }
             KeyCode::Down | KeyCode::Char('j') => {
