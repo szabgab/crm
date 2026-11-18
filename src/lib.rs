@@ -742,7 +742,12 @@ pub struct Person {
     pub filename: String,
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub home: Option<String>,
+    pub linkedin: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub company: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub city: Option<City>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -750,31 +755,25 @@ pub struct Person {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub country: Option<Country>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub company: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub home: Option<String>,
-    pub linkedin: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub github: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gitlab: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crates: Option<String>,
-    pub technologies: Vec<Technology>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub relationships: Option<Vec<Relationship>>,
-    pub status: Status,
-
+    pub comment: Option<String>,
+    pub technologies: Vec<Technology>,
     #[serde(
         default = "get_default_languages",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub languages: Vec<Language>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relationships: Option<Vec<Relationship>>,
+    pub events: Vec<Event>,
+    pub status: Status,
     #[serde(default = "get_default_todo", skip_serializing_if = "Vec::is_empty")]
     pub todo: Vec<Todo>,
-    pub events: Vec<Event>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub comment: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]

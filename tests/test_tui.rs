@@ -97,8 +97,8 @@ fn test_save_and_reload_person_roundtrip() {
         home: Some("https://janedoe.example.com".to_string()),
         linkedin: "https://linkedin.com/in/janedoe".to_string(),
         github: Some("janedoe".to_string()),
-        gitlab: None,
-        crates: None,
+        gitlab: Some("janedoe_gl".to_string()),
+        crates: Some("janedoe_crates".to_string()),
         technologies: vec![Technology::Rust, Technology::Python],
         relationships: Some(vec![crm::Relationship::Client]),
         status: Status::Active,
@@ -117,6 +117,36 @@ fn test_save_and_reload_person_roundtrip() {
     };
 
     save_person(&person, today).expect("save valid person");
+    let saved_yaml = fs::read_to_string(&filepath).expect("read saved yaml");
+    let top_level_keys: Vec<&str> = saved_yaml
+        .lines()
+        .filter(|line| !line.starts_with(' ') && !line.starts_with('-') && line.contains(':'))
+        .map(|line| line.split(':').next().unwrap())
+        .collect();
+    assert_eq!(
+        top_level_keys,
+        vec![
+            "name",
+            "home",
+            "linkedin",
+            "title",
+            "company",
+            "city",
+            "state",
+            "country",
+            "github",
+            "gitlab",
+            "crates",
+            "comment",
+            "technologies",
+            "languages",
+            "relationships",
+            "events",
+            "status",
+            "todo",
+        ]
+    );
+
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload saved person");
     assert_eq!(reloaded.len(), 1);
     assert_eq!(reloaded[0], person);

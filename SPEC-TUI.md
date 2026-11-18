@@ -217,3 +217,6 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
 3. **Clean Optional Fields**:
    - Annotate `Option<T>` fields (`title`, `city`, `state`, `country`, `company`, `home`, `github`, `gitlab`, `crates`, `relationships`, `comment`, `Event::how`, `Todo::how`) with `#[serde(skip_serializing_if = "Option::is_none")]` so omitted fields are not written as `null` unless desired.
    - Annotate `languages` and `todo` with `#[serde(skip_serializing_if = "Vec::is_empty")]` to keep minimal files concise while preserving `technologies` and `events`.
+4. **Hard-Coded Field Order**:
+   - Saved `Person` YAML files emit top-level keys in the following fixed order (matching `Person`'s struct field order in `src/lib.rs`):
+     `name`, `home`, `linkedin`, `title`, `company`, `city`, `state`, `country`, `github`, `gitlab`, `crates`, `comment`, `technologies`, `languages`, `relationships`, `events`, `status`, `todo`.
