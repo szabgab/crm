@@ -146,6 +146,20 @@ fn test_save_and_reload_person_roundtrip() {
             "todo",
         ]
     );
+    // Verify list items are indented by 2 spaces (and nested object fields by 4 spaces)
+    assert!(saved_yaml.contains("technologies:\n  - Rust\n  - Python\n"));
+    assert!(saved_yaml.contains("languages:\n  - English\n"));
+    assert!(saved_yaml.contains("relationships:\n  - Client\n"));
+    assert!(
+        saved_yaml
+            .contains("events:\n  - date: '2026.11.10'\n    how: Zoom\n    text: Intro call\n"),
+        "Actual YAML:\n{saved_yaml}"
+    );
+    assert!(
+        saved_yaml
+            .contains("todo:\n  - date: '2026.11.20'\n    how: Email\n    text: Send proposal\n"),
+        "Actual YAML:\n{saved_yaml}"
+    );
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload saved person");
     assert_eq!(reloaded.len(), 1);
@@ -614,7 +628,7 @@ fn test_save_person_stores_empty_fields() {
     assert!(saved_yaml.lines().any(|l| l == "home:"));
     assert!(saved_yaml.lines().any(|l| l == "title:"));
     assert!(saved_yaml.lines().any(|l| l == "relationships:"));
-    assert!(saved_yaml.lines().any(|l| l.trim() == "how:"));
+    assert!(saved_yaml.lines().any(|l| l == "    how:"));
 
     // Verify full round-trip compatibility with read_people
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload minimal person");

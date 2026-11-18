@@ -877,12 +877,24 @@ const NULLABLE_PERSON_KEYS: &[&str] = &[
     "relationships",
 ];
 
+const LIST_PERSON_KEYS: &[&str] = &[
+    "technologies",
+    "languages",
+    "relationships",
+    "events",
+    "todo",
+];
+
 pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
     let raw = serde_yml::to_string(person)?;
     let mut current_top_key = "";
-    let mut out = String::with_capacity(raw.len());
+    let mut out = String::with_capacity(raw.len() + 64);
 
     for line in raw.lines() {
+        if line.is_empty() {
+            out.push('\n');
+            continue;
+        }
         let is_top_level = !line.starts_with(' ') && !line.starts_with('-');
         if is_top_level {
             current_top_key = line.split(':').next().unwrap_or("");
@@ -893,7 +905,15 @@ pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
                     continue;
                 }
             }
-        } else if matches!(current_top_key, "events" | "todo") {
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+
+        if LIST_PERSON_KEYS.contains(&current_top_key) {
+            out.push_str("  ");
+        }
+        if matches!(current_top_key, "events" | "todo") {
             if let Some(prefix) = line.strip_suffix("how: null") {
                 if prefix.chars().all(|c| c == ' ' || c == '-') {
                     out.push_str(prefix);

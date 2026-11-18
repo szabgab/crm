@@ -220,3 +220,5 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
 4. **Hard-Coded Field Order**:
    - Saved `Person` YAML files emit top-level keys in the following fixed order (matching `Person`'s struct field order in `src/lib.rs`):
      `name`, `home`, `linkedin`, `title`, `company`, `city`, `state`, `country`, `github`, `gitlab`, `crates`, `comment`, `technologies`, `languages`, `relationships`, `events`, `status`, `todo`.
+5. **List Indentation**:
+   - YAML sequence items under `technologies`, `languages`, `relationships`, `events`, and `todo` are indented by 2 spaces (e.g., `  - Rust`, `  - date: ...` with nested keys at 4 spaces).
