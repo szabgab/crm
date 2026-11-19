@@ -1631,3 +1631,87 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_edge_navigation_and_search_backspace() {
+    let tmp = make_temp_cm_dir("edge-nav");
+    fs::copy(
+        "tests/data/valid/people/alice-smith.yaml",
+        tmp.join("people").join("alice-smith.yaml"),
+    )
+    .expect("copy alice-smith.yaml");
+
+    let people = read_people(&tmp.to_string_lossy()).expect("read seeded people");
+    let companies = read_companies("tests/data/valid");
+    let mut app = App::new(
+        tmp.clone(),
+        people,
+        companies,
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    // Search Backspace and ignored key
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Backspace));
+    assert_eq!(app.search_query, "");
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // MeetupsList navigation clamping, PageUp/PageDown, and 'q'
+    app.handle_key_event(key(KeyCode::Char('m')));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::Tab));
+
+    // PersonDetail: Tab from Fields -> Todos, BackTab from Events -> Todos -> Fields
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Name);
+    }
+    app.handle_key_event(key(KeyCode::Tab)); // Fields -> Todos
+    app.handle_key_event(key(KeyCode::Tab)); // Todos -> Events
+    app.handle_key_event(key(KeyCode::BackTab)); // Events -> Todos
+    app.handle_key_event(key(KeyCode::BackTab)); // Todos -> Fields
+
+    // 'd' on non-item is a no-op; 'a' on AddEvent adds Event; ConfirmDelete for Event
+    app.handle_key_event(key(KeyCode::Char('d')));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::AddEvent);
+    }
+    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Tab)); // How -> Text
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // ConfirmDelete popup for Event
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Event(0));
+    }
+    app.handle_key_event(key(KeyCode::Char('d')));
+    let del_ev = render_to_string(&mut app);
+    assert!(del_ev.contains("Event"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Enter on AddTodo opens ItemEditor
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::AddTodo);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // MeetupsList 'q' quits
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('m')));
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(app.should_quit);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
