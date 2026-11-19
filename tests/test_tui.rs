@@ -471,9 +471,14 @@ fn test_tui_create_new_person_file() {
         panic!("Expected NewPerson screen");
     }
 
-    // Attempt Ctrl+S before filling required fields -> should show validation error
+    // Attempt Ctrl+S before filling required fields -> should show error popup, dismissed with Esc
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
+    let err_rendered = render_to_string(&mut app);
+    assert!(err_rendered.contains("Error"));
+    assert!(err_rendered.contains("Press Esc to dismiss."));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
 
     // Navigate to Country and select "Canada"
     while !matches!(
@@ -1543,7 +1548,9 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         .as_deref()
         .is_some_and(|m| m.contains("Cannot save:")));
 
-    // Leave detail (revert) -> open NewPerson -> test duplicate filename error
+    // Dismiss error popup -> leave detail (revert) -> open NewPerson -> test duplicate filename error
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('n')));
     if let Screen::NewPerson(st) = &mut app.screen {
@@ -1814,7 +1821,9 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     if let Screen::PersonDetail(st) = &app.screen {
         assert!(st.edit_modal.is_some());
     }
-    // Esc reverts without saving
+    // First Esc dismisses the error popup; second Esc reverts without saving
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
     match &app.screen {
         Screen::PersonDetail(st) => {
@@ -1854,6 +1863,8 @@ fn test_tui_item_editor_requires_min_visible_chars() {
         .error_message
         .as_deref()
         .is_some_and(|m| m.contains("select a channel for 'How'")));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
     match &app.screen {
         Screen::PersonDetail(st) => {
