@@ -589,3 +589,62 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
             .expect("valid fixture should pass skeleton config technologies");
     }
 }
+
+#[test]
+fn test_enum_as_str_and_validation_errors() {
+    let rel_strs: Vec<&str> = Relationship::ALL.iter().map(|r| r.as_str()).collect();
+    assert_eq!(
+        rel_strs,
+        vec![
+            "Client",
+            "Family",
+            "Friend",
+            "Hosting",
+            "Organizer",
+            "Speaker",
+            "Sponsor",
+            "Student",
+        ]
+    );
+
+    let status_strs: Vec<&str> = Status::ALL.iter().map(|s| s.as_str()).collect();
+    assert_eq!(
+        status_strs,
+        vec!["Active", "Bad", "Dormant", "Scheduled", "Waiting"]
+    );
+
+    let channel_strs: Vec<&str> = Channel::ALL.iter().map(|c| c.as_str()).collect();
+    assert_eq!(channel_strs.len(), 14);
+    assert!(channel_strs.contains(&"Conference"));
+    assert!(channel_strs.contains(&"WhatsApp"));
+
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+    let config: crm::Config =
+        toml::from_str(&std::fs::read_to_string("crm.toml.example").unwrap()).unwrap();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut empty_name = alice.clone();
+    empty_name.name = "   ".to_string();
+    let err =
+        crm::validate_person(&empty_name, today, &config.locations, &config.people).unwrap_err();
+    assert!(err.to_string().contains("Person name cannot be empty"));
+
+    let mut no_country = alice.clone();
+    no_country.country = None;
+    let err =
+        crm::validate_person(&no_country, today, &config.locations, &config.people).unwrap_err();
+    assert!(err.to_string().contains("Country is required"));
+
+    let mut empty_linkedin = alice.clone();
+    empty_linkedin.linkedin = " ".to_string();
+    let err = crm::validate_person(&empty_linkedin, today, &config.locations, &config.people)
+        .unwrap_err();
+    assert!(err.to_string().contains("LinkedIn field cannot be empty"));
+
+    let mut bad_filename = alice.clone();
+    bad_filename.filename = String::new();
+    let err =
+        crm::save_person(&bad_filename, today, &config.locations, &config.people).unwrap_err();
+    assert!(err.to_string().contains("Invalid file path"));
+}

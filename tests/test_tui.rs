@@ -1238,3 +1238,75 @@ fn test_tui_help_popup_on_h() {
     assert!(!app.show_help);
     assert!(matches!(app.screen, Screen::PersonDetail(_)));
 }
+
+#[test]
+fn test_tui_detail_tab_add_edit_and_delete_todo() {
+    let tmp = make_temp_cm_dir("detail-todo-ops");
+    fs::copy(
+        "tests/data/valid/people/alice-smith.yaml",
+        tmp.join("people").join("alice-smith.yaml"),
+    )
+    .expect("copy alice-smith.yaml");
+    let people = read_people(&tmp.to_string_lossy()).expect("read seeded people");
+    let mut app = App::new(
+        tmp.clone(),
+        people,
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    // Open Alice Smith's detail view
+    app.handle_key_event(key(KeyCode::Enter));
+    let initial_todos = match &app.screen {
+        Screen::PersonDetail(st) => st.draft.todo.len(),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+
+    // Tab and BackTab cycle through detail sections
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::Up));
+
+    // Press 'a' to add a new Todo and open ItemEditor
+    app.handle_key_event(key(KeyCode::Char('a')));
+    for ch in "Follow up".chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.todo.len(), initial_todos + 1);
+            assert!(st.draft.todo.iter().any(|t| t.text == "Follow up"));
+        }
+        other => panic!("Expected PersonDetail after adding todo, got {other:?}"),
+    }
+
+    // Press 'd' then 'n' to cancel delete
+    app.handle_key_event(key(KeyCode::Char('d')));
+    let confirm_rendered = render_to_string(&mut app);
+    assert!(confirm_rendered.contains("Confirm Delete") || confirm_rendered.contains("Delete"));
+    app.handle_key_event(key(KeyCode::Char('n')));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.todo.len(), initial_todos + 1);
+        }
+        other => panic!("Expected PersonDetail after cancelling delete, got {other:?}"),
+    }
+
+    // Press 'd' then 'y' to confirm delete
+    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Char('y')));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.todo.len(), initial_todos);
+        }
+        other => panic!("Expected PersonDetail after deleting todo, got {other:?}"),
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+}

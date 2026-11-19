@@ -17,7 +17,7 @@ identify uncovered lines, add targeted test cases, and verify coverage improved.
    coverage and exact uncovered line numbers (and optionally write a JSON/HTML
    report to `target/tarpaulin/`):
    ```bash
-   cargo tarpaulin --all-targets --output-dir target/tarpaulin --out Stdout --out Json
+   cargo tarpaulin --engine llvm --all-targets --output-dir target/tarpaulin --out Stdout --out Json
    ```
    Record the baseline percentage and covered/total line counts.
 
