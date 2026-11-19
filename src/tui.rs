@@ -477,6 +477,14 @@ impl DetailState {
 }
 
 #[derive(Debug, Clone)]
+pub struct PostponeState {
+    pub person_idx: Option<usize>,
+    pub todo_idx: usize,
+    pub selected: usize,
+    pub custom_days: String,
+}
+
+#[derive(Debug, Clone)]
 pub enum Screen {
     TodoList,
     MeetupsList,
@@ -501,6 +509,7 @@ pub struct App {
     pub error_message: Option<String>,
     pub status_message: Option<String>,
     pub show_help: bool,
+    pub postpone_modal: Option<PostponeState>,
     pub should_quit: bool,
 }
 
@@ -559,6 +568,7 @@ impl App {
             error_message: None,
             status_message: None,
             show_help: false,
+            postpone_modal: None,
             should_quit: false,
         };
         app.normalize_table_selection();
@@ -693,6 +703,9 @@ impl App {
     }
 
     fn is_input_active(&self) -> bool {
+        if self.postpone_modal.is_some() {
+            return true;
+        }
         match &self.screen {
             Screen::TodoList => self.search_active,
             Screen::MeetupsList => false,
@@ -726,6 +739,10 @@ impl App {
             if key.code == KeyCode::Esc {
                 self.error_message = None;
             }
+            return;
+        }
+        if self.postpone_modal.is_some() {
+            self.handle_postpone_key(key);
             return;
         }
         if !self.is_input_active() && key.code == KeyCode::Char('h') {
@@ -855,6 +872,21 @@ impl App {
                 self.status_message = None;
                 let state = DetailState::for_new(&self.cm_path);
                 self.screen = Screen::NewPerson(Box::new(state));
+            }
+            KeyCode::Char('p') => {
+                let rows = self.due_todos();
+                if let Some(selected) = self.table_state.selected() {
+                    if let Some(row) = rows.get(selected) {
+                        if let Some(todo_idx) = row.todo_idx {
+                            self.postpone_modal = Some(PostponeState {
+                                person_idx: Some(row.person_idx),
+                                todo_idx,
+                                selected: 0,
+                                custom_days: String::new(),
+                            });
+                        }
+                    }
+                }
             }
             KeyCode::Char('m') | KeyCode::Tab => {
                 self.status_message = None;
@@ -1026,6 +1058,20 @@ impl App {
             KeyCode::Char('x') | KeyCode::Char(' ') => {
                 if let Some(DetailItem::Todo(idx)) = focused {
                     self.complete_todo_item(idx);
+                }
+            }
+            KeyCode::Char('p') => {
+                if let Some(DetailItem::Todo(todo_idx)) = focused {
+                    let person_idx = match &self.screen {
+                        Screen::PersonDetail(st) => st.person_idx,
+                        _ => None,
+                    };
+                    self.postpone_modal = Some(PostponeState {
+                        person_idx,
+                        todo_idx,
+                        selected: 0,
+                        custom_days: String::new(),
+                    });
                 }
             }
             KeyCode::Enter | KeyCode::Char('e') => match focused {
@@ -1790,12 +1836,176 @@ impl App {
             Screen::PersonDetail(st) => self.draw_detail_view(frame, &st, false),
             Screen::NewPerson(st) => self.draw_detail_view(frame, &st, true),
         }
+        if let Some(postpone) = &self.postpone_modal {
+            self.draw_postpone_popup(frame, postpone);
+        }
         if self.show_help {
             self.draw_help_popup(frame);
         }
         if let Some(err) = &self.error_message {
             self.draw_error_popup(frame, err);
         }
+    }
+
+    fn handle_postpone_key(&mut self, key: KeyEvent) {
+        const PRESETS: &[(char, i64)] = &[('a', 1), ('b', 3), ('c', 7), ('d', 14), ('e', 30)];
+
+        let Some(mut state) = self.postpone_modal.take() else {
+            return;
+        };
+
+        match key.code {
+            KeyCode::Esc => {
+                return;
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                state.selected = state.selected.saturating_sub(1);
+                state.custom_days.clear();
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if state.selected + 1 < PRESETS.len() {
+                    state.selected += 1;
+                }
+                state.custom_days.clear();
+            }
+            KeyCode::Backspace => {
+                state.custom_days.pop();
+            }
+            KeyCode::Char(c) if c.is_ascii_digit() => {
+                state.custom_days.push(c);
+            }
+            KeyCode::Char(c) => {
+                let lower = c.to_ascii_lowercase();
+                if let Some((_, days)) = PRESETS.iter().find(|(k, _)| *k == lower) {
+                    self.apply_postpone(state.person_idx, state.todo_idx, *days);
+                    return;
+                }
+            }
+            KeyCode::Enter => {
+                let days = if state.custom_days.is_empty() {
+                    PRESETS[state.selected].1
+                } else if let Ok(n) = state.custom_days.parse::<i64>() {
+                    if n < 1 {
+                        self.error_message = Some("Postpone days must be at least 1.".to_string());
+                        return;
+                    }
+                    n
+                } else {
+                    self.error_message = Some("Invalid number of days.".to_string());
+                    return;
+                };
+                self.apply_postpone(state.person_idx, state.todo_idx, days);
+                return;
+            }
+            _ => {}
+        }
+
+        self.postpone_modal = Some(state);
+    }
+
+    fn apply_postpone(&mut self, person_idx: Option<usize>, todo_idx: usize, days: i64) {
+        let new_date_for = |old_date: &str, today: NaiveDate| -> String {
+            let base = NaiveDate::parse_from_str(old_date, "%Y.%m.%d")
+                .map(|d| d.max(today))
+                .unwrap_or(today);
+            (base + chrono::Duration::days(days))
+                .format("%Y.%m.%d")
+                .to_string()
+        };
+
+        if let Some(pidx) = person_idx {
+            let Some(original) = self.people.get(pidx).cloned() else {
+                return;
+            };
+            let mut updated = original;
+            if todo_idx >= updated.todo.len() {
+                return;
+            }
+            let new_date = new_date_for(&updated.todo[todo_idx].date, self.today);
+            updated.todo[todo_idx].date = new_date.clone();
+            sort_person_items_if_valid(&mut updated);
+
+            match save_person(&updated, self.today, &self.locations, &self.people_config) {
+                Ok(()) => {
+                    self.people[pidx] = updated.clone();
+                    if let Screen::PersonDetail(st) = &mut self.screen {
+                        if st.person_idx == Some(pidx) {
+                            st.draft = updated;
+                            st.clamp_focus();
+                        }
+                    }
+                    self.normalize_table_selection();
+                    self.error_message = None;
+                    self.status_message = Some(format!("Postponed TODO to {new_date}."));
+                }
+                Err(err) => {
+                    self.error_message = Some(format!("Failed to postpone TODO: {err}"));
+                }
+            }
+        } else if let Screen::NewPerson(st) = &mut self.screen {
+            if todo_idx < st.draft.todo.len() {
+                let new_date = new_date_for(&st.draft.todo[todo_idx].date, self.today);
+                st.draft.todo[todo_idx].date = new_date.clone();
+                sort_person_items_if_valid(&mut st.draft);
+                st.clamp_focus();
+                self.status_message = Some(format!("Postponed TODO to {new_date}."));
+            }
+        }
+    }
+
+    fn draw_postpone_popup(&self, frame: &mut Frame, state: &PostponeState) {
+        const LABELS: &[(&str, &str)] = &[
+            ("a", "Tomorrow (+1 day)"),
+            ("b", "In 3 days (+3 days)"),
+            ("c", "Next week (+7 days)"),
+            ("d", "In 2 weeks (+14 days)"),
+            ("e", "Next month (+30 days)"),
+        ];
+        let area = frame.area();
+        let popup = centered_rect(54, 42, area);
+        frame.render_widget(Clear, popup);
+
+        let mut lines = Vec::new();
+        for (idx, (key, label)) in LABELS.iter().enumerate() {
+            let marker = if state.custom_days.is_empty() && state.selected == idx {
+                "> "
+            } else {
+                "  "
+            };
+            let style = if state.custom_days.is_empty() && state.selected == idx {
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default()
+            };
+            lines.push(Line::from(Span::styled(
+                format!("{marker}[{key}] {label}"),
+                style,
+            )));
+        }
+        lines.push(Line::from(""));
+        let custom_display = if state.custom_days.is_empty() {
+            "<type digits>".to_string()
+        } else {
+            format!("{}|", state.custom_days)
+        };
+        lines.push(Line::from(format!("Custom days: {custom_display}")));
+        lines.push(Line::from(""));
+        lines.push(Line::from(Span::styled(
+            "↑/↓ + Enter or [a-e] or digits + Enter | Esc: Cancel",
+            Style::default().fg(Color::DarkGray),
+        )));
+
+        let p = Paragraph::new(lines)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Postpone TODO ")
+                    .border_style(Style::default().fg(Color::Yellow)),
+            )
+            .wrap(Wrap { trim: true });
+        frame.render_widget(p, popup);
     }
 
     fn draw_error_popup(&self, frame: &mut Frame, err: &str) {
@@ -1841,6 +2051,7 @@ impl App {
                     ),
                     ("Esc", "Clear active search filter".to_string()),
                     ("m / Tab", "Switch to Meetups listing".to_string()),
+                    ("p", "Postpone selected TODO".to_string()),
                     ("n", "Create a new person file in people/".to_string()),
                     ("h", "Show / close this help window".to_string()),
                     ("q / Ctrl+C", "Quit the application".to_string()),
@@ -1887,6 +2098,7 @@ impl App {
                         "x / Space",
                         "Complete focused TODO (moves it to Events with today's date)".to_string(),
                     ),
+                    ("p", "Postpone focused TODO".to_string()),
                     (
                         "Ctrl+S",
                         "Explicitly validate and save YAML file".to_string(),

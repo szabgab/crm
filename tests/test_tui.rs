@@ -2150,3 +2150,71 @@ fn test_tui_detail_sorts_events_and_todos_together_oldest_first() {
         panic!("Expected PersonDetail");
     }
 }
+
+#[test]
+fn test_tui_postpone_todo_preset_and_custom_days() {
+    let tmp = make_temp_cm_dir("postpone");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // First row in TodoList is Alice Smith's overdue TODO: 2026.11.10 "Send invoice"
+    assert_eq!(app.due_todos()[0].date, "2026.11.10");
+
+    // 1. Press 'p' -> Esc cancels without changing date
+    app.handle_key_event(key(KeyCode::Char('p')));
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Postpone TODO"));
+    assert!(rendered.contains("Tomorrow (+1 day)"));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.postpone_modal.is_none());
+    assert_eq!(app.due_todos()[0].date, "2026.11.10");
+
+    // 2. Press 'p' then Enter (default preset: +1 day from max(today=2026.11.18, 2026.11.10) => 2026.11.19)
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+    assert_eq!(
+        app.status_message.as_deref(),
+        Some("Postponed TODO to 2026.11.19.")
+    );
+
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
+    assert!(alice
+        .todo
+        .iter()
+        .any(|t| t.text == "Send invoice" && t.date == "2026.11.19"));
+
+    // 3. Open PersonDetail on Alice's future TODO (2026.11.20) and postpone by custom 10 days => 2026.11.30
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        let future_idx = st
+            .draft
+            .todo
+            .iter()
+            .position(|t| t.date == "2026.11.20")
+            .expect("find 2026.11.20 todo");
+        st.focus_item(DetailItem::Todo(future_idx));
+    }
+    app.handle_key_event(key(KeyCode::Char('p')));
+    type_str(&mut app, "10");
+    let custom_rendered = render_to_string(&mut app);
+    assert!(custom_rendered.contains("10|"));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+    assert_eq!(
+        app.status_message.as_deref(),
+        Some("Postponed TODO to 2026.11.30.")
+    );
+
+    let reloaded2 = read_people(tmp.to_str().unwrap()).expect("reload people again");
+    let alice2 = reloaded2.iter().find(|p| p.name == "Alice Smith").unwrap();
+    assert!(alice2.todo.iter().any(|t| t.date == "2026.11.30"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

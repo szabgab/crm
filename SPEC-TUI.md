@@ -122,6 +122,7 @@ stateDiagram-v2
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down`, `PageUp`/`PageDown`, and `Home`/`End` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
+| `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
 | `q` | Exit the TUI and restore the terminal. |
@@ -187,6 +188,7 @@ The full-screen view is divided into navigable sections:
 | `a` | Add a new item to the currently focused list section (`todo` or `events`) and immediately enter **Edit Mode** for it. |
 | `d` | Delete the currently focused `Todo` or `Event` item (with `y/n` confirmation) and save the file. |
 | `x` / `Space` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` with today's local date (`%Y.%m.%d`), preserves `how` and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and saves when leaving Edit Mode. |
+| `p` | Open the **Postpone TODO** popup for the focused `Todo` item, shifting its date to `max(today, todo.date) + N days`, re-sorting, and saving immediately. |
 | `Esc` | Return to `TodoListView` (re-sorting and re-filtering the main list to reflect any changes). |
 
 #### Edit Mode & Input Widgets
