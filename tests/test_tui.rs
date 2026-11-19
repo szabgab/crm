@@ -1399,15 +1399,15 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     app.handle_key_event(key(KeyCode::Char(' ')));
     app.handle_key_event(key(KeyCode::Enter));
 
-    // 4. AddEvent + ItemEditor field cycling (Date, How, Text) + channel cycling
+    // 4. Add Event via 'a' on Event(0) + ItemEditor field cycling (Status, Date, How, Text) + channel cycling
     if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::AddEvent);
+        st.focus_item(DetailItem::Event(0));
     }
     let initial_events = match &app.screen {
         Screen::PersonDetail(st) => st.draft.events.len(),
         other => panic!("Expected PersonDetail, got {other:?}"),
     };
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('a')));
     // Currently on Text: type text, Tab -> Date, Tab -> How, BackTab -> Date, BackTab -> Text, BackTab -> How
     app.handle_key_event(key(KeyCode::Char('H')));
     app.handle_key_event(key(KeyCode::Char('i')));
@@ -1702,10 +1702,10 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::BackTab)); // Events -> Todos
     app.handle_key_event(key(KeyCode::BackTab)); // Todos -> Fields
 
-    // 'd' on non-item is a no-op; 'a' on AddEvent adds Event; ConfirmDelete for Event
+    // 'd' on non-item is a no-op; 'a' on Event(0) adds Event; ConfirmDelete for Event
     app.handle_key_event(key(KeyCode::Char('d')));
     if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::AddEvent);
+        st.focus_item(DetailItem::Event(0));
     }
     app.handle_key_event(key(KeyCode::Char('a')));
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
@@ -1727,9 +1727,9 @@ fn test_tui_edge_navigation_and_search_backspace() {
     assert!(del_ev.contains("Event"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Enter on AddTodo opens ItemEditor
+    // Enter on Todo(0) opens ItemEditor
     if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::AddTodo);
+        st.focus_item(DetailItem::Todo(0));
     }
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
@@ -1838,9 +1838,9 @@ fn test_tui_item_editor_requires_min_visible_chars() {
 
     // 2. Add Event with < 5 visible chars -> immediate Esc cancels without saving
     if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::AddEvent);
+        st.focus_item(DetailItem::Event(0));
     }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('a')));
     for ch in "hey".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
@@ -1855,9 +1855,9 @@ fn test_tui_item_editor_requires_min_visible_chars() {
 
     // 3. Add Event with >= 5 visible chars but missing How -> Enter shows error, Esc cancels
     if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::AddEvent);
+        st.focus_item(DetailItem::Event(0));
     }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('a')));
     for ch in "Met at conf".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }

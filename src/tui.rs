@@ -63,9 +63,7 @@ pub enum DetailItem {
     Languages,
     Comment,
     Todo(usize),
-    AddTodo,
     Event(usize),
-    AddEvent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -394,11 +392,9 @@ impl DetailState {
         for idx in 0..self.draft.todo.len() {
             items.push(DetailItem::Todo(idx));
         }
-        items.push(DetailItem::AddTodo);
         for idx in 0..self.draft.events.len() {
             items.push(DetailItem::Event(idx));
         }
-        items.push(DetailItem::AddEvent);
         if self.is_new() {
             items.push(DetailItem::SaveNewPerson);
         }
@@ -434,11 +430,11 @@ impl DetailState {
         let items = self.items();
         let todo_start = items
             .iter()
-            .position(|it| matches!(it, DetailItem::Todo(_) | DetailItem::AddTodo))
+            .position(|it| matches!(it, DetailItem::Todo(_)))
             .unwrap_or(0);
         let event_start = items
             .iter()
-            .position(|it| matches!(it, DetailItem::Event(_) | DetailItem::AddEvent))
+            .position(|it| matches!(it, DetailItem::Event(_)))
             .unwrap_or(todo_start);
         [0, todo_start, event_start]
     }
@@ -994,7 +990,7 @@ impl App {
             }
             KeyCode::Char('a') => {
                 let kind = match focused {
-                    Some(DetailItem::Event(_) | DetailItem::AddEvent) => ItemKind::Event,
+                    Some(DetailItem::Event(_)) => ItemKind::Event,
                     _ => ItemKind::Todo,
                 };
                 self.add_and_edit_item(kind);
@@ -1019,12 +1015,6 @@ impl App {
             KeyCode::Enter | KeyCode::Char('e') => match focused {
                 Some(DetailItem::SaveNewPerson) if is_new => {
                     self.save_current_screen();
-                }
-                Some(DetailItem::AddTodo) => {
-                    self.add_and_edit_item(ItemKind::Todo);
-                }
-                Some(DetailItem::AddEvent) => {
-                    self.add_and_edit_item(ItemKind::Event);
                 }
                 Some(item) => {
                     self.open_edit_modal(item);
@@ -1314,7 +1304,7 @@ impl App {
                         return;
                     }
                 }
-                DetailItem::AddTodo | DetailItem::AddEvent | DetailItem::SaveNewPerson => return,
+                DetailItem::SaveNewPerson => return,
             };
             st.edit_modal = Some(modal);
         }
@@ -2301,13 +2291,11 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
             let how = t.how.map(|h| h.as_str()).unwrap_or("-");
             format!("  [TODO] {} ({}) {}", t.date, how, t.text)
         }
-        DetailItem::AddTodo => "  + Add TODO item (Enter or 'a')".to_string(),
         DetailItem::Event(idx) => {
             let e = &p.events[idx];
             let how = e.how.map(|h| h.as_str()).unwrap_or("-");
             format!("  [EVENT] {} ({}) {}", e.date, how, e.text)
         }
-        DetailItem::AddEvent => "  + Add Event item (Enter or 'a')".to_string(),
     }
 }
 
