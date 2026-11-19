@@ -290,9 +290,14 @@ fn test_tui_list_navigation_days_and_search() {
     assert_eq!(rows[3].todo_idx, None);
     assert_eq!(rows[3].person_name, "Bob Jones");
 
-    // '+' and '-' are not active keybindings on the listing page
+    // '+' and '-' are not active keybindings on the listing page -> show Error popup, dismissed with Esc
     app.handle_key_event(key(KeyCode::Char('+')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('-')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
     assert_eq!(app.todo_days, None);
     assert_eq!(app.due_todos().len(), 4);
 
@@ -2217,4 +2222,44 @@ fn test_tui_postpone_todo_preset_and_custom_days() {
     assert!(alice2.todo.iter().any(|t| t.date == "2026.11.30"));
 
     let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_invalid_key_shows_error_popup() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app =
+        App::with_today("tests/data/valid", people, None, today).with_companies(companies);
+
+    // Invalid key in TodoList shows Error popup
+    app.handle_key_event(key(KeyCode::Char('á')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Unknown key 'á'")));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
+
+    // Invalid key in MeetupsList shows Error popup
+    app.handle_key_event(key(KeyCode::Char('m')));
+    app.handle_key_event(key(KeyCode::Char('z')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Unknown key 'z'")));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Pressing 'q' in PersonDetail (not mapped there) shows Error popup instead of quitting
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(!app.should_quit);
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Unknown key 'q'")));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
 }

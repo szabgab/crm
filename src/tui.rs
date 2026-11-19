@@ -905,7 +905,9 @@ impl App {
                     }
                 }
             }
-            _ => {}
+            _ => {
+                self.show_unknown_key_error(key);
+            }
         }
     }
 
@@ -952,7 +954,9 @@ impl App {
                 let len = self.meetup_rows().len();
                 table_select_last(&mut self.meetups_table_state, len);
             }
-            _ => {}
+            _ => {
+                self.show_unknown_key_error(key);
+            }
         }
     }
 
@@ -1083,7 +1087,15 @@ impl App {
                 }
                 None => {}
             },
-            _ => {}
+            _ => {
+                self.show_unknown_key_error(key);
+            }
+        }
+    }
+
+    fn show_unknown_key_error(&mut self, key: KeyEvent) {
+        if let Some(name) = format_key_code(key.code) {
+            self.error_message = Some(format!("Unknown key {name} (press 'h' for help)."));
         }
     }
 
@@ -2889,6 +2901,30 @@ fn apply_text_edit_key(value: &mut String, cursor: &mut usize, code: KeyCode) {
             *cursor += 1;
         }
         _ => {}
+    }
+}
+
+fn format_key_code(code: KeyCode) -> Option<String> {
+    match code {
+        KeyCode::Char(c) => Some(format!("'{c}'")),
+        KeyCode::Backspace => Some("Backspace".to_string()),
+        KeyCode::Enter => Some("Enter".to_string()),
+        KeyCode::Left => Some("Left".to_string()),
+        KeyCode::Right => Some("Right".to_string()),
+        KeyCode::Up => Some("Up".to_string()),
+        KeyCode::Down => Some("Down".to_string()),
+        KeyCode::Home => Some("Home".to_string()),
+        KeyCode::End => Some("End".to_string()),
+        KeyCode::PageUp => Some("PageUp".to_string()),
+        KeyCode::PageDown => Some("PageDown".to_string()),
+        KeyCode::Tab => Some("Tab".to_string()),
+        KeyCode::BackTab => Some("Shift+Tab".to_string()),
+        KeyCode::Delete => Some("Delete".to_string()),
+        KeyCode::Insert => Some("Insert".to_string()),
+        KeyCode::F(n) => Some(format!("F{n}")),
+        KeyCode::Esc => Some("Esc".to_string()),
+        KeyCode::Modifier(_) | KeyCode::Null => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

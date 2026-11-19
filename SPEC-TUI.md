@@ -173,7 +173,7 @@ The full-screen view is divided into navigable sections:
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
 5. **Footer / Status Bar**:
    - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
-   - Errors are displayed in a centered **Error** popup window in the middle of the screen and dismissed with `Esc`.
+   - Errors (including unmapped/invalid key presses in non-input views) are displayed in a centered **Error** popup window in the middle of the screen and dismissed with `Esc`.
 
 ### Navigation & Editing Behavior
 
