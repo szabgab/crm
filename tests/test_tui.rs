@@ -1715,3 +1715,43 @@ fn test_tui_edge_navigation_and_search_backspace() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_list_home_and_end_navigation() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app =
+        App::with_today("tests/data/valid", people, None, today).with_companies(companies);
+
+    let total_todos = app.due_todos().len();
+    assert!(total_todos >= 2);
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    // Normal mode End / Home in TodoList
+    app.handle_key_event(key(KeyCode::End));
+    assert_eq!(app.table_state.selected(), Some(total_todos - 1));
+    app.handle_key_event(key(KeyCode::Home));
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    // Search mode End / Home in TodoList
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Char('a')));
+    let filtered_len = app.due_todos().len();
+    assert!(filtered_len >= 2);
+    app.handle_key_event(key(KeyCode::End));
+    assert_eq!(app.table_state.selected(), Some(filtered_len - 1));
+    app.handle_key_event(key(KeyCode::Home));
+    assert_eq!(app.table_state.selected(), Some(0));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // End / Home in MeetupsList
+    app.handle_key_event(key(KeyCode::Char('m')));
+    let total_meetups = app.meetup_rows().len();
+    assert!(total_meetups >= 2);
+    app.handle_key_event(key(KeyCode::End));
+    assert_eq!(app.meetups_table_state.selected(), Some(total_meetups - 1));
+    app.handle_key_event(key(KeyCode::Home));
+    assert_eq!(app.meetups_table_state.selected(), Some(0));
+}

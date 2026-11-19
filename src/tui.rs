@@ -272,6 +272,18 @@ fn table_page_up(state: &mut TableState, len: usize, step: usize) {
     }
 }
 
+fn table_select_first(state: &mut TableState, len: usize) {
+    if len > 0 {
+        state.select(Some(0));
+    }
+}
+
+fn table_select_last(state: &mut TableState, len: usize) {
+    if len > 0 {
+        state.select(Some(len - 1));
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DetailState {
     pub person_idx: Option<usize>,
@@ -716,6 +728,16 @@ impl App {
         );
     }
 
+    fn select_first_row(&mut self) {
+        let len = self.due_todos().len();
+        table_select_first(&mut self.table_state, len);
+    }
+
+    fn select_last_row(&mut self) {
+        let len = self.due_todos().len();
+        table_select_last(&mut self.table_state, len);
+    }
+
     fn handle_todo_list_key(&mut self, key: KeyEvent) {
         self.error_message = None;
         if self.search_active {
@@ -739,6 +761,12 @@ impl App {
                 }
                 KeyCode::PageUp => {
                     self.page_up_rows();
+                }
+                KeyCode::Home => {
+                    self.select_first_row();
+                }
+                KeyCode::End => {
+                    self.select_last_row();
                 }
                 KeyCode::Backspace => {
                     self.search_query.pop();
@@ -774,6 +802,12 @@ impl App {
             }
             KeyCode::PageUp => {
                 self.page_up_rows();
+            }
+            KeyCode::Home => {
+                self.select_first_row();
+            }
+            KeyCode::End => {
+                self.select_last_row();
             }
             KeyCode::Char('/') => {
                 self.search_active = true;
@@ -838,6 +872,14 @@ impl App {
                     len,
                     self.tui_config.effective_page_size(),
                 );
+            }
+            KeyCode::Home => {
+                let len = self.meetup_rows().len();
+                table_select_first(&mut self.meetups_table_state, len);
+            }
+            KeyCode::End => {
+                let len = self.meetup_rows().len();
+                table_select_last(&mut self.meetups_table_state, len);
             }
             _ => {}
         }
@@ -1682,6 +1724,7 @@ impl App {
                     ("Up / k", "Move selection up one row".to_string()),
                     ("Down / j", "Move selection down one row".to_string()),
                     ("PageUp / PageDown", page_desc),
+                    ("Home / End", "Jump to first / last row".to_string()),
                     (
                         "Enter",
                         "Open Person Detail & Edit view for selected row".to_string(),
@@ -1703,6 +1746,7 @@ impl App {
                     ("Up / k", "Move selection up one row".to_string()),
                     ("Down / j", "Move selection down one row".to_string()),
                     ("PageUp / PageDown", page_desc),
+                    ("Home / End", "Jump to first / last row".to_string()),
                     (
                         "t / m / Tab / Esc",
                         "Switch back to TODOs & People listing".to_string(),

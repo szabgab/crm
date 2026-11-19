@@ -117,8 +117,10 @@ stateDiagram-v2
 | `Down` / `j` | Move selection down one row. |
 | `PageUp` | Move selection up `tui.page_size` rows (default `20`, clamped to the first row). |
 | `PageDown` | Move selection down `tui.page_size` rows (default `20`, clamped to the last row). |
+| `Home` | Jump selection to the first row. |
+| `End` | Jump selection to the last row. |
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
-| `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down` and `PageUp`/`PageDown` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
+| `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down`, `PageUp`/`PageDown`, and `Home`/`End` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
@@ -144,6 +146,8 @@ Lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the 
 | `Down` / `j` | Move selection down one row. |
 | `PageUp` | Move selection up `tui.page_size` rows (clamped to the first row). |
 | `PageDown` | Move selection down `tui.page_size` rows (clamped to the last row). |
+| `Home` | Jump selection to the first row. |
+| `End` | Jump selection to the last row. |
 | `t` / `m` / `Tab` / `Esc` | Switch back to `TodoListView`. |
 | `h` | Open/close the **Help** popup window. |
 | `q` | Exit the TUI and restore the terminal. |
