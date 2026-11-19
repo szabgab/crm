@@ -1310,3 +1310,123 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_detail_modals_text_enums_and_event_editor() {
+    let tmp = make_temp_cm_dir("detail-modals");
+    fs::copy(
+        "tests/data/valid/people/alice-smith.yaml",
+        tmp.join("people").join("alice-smith.yaml"),
+    )
+    .expect("copy alice-smith.yaml");
+
+    let people = read_people(&tmp.to_string_lossy()).expect("read seeded people");
+    let mut app = App::new(
+        tmp.clone(),
+        people,
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    // Open Alice Smith's detail view
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // 1. Text modal on Title: Home, End, Left, Right, Delete, Backspace, Char, Enter
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Title);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    let rendered_text = render_to_string(&mut app);
+    assert!(rendered_text.contains("Title"));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Delete));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Char('X')));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // 2. SingleEnum modal on City: Down, Up, filter typing, Backspace, Enter
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::City);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    let rendered_single = render_to_string(&mut app);
+    assert!(rendered_single.contains("City"));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char('T')));
+    app.handle_key_event(key(KeyCode::Char('e')));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // SingleEnum Esc cancel on Country
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Country);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // 3. MultiEnum modal on Technologies and Relationships
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Technologies);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    let rendered_multi = render_to_string(&mut app);
+    assert!(rendered_multi.contains("Technologies"));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Relationships);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // 4. AddEvent + ItemEditor field cycling (Date, How, Text) + channel cycling
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::AddEvent);
+    }
+    let initial_events = match &app.screen {
+        Screen::PersonDetail(st) => st.draft.events.len(),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+    app.handle_key_event(key(KeyCode::Enter));
+    // Currently on Text: type text, Tab -> Date, Tab -> How, BackTab -> Date, BackTab -> Text, BackTab -> How
+    app.handle_key_event(key(KeyCode::Char('H')));
+    app.handle_key_event(key(KeyCode::Char('i')));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Char('i')));
+    app.handle_key_event(key(KeyCode::Tab)); // Date
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Char('8')));
+    app.handle_key_event(key(KeyCode::Tab)); // How
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char('e')));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::BackTab)); // Date
+    app.handle_key_event(key(KeyCode::BackTab)); // Text
+    let rendered_item = render_to_string(&mut app);
+    assert!(rendered_item.contains("Event"));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.events.len(), initial_events + 1);
+            assert!(st.draft.events.iter().any(|e| e.text == "Hi"));
+        }
+        other => panic!("Expected PersonDetail after adding event, got {other:?}"),
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+}
