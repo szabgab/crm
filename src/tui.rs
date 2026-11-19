@@ -154,6 +154,27 @@ pub enum EditModal {
     },
 }
 
+impl EditModal {
+    fn text(
+        label: &'static str,
+        target: TextTarget,
+        value: String,
+        snapshot: Person,
+        filename_snapshot: String,
+    ) -> Self {
+        let cursor = value.chars().count();
+        Self::Text {
+            label,
+            target,
+            value,
+            cursor,
+            snapshot,
+            filename_snapshot,
+            had_validation_error: false,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DetailState {
     pub person_idx: Option<usize>,
@@ -969,124 +990,76 @@ impl App {
             let snapshot = st.draft.clone();
             let filename_snapshot = st.draft_filename.clone();
             let modal = match item {
-                DetailItem::Filename => EditModal::Text {
-                    label: "Filename (^[a-z-]+\\.yaml$)",
-                    target: TextTarget::Filename,
-                    value: st.draft_filename.clone(),
-                    cursor: st.draft_filename.chars().count(),
+                DetailItem::Filename => EditModal::text(
+                    "Filename (^[a-z-]+\\.yaml$)",
+                    TextTarget::Filename,
+                    st.draft_filename.clone(),
                     snapshot,
                     filename_snapshot,
-                    had_validation_error: false,
-                },
-                DetailItem::Name => EditModal::Text {
-                    label: "Name (required)",
-                    target: TextTarget::Name,
-                    value: st.draft.name.clone(),
-                    cursor: st.draft.name.chars().count(),
+                ),
+                DetailItem::Name => EditModal::text(
+                    "Name (required)",
+                    TextTarget::Name,
+                    st.draft.name.clone(),
                     snapshot,
                     filename_snapshot,
-                    had_validation_error: false,
-                },
-                DetailItem::Title => {
-                    let v = st.draft.title.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "Title",
-                        target: TextTarget::Title,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
-                DetailItem::Company => {
-                    let v = st.draft.company.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "Company",
-                        target: TextTarget::Company,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
-                DetailItem::Home => {
-                    let v = st.draft.home.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "Home URL",
-                        target: TextTarget::Home,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
-                DetailItem::Linkedin => EditModal::Text {
-                    label: "LinkedIn (required)",
-                    target: TextTarget::Linkedin,
-                    value: st.draft.linkedin.clone(),
-                    cursor: st.draft.linkedin.chars().count(),
+                ),
+                DetailItem::Title => EditModal::text(
+                    "Title",
+                    TextTarget::Title,
+                    st.draft.title.clone().unwrap_or_default(),
                     snapshot,
                     filename_snapshot,
-                    had_validation_error: false,
-                },
-                DetailItem::Github => {
-                    let v = st.draft.github.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "GitHub",
-                        target: TextTarget::Github,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
-                DetailItem::Gitlab => {
-                    let v = st.draft.gitlab.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "GitLab",
-                        target: TextTarget::Gitlab,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
-                DetailItem::Crates => {
-                    let v = st.draft.crates.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "Crates.io",
-                        target: TextTarget::Crates,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
-                DetailItem::Comment => {
-                    let v = st.draft.comment.clone().unwrap_or_default();
-                    let cursor = v.chars().count();
-                    EditModal::Text {
-                        label: "Comment",
-                        target: TextTarget::Comment,
-                        value: v,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error: false,
-                    }
-                }
+                ),
+                DetailItem::Company => EditModal::text(
+                    "Company",
+                    TextTarget::Company,
+                    st.draft.company.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Home => EditModal::text(
+                    "Home URL",
+                    TextTarget::Home,
+                    st.draft.home.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Linkedin => EditModal::text(
+                    "LinkedIn (required)",
+                    TextTarget::Linkedin,
+                    st.draft.linkedin.clone(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Github => EditModal::text(
+                    "GitHub",
+                    TextTarget::Github,
+                    st.draft.github.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Gitlab => EditModal::text(
+                    "GitLab",
+                    TextTarget::Gitlab,
+                    st.draft.gitlab.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Crates => EditModal::text(
+                    "Crates.io",
+                    TextTarget::Crates,
+                    st.draft.crates.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Comment => EditModal::text(
+                    "Comment",
+                    TextTarget::Comment,
+                    st.draft.comment.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
                 DetailItem::Status => {
                     let selected = Status::ALL
                         .iter()
