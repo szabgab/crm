@@ -1991,3 +1991,49 @@ fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_detail_multiline_and_wrapped_items_align_indent() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Set a multiline TODO and a long wrapping Event on Alice Smith
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.draft.todo[0].text = "First line\nSecond line".to_string();
+        st.draft.events[0].text =
+            "Met at RustConf and discussed async runtime architecture, zero-copy parsing, and Rust training workshops for Q1 and Q2"
+                .to_string();
+    }
+
+    let rendered = render_to_string(&mut app);
+    let lines: Vec<&str> = rendered.lines().collect();
+
+    let todo_first = lines
+        .iter()
+        .position(|l| l.contains("[TODO]") && l.contains("First line"))
+        .expect("find first line of TODO");
+    let todo_first_col = lines[todo_first]
+        .find("First line")
+        .expect("col of First line");
+    let todo_second_col = lines[todo_first + 1]
+        .find("Second line")
+        .expect("Second line on next row");
+    assert_eq!(todo_first_col, todo_second_col);
+
+    let event_first = lines
+        .iter()
+        .position(|l| l.contains("[EVENT]") && l.contains("Met at RustConf"))
+        .expect("find first line of Event");
+    let event_first_col = lines[event_first]
+        .find("Met at RustConf")
+        .expect("col of Event text");
+    // Second wrapped line of Event must start at the exact same column
+    let event_second_line = lines[event_first + 1];
+    let first_non_space = event_second_line
+        .find(|c: char| !c.is_whitespace() && c != '│')
+        .expect("wrapped text on second Event row");
+    assert_eq!(event_first_col, first_non_space);
+}

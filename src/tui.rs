@@ -2208,9 +2208,10 @@ impl App {
         frame.render_widget(header, chunks[0]);
 
         let items = st.items();
+        let inner_width = chunks[1].width.saturating_sub(2) as usize;
         let list_items: Vec<ListItem> = items
             .iter()
-            .map(|item| ListItem::new(format_detail_item(st, *item)))
+            .map(|item| ListItem::new(format_detail_item(st, *item, inner_width)))
             .collect();
 
         let list = List::new(list_items)
@@ -2251,7 +2252,50 @@ impl App {
     }
 }
 
-fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
+fn format_wrapped_item(prefix: &str, text: &str, max_width: usize) -> String {
+    let prefix_len = prefix.chars().count();
+    let indent = " ".repeat(prefix_len);
+    let avail = max_width.saturating_sub(prefix_len).max(1);
+    let mut out_lines: Vec<String> = Vec::new();
+
+    for raw_line in text.split('\n') {
+        let mut current = String::new();
+        for word in raw_line.split_whitespace() {
+            let word_len = word.chars().count();
+            if !current.is_empty() {
+                if current.chars().count() + 1 + word_len <= avail {
+                    current.push(' ');
+                    current.push_str(word);
+                    continue;
+                }
+                out_lines.push(std::mem::take(&mut current));
+            }
+            if word_len <= avail {
+                current.push_str(word);
+            } else {
+                for ch in word.chars() {
+                    if current.chars().count() >= avail {
+                        out_lines.push(std::mem::take(&mut current));
+                    }
+                    current.push(ch);
+                }
+            }
+        }
+        out_lines.push(current);
+    }
+
+    out_lines
+        .into_iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let pfx = if i == 0 { prefix } else { &indent };
+            format!("{pfx}{line}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn format_detail_item(st: &DetailState, item: DetailItem, inner_width: usize) -> String {
     let p = &st.draft;
     match item {
         DetailItem::SaveNewPerson => "[ Save New Person (Ctrl+S or Enter) ]".to_string(),
@@ -2289,12 +2333,14 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
         DetailItem::Todo(idx) => {
             let t = &p.todo[idx];
             let how = t.how.map(|h| h.as_str()).unwrap_or("-");
-            format!("  [TODO] {} ({}) {}", t.date, how, t.text)
+            let prefix = format!("  [TODO] {} ({}) ", t.date, how);
+            format_wrapped_item(&prefix, &t.text, inner_width)
         }
         DetailItem::Event(idx) => {
             let e = &p.events[idx];
             let how = e.how.map(|h| h.as_str()).unwrap_or("-");
-            format!("  [EVENT] {} ({}) {}", e.date, how, e.text)
+            let prefix = format!("  [EVENT] {} ({}) ", e.date, how);
+            format_wrapped_item(&prefix, &e.text, inner_width)
         }
     }
 }
