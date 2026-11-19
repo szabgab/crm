@@ -172,7 +172,8 @@ The full-screen view is divided into navigable sections:
 4. **Events History Section (`person.events`)**:
    - List of past `Event` entries (`date`, `how`, `text`).
 5. **Footer / Status Bar**:
-   - Displays mode indicator (`VIEW` vs `EDIT`), validation errors (if any), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
+   - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
+   - Errors are displayed in a centered **Error** popup window in the middle of the screen and dismissed with `Esc`.
 
 ### Navigation & Editing Behavior
 
@@ -205,9 +206,9 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
-   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and for newly added items `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not saved (`Enter` shows an inline validation error and `Esc` cancels/reverts the item).
+   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and for newly added items `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not saved (`Enter` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
 2. **Error Handling**:
-   - If validation fails, the TUI displays an inline error banner in the footer and either stays in Edit Mode or reverts the invalid edit if the user presses `Esc` again.
+   - If validation or saving fails, the TUI displays a centered **Error** popup window in the middle of the screen; pressing `Esc` dismisses the error popup (and pressing `Esc` again in Edit Mode reverts the invalid edit).
 3. **Persistence**:
    - If validation succeeds, the updated `Person` struct is immediately serialized to YAML via `serde_yml::to_string` and written atomically to `person.filename`.
 

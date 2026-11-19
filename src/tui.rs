@@ -691,6 +691,12 @@ impl App {
             }
             return;
         }
+        if self.error_message.is_some() {
+            if key.code == KeyCode::Esc {
+                self.error_message = None;
+            }
+            return;
+        }
         if !self.is_input_active() && key.code == KeyCode::Char('h') {
             self.show_help = true;
             return;
@@ -1741,6 +1747,26 @@ impl App {
         if self.show_help {
             self.draw_help_popup(frame);
         }
+        if let Some(err) = &self.error_message {
+            self.draw_error_popup(frame, err);
+        }
+    }
+
+    fn draw_error_popup(&self, frame: &mut Frame, err: &str) {
+        let area = frame.area();
+        let popup = centered_rect(64, 30, area);
+        frame.render_widget(Clear, popup);
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .title(" Error ")
+            .border_style(Style::default().fg(Color::Red));
+        let text = format!("{err}\n\nPress Esc to dismiss.");
+        let p = Paragraph::new(text)
+            .style(Style::default().fg(Color::Red))
+            .block(block)
+            .wrap(Wrap { trim: true });
+        frame.render_widget(p, popup);
     }
 
     fn draw_help_popup(&self, frame: &mut Frame) {
@@ -1988,9 +2014,7 @@ impl App {
         frame.render_stateful_widget(table, chunks[1], &mut self.table_state);
 
         // Footer
-        let footer_line = if let Some(err) = &self.error_message {
-            Line::from(Span::styled(err.clone(), Style::default().fg(Color::Red)))
-        } else if let Some(msg) = &self.status_message {
+        let footer_line = if let Some(msg) = &self.status_message {
             Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
         } else if self.search_active {
             Line::from(
@@ -2142,9 +2166,7 @@ impl App {
         let mut list_state = st.list_state.clone();
         frame.render_stateful_widget(list, chunks[1], &mut list_state);
 
-        let footer_line = if let Some(err) = &self.error_message {
-            Line::from(Span::styled(err.clone(), Style::default().fg(Color::Red)))
-        } else if let Some(msg) = &self.status_message {
+        let footer_line = if let Some(msg) = &self.status_message {
             Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
         } else if is_new {
             Line::from(
