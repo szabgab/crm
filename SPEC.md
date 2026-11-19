@@ -92,7 +92,7 @@ Represents an individual contact in the CRM.
 | `country` | `String` | **Yes*** | `None` | Country of residence/work (validated against `[locations].countries`). (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.) |
 | `company` | `String` | No | `None` | Associated company name. |
 | `home` | `String` | No | `None` | Personal website or homepage URL. |
-| `linkedin` | `String` | Yes | — | LinkedIn profile URL or identifier. |
+| `linkedin` | `Option<String>` | No | — | LinkedIn profile URL or identifier. |
 | `github` | `String` | No | `None` | GitHub username or URL. |
 | `gitlab` | `String` | No | `None` | GitLab username or URL. |
 | `crates` | `String` | No | `None` | crates.io profile/username. |

@@ -164,7 +164,7 @@ The full-screen view is divided into navigable sections:
 1. **Header**: Shows `person.name`, `person.status`, and the underlying file path (`person.filename`).
 2. **Profile & Metadata Section** (2-column grid of fields):
    - **Identity & Location**: `name` (required), `title`, `company`, `status` (required, Enum), `city` (from `[locations].cities`), `state` (from `[locations].states`), `country` (required, from `[locations].countries`).
-   - **Links**: `home`, `linkedin` (required), `github`, `gitlab`, `crates`.
+   - **Links**: `home`, `linkedin`, `github`, `gitlab`, `crates`.
    - **Tags (Multi-select Lists)**: `technologies` (from `[people].technologies`), `relationships`, `languages` (from `[people].languages`).
    - **Comment**: `comment` (free-form text).
 3. **TODOs & Events Section (`person.todo` and `person.events`)**:
@@ -209,7 +209,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
 #### Save on Leaving Edit Mode
 When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`):
 1. **Validation**:
-   - Required strings (`name`, `linkedin`) must be non-empty.
+   - Required strings (`name`) must be non-empty.
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
@@ -231,7 +231,7 @@ Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML 
 | `name` | `""` | Non-empty string. |
 | `filename` (stem) | Auto-derived from `name` | Must match `^[a-z-]+\.yaml$`, cannot be `skeleton.yaml`, and must not already exist in `<cm>/people/`. |
 | `country` | `None` | **Required** (`Some(Country)` must be selected). |
-| `linkedin` | `""` | **Required** (non-empty string). |
+| `linkedin` | `None` | Optional. |
 | `status` | `Status::Active` | **Required** (defaults to `Active`). |
 | Optional fields | `None` / `[]` | Editable using the same widgets as `PersonDetailView`. |
 
@@ -246,7 +246,7 @@ Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML 
 ### Saving a New Person
 - When the user finishes editing and triggers Save (or leaves the form's edit flow via the `Save` action / `Ctrl+S`):
   1. Validates `filename` against `^[a-z-]+\.yaml$` and checks `!Path::new(&full_path).exists()`.
-  2. Validates all required `Person` fields (`name`, `country`, `linkedin`, `status`) and any `todo`/`events` dates.
+  2. Validates all required `Person` fields (`name`, `country`, `status`) and any `todo`/`events` dates.
   3. Writes the serialized YAML to `<cm>/people/<filename>`.
   4. Appends the new `Person` to the in-memory `Vec<Person>` and transitions to `PersonDetailView` (or back to `TodoListView`).
 - Pressing `Esc` in `NewPersonView` opens an **Unsaved New Person** confirmation popup with three choices: **Save before closing** (`s` or `Enter` on option 1), **Keep editing** (`Esc` or `Enter` on option 2), and **Forget about it** (`f` or `Enter` on option 3, discarding the draft and returning to `TodoListView`).

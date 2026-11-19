@@ -1,6 +1,5 @@
-name: Missing Linkedin Person
+name: Missing Status Person
 country: USA
 technologies:
   - Rust
-status: Active
 events: []

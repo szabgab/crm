@@ -206,7 +206,7 @@ pub struct Person {
     pub filename: String,
     pub name: String,
     pub home: Option<String>,
-    pub linkedin: String,
+    pub linkedin: Option<String>,
     pub title: Option<String>,
     pub company: Option<String>,
     pub city: Option<String>,
@@ -478,9 +478,6 @@ pub fn validate_person(
     if person.country.is_none() {
         return Err(anyhow::anyhow!("Country is required"));
     }
-    if person.linkedin.trim().is_empty() {
-        return Err(anyhow::anyhow!("LinkedIn field cannot be empty"));
-    }
     validate_person_locations(person, locations)?;
     validate_person_languages(person, people_config)?;
     validate_person_technologies(person, people_config)?;
@@ -490,6 +487,7 @@ pub fn validate_person(
 
 const NULLABLE_PERSON_KEYS: &[&str] = &[
     "home",
+    "linkedin",
     "title",
     "company",
     "city",

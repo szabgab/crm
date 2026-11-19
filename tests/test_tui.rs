@@ -135,7 +135,7 @@ fn test_save_and_reload_person_roundtrip() {
         country: Some("USA".to_string()),
         company: Some("Example Inc".to_string()),
         home: Some("https://janedoe.example.com".to_string()),
-        linkedin: "https://linkedin.com/in/janedoe".to_string(),
+        linkedin: Some("https://linkedin.com/in/janedoe".to_string()),
         github: Some("janedoe".to_string()),
         gitlab: Some("janedoe_gl".to_string()),
         crates: Some("janedoe_crates".to_string()),
@@ -523,7 +523,10 @@ fn test_tui_create_new_person_file() {
     let reloaded = read_people(tmp.to_str().unwrap()).expect("read people with new file");
     let dana = reloaded.iter().find(|p| p.name == "Dana White").unwrap();
     assert_eq!(dana.country.as_deref(), Some("Canada"));
-    assert_eq!(dana.linkedin, "https://www.linkedin.com/in/danawhite");
+    assert_eq!(
+        dana.linkedin.as_deref(),
+        Some("https://www.linkedin.com/in/danawhite")
+    );
     assert_eq!(dana.status, Status::Active);
 
     let _ = fs::remove_dir_all(&tmp);
@@ -562,7 +565,7 @@ fn test_tui_list_page_up_and_page_down() {
         country: Some("USA".to_string()),
         company: None,
         home: None,
-        linkedin: "https://linkedin.com/in/many".to_string(),
+        linkedin: Some("https://linkedin.com/in/many".to_string()),
         github: None,
         gitlab: None,
         crates: None,
@@ -650,7 +653,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
         country: Some("USA".to_string()),
         company: None,
         home: None,
-        linkedin: "https://linkedin.com/in/custom".to_string(),
+        linkedin: Some("https://linkedin.com/in/custom".to_string()),
         github: None,
         gitlab: None,
         crates: None,
@@ -691,7 +694,7 @@ fn test_save_person_stores_empty_fields() {
         filename: filepath.to_string_lossy().to_string(),
         name: "Minimal Person".to_string(),
         home: None,
-        linkedin: "https://linkedin.com/in/minimal".to_string(),
+        linkedin: Some("https://linkedin.com/in/minimal".to_string()),
         title: None,
         company: None,
         city: None,
@@ -874,7 +877,7 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
             .to_string(),
         name: "Search Nav".to_string(),
         home: None,
-        linkedin: "https://linkedin.com/in/searchnav".to_string(),
+        linkedin: Some("https://linkedin.com/in/searchnav".to_string()),
         title: None,
         company: None,
         city: None,
@@ -942,7 +945,7 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
             .to_string(),
         name: "Timeline Person".to_string(),
         home: None,
-        linkedin: "https://linkedin.com/in/timeline".to_string(),
+        linkedin: Some("https://linkedin.com/in/timeline".to_string()),
         title: None,
         company: None,
         city: None,
@@ -1097,7 +1100,7 @@ fn test_tui_lists_and_searches_people_without_todos() {
             .to_string(),
         name: name.to_string(),
         home: None,
-        linkedin: format!("https://linkedin.com/in/{slug}"),
+        linkedin: Some(format!("https://linkedin.com/in/{slug}")),
         title: None,
         company: company.map(str::to_string),
         city: None,
@@ -2306,7 +2309,7 @@ fn test_tui_new_person_esc_confirm_popup() {
         st.draft.name = "Eve Stone".to_string();
         st.draft_filename = "eve-stone.yaml".to_string();
         st.draft.country = Some("USA".to_string());
-        st.draft.linkedin = "https://www.linkedin.com/in/evestone".to_string();
+        st.draft.linkedin = None;
     }
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Enter));

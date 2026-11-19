@@ -37,7 +37,10 @@ fn test_read_valid_people() {
         alice.home.as_deref(),
         Some("https://alicesmith.example.com")
     );
-    assert_eq!(alice.linkedin, "https://www.linkedin.com/in/alicesmith");
+    assert_eq!(
+        alice.linkedin.as_deref(),
+        Some("https://www.linkedin.com/in/alicesmith")
+    );
     assert_eq!(alice.github.as_deref(), Some("alicesmith"));
     assert_eq!(alice.gitlab.as_deref(), Some("alice_gl"));
     assert_eq!(alice.crates.as_deref(), Some("alice_crates"));
@@ -85,7 +88,10 @@ fn test_read_valid_people() {
     assert_eq!(bob.country.as_deref(), Some("The Netherlands"));
     assert!(bob.company.is_none());
     assert!(bob.home.is_none());
-    assert_eq!(bob.linkedin, "https://www.linkedin.com/in/bobjones");
+    assert_eq!(
+        bob.linkedin.as_deref(),
+        Some("https://www.linkedin.com/in/bobjones")
+    );
     assert!(bob.github.is_none());
     assert!(bob.gitlab.is_none());
     assert!(bob.crates.is_none());
@@ -191,7 +197,7 @@ fn test_error_person_missing_required_field() {
     let err = read_people("tests/data/errors/person-missing-field")
         .expect_err("Should fail when required field is missing");
     assert!(
-        err.to_string().contains("missing field `linkedin`"),
+        err.to_string().contains("missing field `status`"),
         "Unexpected error: {err}"
     );
 }
@@ -636,11 +642,10 @@ fn test_enum_as_str_and_validation_errors() {
         crm::validate_person(&no_country, today, &config.locations, &config.people).unwrap_err();
     assert!(err.to_string().contains("Country is required"));
 
-    let mut empty_linkedin = alice.clone();
-    empty_linkedin.linkedin = " ".to_string();
-    let err = crm::validate_person(&empty_linkedin, today, &config.locations, &config.people)
-        .unwrap_err();
-    assert!(err.to_string().contains("LinkedIn field cannot be empty"));
+    let mut no_linkedin = alice.clone();
+    no_linkedin.linkedin = None;
+    crm::validate_person(&no_linkedin, today, &config.locations, &config.people)
+        .expect("linkedin is optional");
 
     let mut bad_filename = alice.clone();
     bad_filename.filename = String::new();
