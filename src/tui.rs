@@ -915,6 +915,7 @@ impl App {
             Screen::TodoList | Screen::MeetupsList => None,
         };
 
+        let step = self.tui_config.effective_page_size();
         match key.code {
             KeyCode::Esc => {
                 self.error_message = None;
@@ -934,6 +935,30 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
                     st.focus_idx = st.focus_idx.saturating_sub(1);
+                    st.clamp_focus();
+                }
+            }
+            KeyCode::PageDown => {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                    st.focus_idx = st.focus_idx.saturating_add(step);
+                    st.clamp_focus();
+                }
+            }
+            KeyCode::PageUp => {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                    st.focus_idx = st.focus_idx.saturating_sub(step);
+                    st.clamp_focus();
+                }
+            }
+            KeyCode::Home => {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                    st.focus_idx = 0;
+                    st.clamp_focus();
+                }
+            }
+            KeyCode::End => {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                    st.focus_idx = st.items().len().saturating_sub(1);
                     st.clamp_focus();
                 }
             }
@@ -1822,6 +1847,8 @@ impl App {
                         "Up / k, Down / j",
                         "Move focus between fields and items".to_string(),
                     ),
+                    ("PageUp / PageDown", page_desc.clone()),
+                    ("Home / End", "Jump to first / last item".to_string()),
                     (
                         "Tab / Shift+Tab",
                         "Jump between Metadata, TODOs, and Events sections".to_string(),
@@ -1851,6 +1878,8 @@ impl App {
                 "New Person Form",
                 vec![
                     ("Up / k, Down / j", "Move focus between fields".to_string()),
+                    ("PageUp / PageDown", page_desc),
+                    ("Home / End", "Jump to first / last item".to_string()),
                     ("Tab / Shift+Tab", "Jump between sections".to_string()),
                     ("Enter / e", "Edit focused field".to_string()),
                     ("a", "Add a TODO or Event item".to_string()),

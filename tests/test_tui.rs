@@ -1876,3 +1876,66 @@ fn test_tui_item_editor_requires_min_visible_chars() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_detail_page_and_home_end_navigation() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_config(
+        "tests/data/valid",
+        people,
+        None,
+        today,
+        TuiConfig { page_size: 5 },
+    );
+
+    // Open Alice Smith's PersonDetail view
+    app.handle_key_event(key(KeyCode::Enter));
+    let total_items = match &app.screen {
+        Screen::PersonDetail(st) => st.items().len(),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+    assert!(total_items > 10);
+
+    // Home jumps to index 0; End jumps to last item
+    app.handle_key_event(key(KeyCode::Home));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.focus_idx, 0);
+    }
+
+    app.handle_key_event(key(KeyCode::PageDown));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.focus_idx, 5);
+    }
+
+    app.handle_key_event(key(KeyCode::PageUp));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.focus_idx, 0);
+    }
+
+    app.handle_key_event(key(KeyCode::End));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.focus_idx, total_items - 1);
+    }
+
+    // Also test Home / End / PageUp / PageDown on NewPerson
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('n')));
+    let new_total = match &app.screen {
+        Screen::NewPerson(st) => st.items().len(),
+        other => panic!("Expected NewPerson, got {other:?}"),
+    };
+    app.handle_key_event(key(KeyCode::End));
+    if let Screen::NewPerson(st) = &app.screen {
+        assert_eq!(st.focus_idx, new_total - 1);
+    }
+    app.handle_key_event(key(KeyCode::PageUp));
+    if let Screen::NewPerson(st) = &app.screen {
+        assert_eq!(st.focus_idx, (new_total - 1).saturating_sub(5));
+    }
+    app.handle_key_event(key(KeyCode::Home));
+    if let Screen::NewPerson(st) = &app.screen {
+        assert_eq!(st.focus_idx, 0);
+    }
+}

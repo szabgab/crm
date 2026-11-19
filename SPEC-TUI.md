@@ -181,6 +181,8 @@ The full-screen view is divided into navigable sections:
 | Key | Action |
 | :--- | :--- |
 | `Up` / `Down` (`j` / `k`) | Move focus between fields and list items. |
+| `PageUp` / `PageDown` | Move focus up/down `tui.page_size` items (clamped to first/last item). |
+| `Home` / `End` | Jump focus to the first / last item. |
 | `Tab` / `Shift+Tab` | Jump between sections (Metadata → TODOs → Events). |
 | `Enter` / `e` | Enter **Edit Mode** for the currently focused field, `Todo`, or `Event`. |
 | `a` | Add a new item to the currently focused list section (`todo` or `events`) and immediately enter **Edit Mode** for it. |
