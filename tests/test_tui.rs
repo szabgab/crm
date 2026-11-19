@@ -1623,8 +1623,12 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_some());
 
-    // Leave NewPerson -> open Alice Smith -> test City/State None & validation error revert on Esc
+    // Dismiss error popup -> leave NewPerson via Esc -> 'f' ("Forget about it") -> open Alice Smith
     app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(key(KeyCode::Enter));
 
     if let Screen::PersonDetail(st) = &mut app.screen {
@@ -1653,6 +1657,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
+    app.handle_key_event(key(KeyCode::Esc));
     if let Screen::PersonDetail(st) = &app.screen {
         assert_eq!(st.draft.name, "Alice Smith");
     }
@@ -2262,4 +2267,52 @@ fn test_tui_invalid_key_shows_error_popup() {
         .is_some_and(|m| m.contains("Unknown key 'q'")));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
+}
+
+#[test]
+fn test_tui_new_person_esc_confirm_popup() {
+    let tmp = make_temp_cm_dir("new-person-esc-confirm");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // 1. Open NewPerson -> Esc opens "Unsaved New Person" popup -> "Keep editing" (Down + Enter)
+    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Esc));
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Unsaved New Person"));
+    assert!(popup.contains("Save before closing"));
+    assert!(popup.contains("Keep editing"));
+    assert!(popup.contains("Forget about it"));
+
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
+
+    // 2. "Forget about it" (Down, Down + Enter) discards draft and returns to TodoList
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    // 3. Open NewPerson, fill required fields, press Esc -> "Save before closing" (Enter on option 0)
+    app.handle_key_event(key(KeyCode::Char('n')));
+    if let Screen::NewPerson(st) = &mut app.screen {
+        st.draft.name = "Eve Stone".to_string();
+        st.draft_filename = "eve-stone.yaml".to_string();
+        st.draft.country = Some("USA".to_string());
+        st.draft.linkedin = "https://www.linkedin.com/in/evestone".to_string();
+    }
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(tmp.join("people").join("eve-stone.yaml").exists());
+
+    let _ = fs::remove_dir_all(&tmp);
 }

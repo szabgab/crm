@@ -249,7 +249,7 @@ Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML 
   2. Validates all required `Person` fields (`name`, `country`, `linkedin`, `status`) and any `todo`/`events` dates.
   3. Writes the serialized YAML to `<cm>/people/<filename>`.
   4. Appends the new `Person` to the in-memory `Vec<Person>` and transitions to `PersonDetailView` (or back to `TodoListView`).
-- Pressing `Esc` cancels creation and returns to `TodoListView`.
+- Pressing `Esc` in `NewPersonView` opens an **Unsaved New Person** confirmation popup with three choices: **Save before closing** (`s` or `Enter` on option 1), **Keep editing** (`Esc` or `Enter` on option 2), and **Forget about it** (`f` or `Enter` on option 3, discarding the draft and returning to `TodoListView`).
 
 ---
 

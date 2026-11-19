@@ -155,6 +155,9 @@ pub enum EditModal {
         kind: ItemKind,
         index: usize,
     },
+    ConfirmCloseNewPerson {
+        selected: usize,
+    },
 }
 
 impl EditModal {
@@ -985,10 +988,14 @@ impl App {
         let step = self.tui_config.effective_page_size();
         match key.code {
             KeyCode::Esc => {
-                self.error_message = None;
-                self.status_message = None;
-                self.screen = Screen::TodoList;
-                self.normalize_table_selection();
+                if let Screen::NewPerson(st) = &mut self.screen {
+                    st.edit_modal = Some(EditModal::ConfirmCloseNewPerson { selected: 0 });
+                } else {
+                    self.error_message = None;
+                    self.status_message = None;
+                    self.screen = Screen::TodoList;
+                    self.normalize_table_selection();
+                }
             }
             KeyCode::Down | KeyCode::Char('j') => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
@@ -1387,6 +1394,8 @@ impl App {
             CancelAndRevert(Box<Person>, Option<String>),
             ConfirmDelete(ItemKind, usize),
             CancelDelete,
+            SaveNewPerson,
+            DiscardNewPerson,
             ValidationError(String),
         }
 
@@ -1668,6 +1677,33 @@ impl App {
                         }
                         _ => {}
                     },
+                    EditModal::ConfirmCloseNewPerson { selected } => match key.code {
+                        KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
+                            *selected = selected.saturating_sub(1);
+                        }
+                        KeyCode::Down | KeyCode::Char('j') | KeyCode::Right => {
+                            if *selected < 2 {
+                                *selected += 1;
+                            }
+                        }
+                        KeyCode::Char('s') | KeyCode::Char('S') => {
+                            action = ModalAction::SaveNewPerson;
+                        }
+                        KeyCode::Char('f') | KeyCode::Char('F') => {
+                            action = ModalAction::DiscardNewPerson;
+                        }
+                        KeyCode::Esc => {
+                            action = ModalAction::CancelDelete;
+                        }
+                        KeyCode::Enter => {
+                            action = match *selected {
+                                0 => ModalAction::SaveNewPerson,
+                                1 => ModalAction::CancelDelete,
+                                _ => ModalAction::DiscardNewPerson,
+                            };
+                        }
+                        _ => {}
+                    },
                 }
             }
         }
@@ -1695,6 +1731,18 @@ impl App {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
                     st.edit_modal = None;
                 }
+            }
+            ModalAction::SaveNewPerson => {
+                if let Screen::NewPerson(st) = &mut self.screen {
+                    st.edit_modal = None;
+                }
+                self.save_current_screen();
+            }
+            ModalAction::DiscardNewPerson => {
+                self.error_message = None;
+                self.status_message = None;
+                self.screen = Screen::TodoList;
+                self.normalize_table_selection();
             }
             ModalAction::ValidationError(msg) => {
                 self.error_message = Some(msg);
@@ -2800,6 +2848,40 @@ fn draw_edit_modal(
             .wrap(Wrap { trim: true });
             frame.render_widget(p, popup);
         }
+        EditModal::ConfirmCloseNewPerson { selected } => {
+            const OPTIONS: &[(&str, &str)] = &[
+                ("s", "Save before closing"),
+                ("Esc", "Keep editing"),
+                ("f", "Forget about it"),
+            ];
+            let mut lines = vec![
+                Line::from("New person has not been saved yet. What would you like to do?"),
+                Line::from(""),
+            ];
+            for (idx, (shortcut, label)) in OPTIONS.iter().enumerate() {
+                let marker = if *selected == idx { "> " } else { "  " };
+                let style = if *selected == idx {
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                lines.push(Line::from(Span::styled(
+                    format!("{marker}{label} ({shortcut})"),
+                    style,
+                )));
+            }
+            let p = Paragraph::new(lines)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(" Unsaved New Person ")
+                        .border_style(Style::default().fg(Color::Yellow)),
+                )
+                .wrap(Wrap { trim: true });
+            frame.render_widget(p, popup);
+        }
     }
 }
 
@@ -2961,7 +3043,7 @@ fn set_modal_validation_error(modal: &mut EditModal) {
         } => {
             *had_validation_error = true;
         }
-        EditModal::ConfirmDelete { .. } => {}
+        EditModal::ConfirmDelete { .. } | EditModal::ConfirmCloseNewPerson { .. } => {}
     }
 }
 
