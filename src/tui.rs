@@ -676,6 +676,7 @@ impl App {
             self.should_quit = true;
             return;
         }
+        self.status_message = None;
         if self.show_help {
             if matches!(
                 key.code,

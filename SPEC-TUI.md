@@ -172,7 +172,7 @@ The full-screen view is divided into navigable sections:
 4. **Events History Section (`person.events`)**:
    - List of past `Event` entries (`date`, `how`, `text`).
 5. **Footer / Status Bar**:
-   - Displays mode indicator (`VIEW` vs `EDIT`), validation errors (if any), and context-sensitive keybindings.
+   - Displays mode indicator (`VIEW` vs `EDIT`), validation errors (if any), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
 
 ### Navigation & Editing Behavior
 

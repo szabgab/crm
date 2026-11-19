@@ -1519,6 +1519,15 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         app.status_message.as_deref(),
         Some("Saved changes to YAML.")
     );
+    let saved_footer = render_to_string(&mut app);
+    assert!(saved_footer.contains("Saved changes to YAML."));
+
+    // Pressing a navigation key clears the status message and restores key hints
+    app.handle_key_event(key(KeyCode::Down));
+    assert!(app.status_message.is_none());
+    let hints_footer = render_to_string(&mut app);
+    assert!(!hints_footer.contains("Saved changes to YAML."));
+    assert!(hints_footer.contains("↑/↓: Navigate"));
 
     // Ctrl+S invalid save (empty name)
     if let Screen::PersonDetail(st) = &mut app.screen {
