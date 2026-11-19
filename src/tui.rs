@@ -1570,8 +1570,7 @@ impl App {
                         }
                         KeyCode::Enter
                             if *field == ItemField::Text
-                                && (key.modifiers.contains(KeyModifiers::SHIFT)
-                                    || key.modifiers.contains(KeyModifiers::ALT)) =>
+                                && key.modifiers.contains(KeyModifiers::ALT) =>
                         {
                             insert_char_at(text, *text_cursor, '\n');
                             *text_cursor += 1;
@@ -2841,7 +2840,7 @@ fn draw_edit_modal(
             }
             lines.push(Line::from(""));
             lines.push(Line::from(Span::styled(
-                "Tab: Next | Shift+Enter/Ctrl+J: Newline | Enter/Esc: Save",
+                "Tab: Next | Ctrl+J: Newline | Enter/Esc: Save",
                 Style::default().fg(Color::DarkGray),
             )));
             let p = Paragraph::new(lines)

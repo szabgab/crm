@@ -2328,13 +2328,13 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
         .with_locations(test_locations())
         .with_people_config(test_people_config());
 
-    // Open Alice Smith -> add a new TODO with multi-line text using Shift+Enter and Ctrl+J
+    // Open Alice Smith -> add a new TODO with multi-line text using Ctrl+J and Alt+Enter
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Char('a')));
     type_str(&mut app, "Line one");
-    app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT));
-    type_str(&mut app, "Line two");
     app.handle_key_event(ctrl_key('j'));
+    type_str(&mut app, "Line two");
+    app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
     type_str(&mut app, "Line three");
 
     let rendered = render_to_string(&mut app);
