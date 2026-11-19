@@ -1430,3 +1430,123 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_detail_all_fields_save_and_error_paths() {
+    let tmp = make_temp_cm_dir("detail-all-fields");
+    fs::copy(
+        "tests/data/valid/people/alice-smith.yaml",
+        tmp.join("people").join("alice-smith.yaml"),
+    )
+    .expect("copy alice-smith.yaml");
+
+    let people = read_people(&tmp.to_string_lossy()).expect("read seeded people");
+    let mut app = App::new(
+        tmp.clone(),
+        people,
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    // Open Meetups view with no companies to cover empty-meetups rendering
+    app.handle_key_event(key(KeyCode::Char('m')));
+    let empty_meetups = render_to_string(&mut app);
+    assert!(empty_meetups.contains("Meetups"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Open Alice Smith's detail view
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Open & commit/cancel remaining detail fields
+    for item in [
+        DetailItem::Home,
+        DetailItem::Company,
+        DetailItem::Linkedin,
+        DetailItem::Github,
+        DetailItem::Gitlab,
+        DetailItem::Crates,
+        DetailItem::Comment,
+        DetailItem::State,
+        DetailItem::Todo(0),
+        DetailItem::Event(0),
+    ] {
+        if let Screen::PersonDetail(st) = &mut app.screen {
+            st.focus_item(item);
+        }
+        app.handle_key_event(key(KeyCode::Enter));
+        let _ = render_to_string(&mut app);
+        app.handle_key_event(key(KeyCode::Esc));
+    }
+
+    // Status SingleEnum
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Status);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Languages MultiEnum
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Languages);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Delete an Event
+    let events_before = match &app.screen {
+        Screen::PersonDetail(st) => st.draft.events.len(),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+    if events_before > 0 {
+        if let Screen::PersonDetail(st) = &mut app.screen {
+            st.focus_item(DetailItem::Event(0));
+        }
+        app.handle_key_event(key(KeyCode::Char('d')));
+        app.handle_key_event(key(KeyCode::Char('y')));
+        if let Screen::PersonDetail(st) = &app.screen {
+            assert_eq!(st.draft.events.len(), events_before - 1);
+        }
+    }
+
+    // Ctrl+S valid save
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
+    assert_eq!(
+        app.status_message.as_deref(),
+        Some("Saved changes to YAML.")
+    );
+
+    // Ctrl+S invalid save (empty name)
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.draft.name = String::new();
+    }
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Cannot save:")));
+
+    // Leave detail (revert) -> open NewPerson -> test duplicate filename error
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('n')));
+    if let Screen::NewPerson(st) = &mut app.screen {
+        st.draft.name = "Alice Smith".to_string();
+        st.draft_filename = "alice-smith.yaml".to_string();
+        st.focus_item(DetailItem::SaveNewPerson);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("already exists")));
+
+    // Ctrl+C quits the app
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    assert!(app.should_quit);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
