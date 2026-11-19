@@ -95,7 +95,7 @@ stateDiagram-v2
 
 ### Layout
 1. **Top Bar (Header)**:
-   - Displays the current view title, the active window (`Window: All` or `Due within: N day(s)`), total matching TODO count, and the search bar (when active or holding a filter).
+   - Displays the current view title, total matching row count, and the search bar (when active or holding a filter).
 2. **Center Area (Table)**:
    - Full-width selectable table with columns:
      | Column | Width | Source |

@@ -1821,15 +1821,7 @@ impl App {
         } else {
             String::new()
         };
-        let window_display = match self.todo_days {
-            Some(days) => format!("Due within: {days} day(s)"),
-            None => "Window: All".to_string(),
-        };
-        let header_text = format!(
-            "CRM TODOs | {window_display} | Showing: {}{}",
-            rows_data.len(),
-            search_display
-        );
+        let header_text = format!("CRM TODOs | Showing: {}{}", rows_data.len(), search_display);
         let header = Paragraph::new(header_text)
             .style(
                 Style::default()
