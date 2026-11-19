@@ -577,10 +577,6 @@ impl App {
                 .format("%Y.%m.%d")
                 .to_string()
         });
-        let today_str = self.today.format("%Y.%m.%d").to_string();
-        let future_cutoff_str = (self.today + chrono::Duration::days(2))
-            .format("%Y.%m.%d")
-            .to_string();
         let query = self.search_query.to_lowercase();
 
         let mut todo_rows = Vec::new();
@@ -623,6 +619,7 @@ impl App {
                         continue;
                     }
                 }
+                let (is_overdue, is_future) = todo_date_status(&todo.date, self.today);
                 todo_rows.push(TodoRow {
                     person_idx,
                     todo_idx: Some(todo_idx),
@@ -634,8 +631,8 @@ impl App {
                         .map(|h| h.as_str().to_string())
                         .unwrap_or_else(|| "-".to_string()),
                     text: todo.text.clone(),
-                    is_overdue: todo.date < today_str,
-                    is_future: todo.date >= future_cutoff_str,
+                    is_overdue,
+                    is_future,
                 });
             }
         }
@@ -2018,7 +2015,7 @@ impl App {
                 let date_style = if r.todo_idx.is_none() {
                     Style::default()
                 } else {
-                    todo_date_style(&r.date, self.today)
+                    todo_date_style_from_flags(r.is_overdue, r.is_future)
                 };
                 let company_cell = if r.company == "-" || r.company.is_empty() {
                     Cell::from(r.company.clone())
@@ -2248,18 +2245,30 @@ impl App {
     }
 }
 
-fn todo_date_style(date: &str, today: NaiveDate) -> Style {
+fn todo_date_status(date: &str, today: NaiveDate) -> (bool, bool) {
     let today_str = today.format("%Y.%m.%d").to_string();
     let future_cutoff_str = (today + chrono::Duration::days(2))
         .format("%Y.%m.%d")
         .to_string();
-    if date >= future_cutoff_str.as_str() {
+    (
+        date < today_str.as_str(),
+        date >= future_cutoff_str.as_str(),
+    )
+}
+
+fn todo_date_style_from_flags(is_overdue: bool, is_future: bool) -> Style {
+    if is_future {
         Style::default().fg(Color::Blue)
-    } else if date < today_str.as_str() {
+    } else if is_overdue {
         Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::Green)
     }
+}
+
+fn todo_date_style(date: &str, today: NaiveDate) -> Style {
+    let (is_overdue, is_future) = todo_date_status(date, today);
+    todo_date_style_from_flags(is_overdue, is_future)
 }
 
 fn wrap_text_lines(text: &str, avail: usize) -> Vec<String> {
