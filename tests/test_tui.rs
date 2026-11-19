@@ -2096,3 +2096,57 @@ fn test_tui_detail_colors_todo_dates() {
     assert_eq!(find_cell_fg("2026.11.18"), Color::Green);
     assert_eq!(find_cell_fg("2026.11.20"), Color::Blue);
 }
+
+#[test]
+fn test_tui_detail_sorts_events_and_todos_together_oldest_first() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Seed interleaved event and todo dates on Alice Smith
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.draft.events = vec![
+            Event {
+                date: "2026.09.01".to_string(),
+                how: None,
+                text: "First event".to_string(),
+            },
+            Event {
+                date: "2026.10.15".to_string(),
+                how: None,
+                text: "Second event".to_string(),
+            },
+        ];
+        st.draft.todo = vec![
+            Todo {
+                date: "2026.10.01".to_string(),
+                how: None,
+                text: "Middle todo".to_string(),
+            },
+            Todo {
+                date: "2026.11.20".to_string(),
+                how: None,
+                text: "Last todo".to_string(),
+            },
+        ];
+
+        let timeline: Vec<DetailItem> = st
+            .items()
+            .into_iter()
+            .filter(|it| matches!(it, DetailItem::Todo(_) | DetailItem::Event(_)))
+            .collect();
+        assert_eq!(
+            timeline,
+            vec![
+                DetailItem::Event(0), // 2026.09.01
+                DetailItem::Todo(0),  // 2026.10.01
+                DetailItem::Event(1), // 2026.10.15
+                DetailItem::Todo(1),  // 2026.11.20
+            ]
+        );
+    } else {
+        panic!("Expected PersonDetail");
+    }
+}

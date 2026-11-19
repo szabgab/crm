@@ -420,11 +420,20 @@ impl DetailState {
             DetailItem::Languages,
             DetailItem::Comment,
         ]);
-        for idx in 0..self.draft.todo.len() {
-            items.push(DetailItem::Todo(idx));
+        let mut timeline: Vec<(&str, u8, usize, DetailItem)> = Vec::new();
+        for (idx, e) in self.draft.events.iter().enumerate() {
+            timeline.push((&e.date, 0, idx, DetailItem::Event(idx)));
         }
-        for idx in 0..self.draft.events.len() {
-            items.push(DetailItem::Event(idx));
+        for (idx, t) in self.draft.todo.iter().enumerate() {
+            timeline.push((&t.date, 1, idx, DetailItem::Todo(idx)));
+        }
+        timeline.sort_by(|a, b| {
+            a.0.cmp(b.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.2.cmp(&b.2))
+        });
+        for (_, _, _, item) in timeline {
+            items.push(item);
         }
         if self.is_new() {
             items.push(DetailItem::SaveNewPerson);
@@ -457,17 +466,13 @@ impl DetailState {
         }
     }
 
-    fn section_start_indices(&self) -> [usize; 3] {
+    fn section_start_indices(&self) -> [usize; 2] {
         let items = self.items();
-        let todo_start = items
+        let items_start = items
             .iter()
-            .position(|it| matches!(it, DetailItem::Todo(_)))
+            .position(|it| matches!(it, DetailItem::Todo(_) | DetailItem::Event(_)))
             .unwrap_or(0);
-        let event_start = items
-            .iter()
-            .position(|it| matches!(it, DetailItem::Event(_)))
-            .unwrap_or(todo_start);
-        [0, todo_start, event_start]
+        [0, items_start]
     }
 }
 
@@ -988,31 +993,14 @@ impl App {
                     st.clamp_focus();
                 }
             }
-            KeyCode::Tab => {
+            KeyCode::Tab | KeyCode::BackTab => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    let starts = st.section_start_indices();
-                    let next = if st.focus_idx < starts[1] {
-                        starts[1]
-                    } else if st.focus_idx < starts[2] {
-                        starts[2]
+                    let [meta_start, items_start] = st.section_start_indices();
+                    st.focus_idx = if st.focus_idx < items_start {
+                        items_start
                     } else {
-                        starts[0]
+                        meta_start
                     };
-                    st.focus_idx = next;
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::BackTab => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    let starts = st.section_start_indices();
-                    let prev = if st.focus_idx >= starts[2] {
-                        starts[1]
-                    } else if st.focus_idx >= starts[1] {
-                        starts[0]
-                    } else {
-                        starts[2]
-                    };
-                    st.focus_idx = prev;
                     st.clamp_focus();
                 }
             }

@@ -166,11 +166,10 @@ The full-screen view is divided into navigable sections:
    - **Links**: `home`, `linkedin` (required), `github`, `gitlab`, `crates`.
    - **Tags (Multi-select Lists)**: `technologies` (from `[people].technologies`), `relationships`, `languages` (from `[people].languages`).
    - **Comment**: `comment` (free-form text).
-3. **TODO Items Section (`person.todo`)**:
-   - List of `Todo` entries (`date`, `how`, `text`); dates are color-coded the same way as the main list (red if overdue, green if due today/tomorrow, blue if ≥ 2 days in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
+3. **TODOs & Events Section (`person.todo` and `person.events`)**:
+   - Combined chronological list of all `Todo` and `Event` entries (`date`, `how`, `text`), sorted together **oldest first** by `date`.
+   - `Todo` dates are color-coded the same way as the main list (red if overdue, green if due today/tomorrow, blue if ≥ 2 days in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
-4. **Events History Section (`person.events`)**:
-   - List of past `Event` entries (`date`, `how`, `text`); multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
 5. **Footer / Status Bar**:
    - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
    - Errors are displayed in a centered **Error** popup window in the middle of the screen and dismissed with `Esc`.
