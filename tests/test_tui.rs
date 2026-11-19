@@ -1550,3 +1550,84 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_new_person_help_filename_and_validation_revert() {
+    let tmp = make_temp_cm_dir("new-person-help-and-revert");
+    fs::copy(
+        "tests/data/valid/people/alice-smith.yaml",
+        tmp.join("people").join("alice-smith.yaml"),
+    )
+    .expect("copy alice-smith.yaml");
+
+    let people = read_people(&tmp.to_string_lossy()).expect("read seeded people");
+    let mut app = App::new(
+        tmp.clone(),
+        people,
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    // Open NewPerson form and press 'h' for help popup
+    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    assert!(app.show_help);
+    let rendered_help = render_to_string(&mut app);
+    assert!(rendered_help.contains("New Person Form"));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(!app.show_help);
+
+    // Focus DetailItem::Filename and edit it, then test invalid filename error on SaveNewPerson
+    if let Screen::NewPerson(st) = &mut app.screen {
+        st.focus_item(DetailItem::Filename);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Char('!')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    if let Screen::NewPerson(st) = &mut app.screen {
+        st.focus_item(DetailItem::SaveNewPerson);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+
+    // Leave NewPerson -> open Alice Smith -> test City/State None & validation error revert on Esc
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.draft.city = None;
+        st.draft.state = None;
+        st.focus_item(DetailItem::City);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::State);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Trigger validation error on Name (clear name -> Enter -> error -> Esc reverts)
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Name);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..20 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.name, "Alice Smith");
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+}

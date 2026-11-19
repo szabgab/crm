@@ -648,3 +648,51 @@ fn test_enum_as_str_and_validation_errors() {
         crm::save_person(&bad_filename, today, &config.locations, &config.people).unwrap_err();
     assert!(err.to_string().contains("Invalid file path"));
 }
+
+#[test]
+fn test_cli_meetups_and_todo_flags() {
+    use std::fs;
+    use std::process::Command;
+
+    let bin = env!("CARGO_BIN_EXE_crm");
+    let home = std::env::temp_dir().join(format!("crm-cli-flags-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&home);
+    fs::create_dir_all(&home).expect("create temp home");
+
+    let valid_dir = std::path::Path::new("tests/data/valid")
+        .canonicalize()
+        .expect("canonicalize tests/data/valid");
+    fs::write(
+        home.join(".crm.toml"),
+        format!("cm = \"{}\"\n{TEST_LOCATIONS_TOML}", valid_dir.display()),
+    )
+    .expect("write .crm.toml");
+
+    let meetups_out = Command::new(bin)
+        .arg("--meetups")
+        .env("HOME", &home)
+        .output()
+        .expect("run crm --meetups");
+    assert!(meetups_out.status.success());
+    let meetups_stdout = String::from_utf8_lossy(&meetups_out.stdout);
+    assert!(meetups_stdout.contains("Meetups:"));
+    assert!(meetups_stdout.contains("Acme Corp"));
+
+    let todo_out = Command::new(bin)
+        .args(["--todo", "255"])
+        .env("HOME", &home)
+        .output()
+        .expect("run crm --todo 255");
+    assert!(todo_out.status.success());
+    let todo_stdout = String::from_utf8_lossy(&todo_out.stdout);
+    assert!(todo_stdout.contains("TODO items due in the next 255 days:"));
+
+    let todo_zero_out = Command::new(bin)
+        .args(["--todo", "0"])
+        .env("HOME", &home)
+        .output()
+        .expect("run crm --todo 0");
+    assert!(todo_zero_out.status.success());
+
+    let _ = fs::remove_dir_all(&home);
+}
