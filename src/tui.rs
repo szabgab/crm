@@ -143,8 +143,10 @@ pub enum EditModal {
         field: ItemField,
         item_status: ItemKind,
         date: String,
+        date_cursor: usize,
         how: Option<Channel>,
         text: String,
+        text_cursor: usize,
         snapshot: Person,
         had_validation_error: bool,
         is_new: bool,
@@ -206,6 +208,35 @@ impl EditModal {
             chosen,
             snapshot,
             had_validation_error: false,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn item_editor(
+        kind: ItemKind,
+        index: usize,
+        item_status: ItemKind,
+        date: String,
+        how: Option<Channel>,
+        text: String,
+        snapshot: Person,
+        is_new: bool,
+    ) -> Self {
+        let date_cursor = date.chars().count();
+        let text_cursor = text.chars().count();
+        Self::ItemEditor {
+            kind,
+            index,
+            field: ItemField::Text,
+            item_status,
+            date,
+            date_cursor,
+            how,
+            text,
+            text_cursor,
+            snapshot,
+            had_validation_error: false,
+            is_new,
         }
     }
 }
@@ -1035,18 +1066,16 @@ impl App {
                         text: String::new(),
                     });
                     st.focus_item(DetailItem::Todo(index));
-                    st.edit_modal = Some(EditModal::ItemEditor {
-                        kind: ItemKind::Todo,
+                    st.edit_modal = Some(EditModal::item_editor(
+                        ItemKind::Todo,
                         index,
-                        field: ItemField::Text,
-                        item_status: ItemKind::Todo,
-                        date: today_str,
-                        how: None,
-                        text: String::new(),
+                        ItemKind::Todo,
+                        today_str,
+                        None,
+                        String::new(),
                         snapshot,
-                        had_validation_error: false,
-                        is_new: true,
-                    });
+                        true,
+                    ));
                 }
                 ItemKind::Event => {
                     let index = st.draft.events.len();
@@ -1056,18 +1085,16 @@ impl App {
                         text: String::new(),
                     });
                     st.focus_item(DetailItem::Event(index));
-                    st.edit_modal = Some(EditModal::ItemEditor {
-                        kind: ItemKind::Event,
+                    st.edit_modal = Some(EditModal::item_editor(
+                        ItemKind::Event,
                         index,
-                        field: ItemField::Text,
-                        item_status: ItemKind::Event,
-                        date: today_str,
-                        how: None,
-                        text: String::new(),
+                        ItemKind::Event,
+                        today_str,
+                        None,
+                        String::new(),
                         snapshot,
-                        had_validation_error: false,
-                        is_new: true,
-                    });
+                        true,
+                    ));
                 }
             }
         }
@@ -1089,18 +1116,16 @@ impl App {
             let index = st.draft.events.len();
             st.draft.events.push(event);
             st.focus_item(DetailItem::Event(index));
-            st.edit_modal = Some(EditModal::ItemEditor {
-                kind: ItemKind::Event,
+            st.edit_modal = Some(EditModal::item_editor(
+                ItemKind::Event,
                 index,
-                field: ItemField::Text,
-                item_status: ItemKind::Event,
-                date: today_str,
-                how: todo.how,
-                text: todo.text,
+                ItemKind::Event,
+                today_str,
+                todo.how,
+                todo.text,
                 snapshot,
-                had_validation_error: false,
-                is_new: false,
-            });
+                false,
+            ));
             self.status_message = Some(
                 "Moved TODO to Events (today). Review and press Enter/Esc to save.".to_string(),
             );
@@ -1267,36 +1292,32 @@ impl App {
                 }
                 DetailItem::Todo(idx) => {
                     if let Some(todo) = st.draft.todo.get(idx) {
-                        EditModal::ItemEditor {
-                            kind: ItemKind::Todo,
-                            index: idx,
-                            field: ItemField::Text,
-                            item_status: ItemKind::Todo,
-                            date: todo.date.clone(),
-                            how: todo.how,
-                            text: todo.text.clone(),
+                        EditModal::item_editor(
+                            ItemKind::Todo,
+                            idx,
+                            ItemKind::Todo,
+                            todo.date.clone(),
+                            todo.how,
+                            todo.text.clone(),
                             snapshot,
-                            had_validation_error: false,
-                            is_new: false,
-                        }
+                            false,
+                        )
                     } else {
                         return;
                     }
                 }
                 DetailItem::Event(idx) => {
                     if let Some(ev) = st.draft.events.get(idx) {
-                        EditModal::ItemEditor {
-                            kind: ItemKind::Event,
-                            index: idx,
-                            field: ItemField::Text,
-                            item_status: ItemKind::Event,
-                            date: ev.date.clone(),
-                            how: ev.how,
-                            text: ev.text.clone(),
+                        EditModal::item_editor(
+                            ItemKind::Event,
+                            idx,
+                            ItemKind::Event,
+                            ev.date.clone(),
+                            ev.how,
+                            ev.text.clone(),
                             snapshot,
-                            had_validation_error: false,
-                            is_new: false,
-                        }
+                            false,
+                        )
                     } else {
                         return;
                     }
@@ -1364,35 +1385,14 @@ impl App {
                                 action = ModalAction::Commit;
                             }
                         }
-                        KeyCode::Left => {
-                            *cursor = cursor.saturating_sub(1);
-                        }
-                        KeyCode::Right => {
-                            let len = value.chars().count();
-                            if *cursor < len {
-                                *cursor += 1;
-                            }
-                        }
-                        KeyCode::Home => {
-                            *cursor = 0;
-                        }
-                        KeyCode::End => {
-                            *cursor = value.chars().count();
-                        }
-                        KeyCode::Backspace => {
-                            if *cursor > 0 {
-                                remove_char_at(value, *cursor - 1);
-                                *cursor -= 1;
-                            }
-                        }
-                        KeyCode::Delete => {
-                            if *cursor < value.chars().count() {
-                                remove_char_at(value, *cursor);
-                            }
-                        }
-                        KeyCode::Char(c) => {
-                            insert_char_at(value, *cursor, c);
-                            *cursor += 1;
+                        KeyCode::Left
+                        | KeyCode::Right
+                        | KeyCode::Home
+                        | KeyCode::End
+                        | KeyCode::Backspace
+                        | KeyCode::Delete
+                        | KeyCode::Char(_) => {
+                            apply_text_edit_key(value, cursor, key.code);
                         }
                         _ => {}
                     },
@@ -1489,8 +1489,10 @@ impl App {
                         field,
                         item_status,
                         date,
+                        date_cursor,
                         how,
                         text,
+                        text_cursor,
                         snapshot,
                         had_validation_error,
                         is_new,
@@ -1576,38 +1578,38 @@ impl App {
                         {
                             *how = cycle_channel(*how, 1);
                         }
-                        KeyCode::Backspace => match field {
-                            ItemField::Status => {}
-                            ItemField::Date => {
-                                date.pop();
-                            }
-                            ItemField::Text => {
-                                text.pop();
-                            }
-                            ItemField::How => {
-                                *how = None;
-                            }
-                        },
-                        KeyCode::Char(c) => match field {
-                            ItemField::Status => match c.to_ascii_lowercase() {
+                        KeyCode::Backspace if *field == ItemField::How => {
+                            *how = None;
+                        }
+                        KeyCode::Char(c) if *field == ItemField::Status => {
+                            match c.to_ascii_lowercase() {
                                 't' => *item_status = ItemKind::Todo,
                                 'd' => *item_status = ItemKind::Event,
                                 _ => {}
-                            },
-                            ItemField::Date => date.push(c),
-                            ItemField::Text => text.push(c),
-                            ItemField::How => {
-                                // Jump to first channel starting with typed character
-                                let lower = c.to_ascii_lowercase();
-                                if let Some(ch) = Channel::ALL.iter().find(|ch| {
-                                    ch.as_str()
-                                        .chars()
-                                        .next()
-                                        .is_some_and(|fc| fc.to_ascii_lowercase() == lower)
-                                }) {
-                                    *how = Some(*ch);
-                                }
                             }
+                        }
+                        KeyCode::Char(c) if *field == ItemField::How => {
+                            // Jump to first channel starting with typed character
+                            let lower = c.to_ascii_lowercase();
+                            if let Some(ch) = Channel::ALL.iter().find(|ch| {
+                                ch.as_str()
+                                    .chars()
+                                    .next()
+                                    .is_some_and(|fc| fc.to_ascii_lowercase() == lower)
+                            }) {
+                                *how = Some(*ch);
+                            }
+                        }
+                        KeyCode::Left
+                        | KeyCode::Right
+                        | KeyCode::Home
+                        | KeyCode::End
+                        | KeyCode::Backspace
+                        | KeyCode::Delete
+                        | KeyCode::Char(_) => match field {
+                            ItemField::Date => apply_text_edit_key(date, date_cursor, key.code),
+                            ItemField::Text => apply_text_edit_key(text, text_cursor, key.code),
+                            ItemField::Status | ItemField::How => {}
                         },
                         _ => {}
                     },
@@ -2510,8 +2512,10 @@ fn draw_edit_modal(
             field,
             item_status,
             date,
+            date_cursor,
             how,
             text,
+            text_cursor,
             ..
         } => {
             let status_prefix = if *field == ItemField::Status {
@@ -2535,12 +2539,22 @@ fn draw_edit_modal(
                 ItemKind::Event => "DONE",
             };
             let how_str = how.map(|h| h.as_str()).unwrap_or("<None>");
+            let date_display = if *field == ItemField::Date {
+                insert_cursor_marker(date, *date_cursor)
+            } else {
+                date.clone()
+            };
+            let text_display = if *field == ItemField::Text {
+                insert_cursor_marker(text, *text_cursor)
+            } else {
+                text.clone()
+            };
 
             let lines = vec![
                 Line::from(format!("{status_prefix}Status (↑/↓/Space): {status_str}")),
-                Line::from(format!("{date_prefix}Date (YYYY.MM.DD) : {date}")),
+                Line::from(format!("{date_prefix}Date (YYYY.MM.DD) : {date_display}")),
                 Line::from(format!("{how_prefix}How (↑/↓ or char) : {how_str}")),
-                Line::from(format!("{text_prefix}Text              : {text}")),
+                Line::from(format!("{text_prefix}Text              : {text_display}")),
                 Line::from(""),
                 Line::from(Span::styled(
                     "Tab: Next field | Enter/Esc: Save & exit edit mode",
@@ -2639,6 +2653,42 @@ fn insert_char_at(s: &mut String, char_idx: usize, ch: char) {
 fn remove_char_at(s: &mut String, char_idx: usize) {
     if let Some((byte_idx, _)) = s.char_indices().nth(char_idx) {
         s.remove(byte_idx);
+    }
+}
+
+fn apply_text_edit_key(value: &mut String, cursor: &mut usize, code: KeyCode) {
+    match code {
+        KeyCode::Left => {
+            *cursor = cursor.saturating_sub(1);
+        }
+        KeyCode::Right => {
+            let len = value.chars().count();
+            if *cursor < len {
+                *cursor += 1;
+            }
+        }
+        KeyCode::Home => {
+            *cursor = 0;
+        }
+        KeyCode::End => {
+            *cursor = value.chars().count();
+        }
+        KeyCode::Backspace => {
+            if *cursor > 0 {
+                remove_char_at(value, *cursor - 1);
+                *cursor -= 1;
+            }
+        }
+        KeyCode::Delete => {
+            if *cursor < value.chars().count() {
+                remove_char_at(value, *cursor);
+            }
+        }
+        KeyCode::Char(c) => {
+            insert_char_at(value, *cursor, c);
+            *cursor += 1;
+        }
+        _ => {}
     }
 }
 

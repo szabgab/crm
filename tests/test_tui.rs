@@ -1968,6 +1968,12 @@ fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
     assert!(modal_default.contains("TODO"));
 
     type_str(&mut app, "Done via status");
+    let modal_text_cursor = render_to_string(&mut app);
+    assert!(modal_text_cursor.contains("Done via status|"));
+    app.handle_key_event(key(KeyCode::Home));
+    let modal_text_home = render_to_string(&mut app);
+    assert!(modal_text_home.contains("|Done via status"));
+    app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Down)); // Select Conference
     app.handle_key_event(key(KeyCode::Tab)); // How -> Text
