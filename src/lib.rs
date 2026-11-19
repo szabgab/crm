@@ -409,59 +409,58 @@ pub fn validate_person_technologies(
     )
 }
 
+fn validate_date_sequence<'a>(
+    dates: impl IntoIterator<Item = &'a str>,
+    item_label: &str,
+    list_label: &str,
+    filename: &str,
+    max_date: Option<NaiveDate>,
+) -> anyhow::Result<()> {
+    let mut prev_date: Option<NaiveDate> = None;
+    for raw_date in dates {
+        let date = NaiveDate::parse_from_str(raw_date, "%Y.%m.%d").map_err(|err| {
+            anyhow::anyhow!(
+                "Invalid {item_label} date '{raw_date}' in '{filename}' (expected YYYY.MM.DD): {err}"
+            )
+        })?;
+        if let Some(max) = max_date {
+            if date > max {
+                return Err(anyhow::anyhow!(
+                    "Event date '{}' cannot be in the future (today is {}) in '{}'",
+                    raw_date,
+                    max.format("%Y.%m.%d"),
+                    filename
+                ));
+            }
+        }
+        if let Some(prev) = prev_date {
+            if date < prev {
+                return Err(anyhow::anyhow!(
+                    "{list_label} are not sorted by date ascending in '{filename}': '{raw_date}' comes after '{}'",
+                    prev.format("%Y.%m.%d")
+                ));
+            }
+        }
+        prev_date = Some(date);
+    }
+    Ok(())
+}
+
 pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> anyhow::Result<()> {
-    let mut prev_event_date: Option<NaiveDate> = None;
-    for event in &person.events {
-        let date = NaiveDate::parse_from_str(&event.date, "%Y.%m.%d").map_err(|err| {
-            anyhow::anyhow!(
-                "Invalid event date '{}' in '{}' (expected YYYY.MM.DD): {err}",
-                event.date,
-                person.filename
-            )
-        })?;
-        if date > today {
-            return Err(anyhow::anyhow!(
-                "Event date '{}' cannot be in the future (today is {}) in '{}'",
-                event.date,
-                today.format("%Y.%m.%d"),
-                person.filename
-            ));
-        }
-        if let Some(prev) = prev_event_date {
-            if date < prev {
-                return Err(anyhow::anyhow!(
-                    "Events are not sorted by date ascending in '{}': '{}' comes after '{}'",
-                    person.filename,
-                    event.date,
-                    prev.format("%Y.%m.%d")
-                ));
-            }
-        }
-        prev_event_date = Some(date);
-    }
-
-    let mut prev_todo_date: Option<NaiveDate> = None;
-    for todo in &person.todo {
-        let date = NaiveDate::parse_from_str(&todo.date, "%Y.%m.%d").map_err(|err| {
-            anyhow::anyhow!(
-                "Invalid todo date '{}' in '{}' (expected YYYY.MM.DD): {err}",
-                todo.date,
-                person.filename
-            )
-        })?;
-        if let Some(prev) = prev_todo_date {
-            if date < prev {
-                return Err(anyhow::anyhow!(
-                    "Todo items are not sorted by date ascending in '{}': '{}' comes after '{}'",
-                    person.filename,
-                    todo.date,
-                    prev.format("%Y.%m.%d")
-                ));
-            }
-        }
-        prev_todo_date = Some(date);
-    }
-
+    validate_date_sequence(
+        person.events.iter().map(|e| e.date.as_str()),
+        "event",
+        "Events",
+        &person.filename,
+        Some(today),
+    )?;
+    validate_date_sequence(
+        person.todo.iter().map(|t| t.date.as_str()),
+        "todo",
+        "Todo items",
+        &person.filename,
+        None,
+    )?;
     Ok(())
 }
 
