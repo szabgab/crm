@@ -226,6 +226,52 @@ fn selected_indices<T>(items: &[T], mut pred: impl FnMut(&T) -> bool) -> Vec<usi
         .collect()
 }
 
+fn table_normalize(state: &mut TableState, len: usize) {
+    if len == 0 {
+        state.select(None);
+    } else {
+        let idx = state.selected().unwrap_or(0).min(len - 1);
+        state.select(Some(idx));
+    }
+}
+
+fn table_select_next(state: &mut TableState, len: usize) {
+    if len > 0 {
+        let next = match state.selected() {
+            Some(i) if i + 1 < len => i + 1,
+            Some(_) => len - 1,
+            None => 0,
+        };
+        state.select(Some(next));
+    }
+}
+
+fn table_select_prev(state: &mut TableState, len: usize) {
+    if len > 0 {
+        let prev = match state.selected() {
+            Some(i) if i > 0 => i - 1,
+            _ => 0,
+        };
+        state.select(Some(prev));
+    }
+}
+
+fn table_page_down(state: &mut TableState, len: usize, step: usize) {
+    if len > 0 {
+        let current = state.selected().unwrap_or(0);
+        let next = current.saturating_add(step).min(len - 1);
+        state.select(Some(next));
+    }
+}
+
+fn table_page_up(state: &mut TableState, len: usize, step: usize) {
+    if len > 0 {
+        let current = state.selected().unwrap_or(0);
+        let prev = current.saturating_sub(step);
+        state.select(Some(prev));
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DetailState {
     pub person_idx: Option<usize>,
@@ -511,16 +557,7 @@ impl App {
 
     fn normalize_meetups_selection(&mut self) {
         let len = self.meetup_rows().len();
-        if len == 0 {
-            self.meetups_table_state.select(None);
-        } else {
-            let idx = self
-                .meetups_table_state
-                .selected()
-                .unwrap_or(0)
-                .min(len - 1);
-            self.meetups_table_state.select(Some(idx));
-        }
+        table_normalize(&mut self.meetups_table_state, len);
     }
 
     pub fn due_todos(&self) -> Vec<TodoRow> {
@@ -608,12 +645,7 @@ impl App {
 
     fn normalize_table_selection(&mut self) {
         let len = self.due_todos().len();
-        if len == 0 {
-            self.table_state.select(None);
-        } else {
-            let idx = self.table_state.selected().unwrap_or(0).min(len - 1);
-            self.table_state.select(Some(idx));
-        }
+        table_normalize(&mut self.table_state, len);
     }
 
     fn is_input_active(&self) -> bool {
@@ -658,45 +690,30 @@ impl App {
 
     fn select_next_row(&mut self) {
         let len = self.due_todos().len();
-        if len > 0 {
-            let next = match self.table_state.selected() {
-                Some(i) if i + 1 < len => i + 1,
-                Some(_) => len - 1,
-                None => 0,
-            };
-            self.table_state.select(Some(next));
-        }
+        table_select_next(&mut self.table_state, len);
     }
 
     fn select_prev_row(&mut self) {
         let len = self.due_todos().len();
-        if len > 0 {
-            let prev = match self.table_state.selected() {
-                Some(i) if i > 0 => i - 1,
-                _ => 0,
-            };
-            self.table_state.select(Some(prev));
-        }
+        table_select_prev(&mut self.table_state, len);
     }
 
     fn page_down_rows(&mut self) {
         let len = self.due_todos().len();
-        if len > 0 {
-            let step = self.tui_config.effective_page_size();
-            let current = self.table_state.selected().unwrap_or(0);
-            let next = current.saturating_add(step).min(len - 1);
-            self.table_state.select(Some(next));
-        }
+        table_page_down(
+            &mut self.table_state,
+            len,
+            self.tui_config.effective_page_size(),
+        );
     }
 
     fn page_up_rows(&mut self) {
         let len = self.due_todos().len();
-        if len > 0 {
-            let step = self.tui_config.effective_page_size();
-            let current = self.table_state.selected().unwrap_or(0);
-            let prev = current.saturating_sub(step);
-            self.table_state.select(Some(prev));
-        }
+        table_page_up(
+            &mut self.table_state,
+            len,
+            self.tui_config.effective_page_size(),
+        );
     }
 
     fn handle_todo_list_key(&mut self, key: KeyEvent) {
@@ -800,42 +817,27 @@ impl App {
             }
             KeyCode::Down | KeyCode::Char('j') => {
                 let len = self.meetup_rows().len();
-                if len > 0 {
-                    let next = match self.meetups_table_state.selected() {
-                        Some(i) if i + 1 < len => i + 1,
-                        Some(_) => len - 1,
-                        None => 0,
-                    };
-                    self.meetups_table_state.select(Some(next));
-                }
+                table_select_next(&mut self.meetups_table_state, len);
             }
             KeyCode::Up | KeyCode::Char('k') => {
                 let len = self.meetup_rows().len();
-                if len > 0 {
-                    let prev = match self.meetups_table_state.selected() {
-                        Some(i) if i > 0 => i - 1,
-                        _ => 0,
-                    };
-                    self.meetups_table_state.select(Some(prev));
-                }
+                table_select_prev(&mut self.meetups_table_state, len);
             }
             KeyCode::PageDown => {
                 let len = self.meetup_rows().len();
-                if len > 0 {
-                    let step = self.tui_config.effective_page_size();
-                    let current = self.meetups_table_state.selected().unwrap_or(0);
-                    let next = current.saturating_add(step).min(len - 1);
-                    self.meetups_table_state.select(Some(next));
-                }
+                table_page_down(
+                    &mut self.meetups_table_state,
+                    len,
+                    self.tui_config.effective_page_size(),
+                );
             }
             KeyCode::PageUp => {
                 let len = self.meetup_rows().len();
-                if len > 0 {
-                    let step = self.tui_config.effective_page_size();
-                    let current = self.meetups_table_state.selected().unwrap_or(0);
-                    let prev = current.saturating_sub(step);
-                    self.meetups_table_state.select(Some(prev));
-                }
+                table_page_up(
+                    &mut self.meetups_table_state,
+                    len,
+                    self.tui_config.effective_page_size(),
+                );
             }
             _ => {}
         }
