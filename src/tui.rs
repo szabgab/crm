@@ -1568,6 +1568,21 @@ impl App {
                                 ItemField::Text => ItemField::How,
                             };
                         }
+                        KeyCode::Enter
+                            if *field == ItemField::Text
+                                && (key.modifiers.contains(KeyModifiers::SHIFT)
+                                    || key.modifiers.contains(KeyModifiers::ALT)) =>
+                        {
+                            insert_char_at(text, *text_cursor, '\n');
+                            *text_cursor += 1;
+                        }
+                        KeyCode::Char('j')
+                            if *field == ItemField::Text
+                                && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                        {
+                            insert_char_at(text, *text_cursor, '\n');
+                            *text_cursor += 1;
+                        }
                         KeyCode::Enter => {
                             if !has_min_visible_chars(text) {
                                 *had_validation_error = true;
@@ -2810,17 +2825,25 @@ fn draw_edit_modal(
                 text.clone()
             };
 
-            let lines = vec![
+            let mut lines = vec![
                 Line::from(format!("{status_prefix}Status (↑/↓/Space): {status_str}")),
                 Line::from(format!("{date_prefix}Date (YYYY.MM.DD) : {date_display}")),
                 Line::from(format!("{how_prefix}How (↑/↓ or char) : {how_str}")),
-                Line::from(format!("{text_prefix}Text              : {text_display}")),
-                Line::from(""),
-                Line::from(Span::styled(
-                    "Tab: Next field | Enter/Esc: Save & exit edit mode",
-                    Style::default().fg(Color::DarkGray),
-                )),
             ];
+            for (i, line) in text_display.split('\n').enumerate() {
+                if i == 0 {
+                    lines.push(Line::from(format!(
+                        "{text_prefix}Text              : {line}"
+                    )));
+                } else {
+                    lines.push(Line::from(format!("                      {line}")));
+                }
+            }
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled(
+                "Tab: Next | Shift+Enter/Ctrl+J: Newline | Enter/Esc: Save",
+                Style::default().fg(Color::DarkGray),
+            )));
             let p = Paragraph::new(lines)
                 .block(
                     Block::default()

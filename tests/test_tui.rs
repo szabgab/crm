@@ -2316,3 +2316,43 @@ fn test_tui_new_person_esc_confirm_popup() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_item_editor_multiline_text_and_roundtrip() {
+    let tmp = make_temp_cm_dir("item-multiline");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Alice Smith -> add a new TODO with multi-line text using Shift+Enter and Ctrl+J
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('a')));
+    type_str(&mut app, "Line one");
+    app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT));
+    type_str(&mut app, "Line two");
+    app.handle_key_event(ctrl_key('j'));
+    type_str(&mut app, "Line three");
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Line one"));
+    assert!(rendered.contains("Line two"));
+    assert!(rendered.contains("Line three|"));
+
+    app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
+    app.handle_key_event(key(KeyCode::Down)); // Select Conference
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
+    assert!(alice
+        .todo
+        .iter()
+        .any(|t| t.text == "Line one\nLine two\nLine three"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
