@@ -147,6 +147,7 @@ pub enum EditModal {
         text: String,
         snapshot: Person,
         had_validation_error: bool,
+        is_new: bool,
     },
     ConfirmDelete {
         kind: ItemKind,
@@ -1023,6 +1024,7 @@ impl App {
                         text: String::new(),
                         snapshot,
                         had_validation_error: false,
+                        is_new: true,
                     });
                 }
                 ItemKind::Event => {
@@ -1042,6 +1044,7 @@ impl App {
                         text: String::new(),
                         snapshot,
                         had_validation_error: false,
+                        is_new: true,
                     });
                 }
             }
@@ -1073,6 +1076,7 @@ impl App {
                 text: todo.text,
                 snapshot,
                 had_validation_error: false,
+                is_new: false,
             });
             self.status_message = Some(
                 "Moved TODO to Events (today). Review and press Enter/Esc to save.".to_string(),
@@ -1249,6 +1253,7 @@ impl App {
                             text: todo.text.clone(),
                             snapshot,
                             had_validation_error: false,
+                            is_new: false,
                         }
                     } else {
                         return;
@@ -1265,6 +1270,7 @@ impl App {
                             text: ev.text.clone(),
                             snapshot,
                             had_validation_error: false,
+                            is_new: false,
                         }
                     } else {
                         return;
@@ -1461,6 +1467,7 @@ impl App {
                         text,
                         snapshot,
                         had_validation_error,
+                        is_new,
                     } => match key.code {
                         KeyCode::Tab => {
                             *field = match field {
@@ -1477,18 +1484,27 @@ impl App {
                             };
                         }
                         KeyCode::Enter => {
-                            if has_min_visible_chars(text) {
-                                apply_item_editor(&mut st.draft, *kind, *index, date, *how, text);
-                                action = ModalAction::Commit;
-                            } else {
+                            if !has_min_visible_chars(text) {
                                 *had_validation_error = true;
                                 action = ModalAction::ValidationError(format!(
                                     "Text must have at least {MIN_ITEM_VISIBLE_CHARS} visible characters (press Esc to cancel)"
                                 ));
+                            } else if *is_new && how.is_none() {
+                                *had_validation_error = true;
+                                action = ModalAction::ValidationError(
+                                    "Please select a channel for 'How' (press Esc to cancel)"
+                                        .to_string(),
+                                );
+                            } else {
+                                apply_item_editor(&mut st.draft, *kind, *index, date, *how, text);
+                                action = ModalAction::Commit;
                             }
                         }
                         KeyCode::Esc => {
-                            if *had_validation_error || !has_min_visible_chars(text) {
+                            if *had_validation_error
+                                || !has_min_visible_chars(text)
+                                || (*is_new && how.is_none())
+                            {
                                 action =
                                     ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
                             } else {

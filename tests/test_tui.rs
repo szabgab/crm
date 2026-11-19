@@ -1276,6 +1276,8 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
     for ch in "Follow up".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
+    app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
+    app.handle_key_event(key(KeyCode::Down)); // Select Conference
     app.handle_key_event(key(KeyCode::Enter));
 
     match &app.screen {
@@ -1699,6 +1701,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Left));
     app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Right));
     app.handle_key_event(key(KeyCode::Tab)); // How -> Text
     for ch in "Met up".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
@@ -1829,6 +1832,28 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     for ch in "hey".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
+    app.handle_key_event(key(KeyCode::Esc));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert!(st.edit_modal.is_none());
+            assert_eq!(st.draft.events.len(), initial_events);
+        }
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    }
+
+    // 3. Add Event with >= 5 visible chars but missing How -> Enter shows error, Esc cancels
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::AddEvent);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    for ch in "Met at conf".chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("select a channel for 'How'")));
     app.handle_key_event(key(KeyCode::Esc));
     match &app.screen {
         Screen::PersonDetail(st) => {

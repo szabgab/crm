@@ -205,7 +205,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
-   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters; otherwise it is not saved (`Enter` shows an inline validation error and `Esc` cancels/reverts the item).
+   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and for newly added items `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not saved (`Enter` shows an inline validation error and `Esc` cancels/reverts the item).
 2. **Error Handling**:
    - If validation fails, the TUI displays an inline error banner in the footer and either stays in Edit Mode or reverts the invalid edit if the user presses `Esc` again.
 3. **Persistence**:
