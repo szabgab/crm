@@ -2037,3 +2037,56 @@ fn test_tui_detail_multiline_and_wrapped_items_align_indent() {
         .expect("wrapped text on second Event row");
     assert_eq!(event_first_col, first_non_space);
 }
+
+#[test]
+fn test_tui_detail_colors_todo_dates() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Seed Alice Smith's todos with overdue (2026.11.17), today (2026.11.18), and 2+ days future (2026.11.20)
+    // and move focus off Todo(0) so highlight background/fg doesn't override date color.
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.draft.todo = vec![
+            Todo {
+                date: "2026.11.17".to_string(),
+                how: None,
+                text: "Overdue item".to_string(),
+            },
+            Todo {
+                date: "2026.11.18".to_string(),
+                how: None,
+                text: "Today item".to_string(),
+            },
+            Todo {
+                date: "2026.11.20".to_string(),
+                how: None,
+                text: "Future item".to_string(),
+            },
+        ];
+        st.focus_item(DetailItem::Name);
+    }
+
+    let backend = TestBackend::new(120, 35);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer().clone();
+
+    let find_cell_fg = |needle: &str| -> Color {
+        for y in 0..buf.area.height {
+            let row_str: String = (0..buf.area.width)
+                .map(|x| buf[(x, y)].symbol().to_string())
+                .collect();
+            if let Some(x) = row_str.find(needle) {
+                return buf[(x as u16, y)].fg;
+            }
+        }
+        panic!("Did not find '{needle}' in rendered buffer");
+    };
+
+    assert_eq!(find_cell_fg("2026.11.17"), Color::Red);
+    assert_eq!(find_cell_fg("2026.11.18"), Color::Green);
+    assert_eq!(find_cell_fg("2026.11.20"), Color::Blue);
+}

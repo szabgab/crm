@@ -2017,12 +2017,8 @@ impl App {
                 let is_selected = selected_idx == Some(idx);
                 let date_style = if r.todo_idx.is_none() {
                     Style::default()
-                } else if r.is_future {
-                    Style::default().fg(Color::Blue)
-                } else if r.is_overdue {
-                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
                 } else {
-                    Style::default().fg(Color::Green)
+                    todo_date_style(&r.date, self.today)
                 };
                 let company_cell = if r.company == "-" || r.company.is_empty() {
                     Cell::from(r.company.clone())
@@ -2211,7 +2207,7 @@ impl App {
         let inner_width = chunks[1].width.saturating_sub(2) as usize;
         let list_items: Vec<ListItem> = items
             .iter()
-            .map(|item| ListItem::new(format_detail_item(st, *item, inner_width)))
+            .map(|item| build_detail_list_item(st, *item, inner_width, self.today))
             .collect();
 
         let list = List::new(list_items)
@@ -2252,12 +2248,22 @@ impl App {
     }
 }
 
-fn format_wrapped_item(prefix: &str, text: &str, max_width: usize) -> String {
-    let prefix_len = prefix.chars().count();
-    let indent = " ".repeat(prefix_len);
-    let avail = max_width.saturating_sub(prefix_len).max(1);
-    let mut out_lines: Vec<String> = Vec::new();
+fn todo_date_style(date: &str, today: NaiveDate) -> Style {
+    let today_str = today.format("%Y.%m.%d").to_string();
+    let future_cutoff_str = (today + chrono::Duration::days(2))
+        .format("%Y.%m.%d")
+        .to_string();
+    if date >= future_cutoff_str.as_str() {
+        Style::default().fg(Color::Blue)
+    } else if date < today_str.as_str() {
+        Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Green)
+    }
+}
 
+fn wrap_text_lines(text: &str, avail: usize) -> Vec<String> {
+    let mut out_lines: Vec<String> = Vec::new();
     for raw_line in text.split('\n') {
         let mut current = String::new();
         for word in raw_line.split_whitespace() {
@@ -2283,19 +2289,66 @@ fn format_wrapped_item(prefix: &str, text: &str, max_width: usize) -> String {
         }
         out_lines.push(current);
     }
-
     out_lines
-        .into_iter()
-        .enumerate()
-        .map(|(i, line)| {
-            let pfx = if i == 0 { prefix } else { &indent };
-            format!("{pfx}{line}")
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
-fn format_detail_item(st: &DetailState, item: DetailItem, inner_width: usize) -> String {
+fn build_detail_list_item(
+    st: &DetailState,
+    item: DetailItem,
+    inner_width: usize,
+    today: NaiveDate,
+) -> ListItem<'static> {
+    let p = &st.draft;
+    match item {
+        DetailItem::Todo(idx) => {
+            let t = &p.todo[idx];
+            let how = t.how.map(|h| h.as_str()).unwrap_or("-");
+            let prefix_len = format!("  [TODO] {} ({}) ", t.date, how).chars().count();
+            let avail = inner_width.saturating_sub(prefix_len).max(1);
+            let wrapped = wrap_text_lines(&t.text, avail);
+            let indent = " ".repeat(prefix_len);
+            let date_style = todo_date_style(&t.date, today);
+            let mut lines = Vec::with_capacity(wrapped.len());
+            for (i, line) in wrapped.into_iter().enumerate() {
+                if i == 0 {
+                    lines.push(Line::from(vec![
+                        Span::raw("  [TODO] "),
+                        Span::styled(t.date.clone(), date_style),
+                        Span::raw(format!(" ({how}) {line}")),
+                    ]));
+                } else {
+                    lines.push(Line::from(format!("{indent}{line}")));
+                }
+            }
+            ListItem::new(lines)
+        }
+        DetailItem::Event(idx) => {
+            let e = &p.events[idx];
+            let how = e.how.map(|h| h.as_str()).unwrap_or("-");
+            let prefix = format!("  [EVENT] {} ({}) ", e.date, how);
+            let prefix_len = prefix.chars().count();
+            let avail = inner_width.saturating_sub(prefix_len).max(1);
+            let wrapped = wrap_text_lines(&e.text, avail);
+            let indent = " ".repeat(prefix_len);
+            let lines: Vec<Line<'static>> = wrapped
+                .into_iter()
+                .enumerate()
+                .map(|(i, line)| {
+                    let pfx = if i == 0 {
+                        prefix.as_str()
+                    } else {
+                        indent.as_str()
+                    };
+                    Line::from(format!("{pfx}{line}"))
+                })
+                .collect();
+            ListItem::new(lines)
+        }
+        _ => ListItem::new(format_detail_item(st, item)),
+    }
+}
+
+fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
     let p = &st.draft;
     match item {
         DetailItem::SaveNewPerson => "[ Save New Person (Ctrl+S or Enter) ]".to_string(),
@@ -2330,18 +2383,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem, inner_width: usize) ->
             format!("Languages     : [{}]", p.languages.join(", "))
         }
         DetailItem::Comment => format!("Comment       : {}", p.comment.as_deref().unwrap_or("")),
-        DetailItem::Todo(idx) => {
-            let t = &p.todo[idx];
-            let how = t.how.map(|h| h.as_str()).unwrap_or("-");
-            let prefix = format!("  [TODO] {} ({}) ", t.date, how);
-            format_wrapped_item(&prefix, &t.text, inner_width)
-        }
-        DetailItem::Event(idx) => {
-            let e = &p.events[idx];
-            let how = e.how.map(|h| h.as_str()).unwrap_or("-");
-            let prefix = format!("  [EVENT] {} ({}) ", e.date, how);
-            format_wrapped_item(&prefix, &e.text, inner_width)
-        }
+        DetailItem::Todo(_) | DetailItem::Event(_) => String::new(),
     }
 }
 

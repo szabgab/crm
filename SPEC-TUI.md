@@ -167,7 +167,7 @@ The full-screen view is divided into navigable sections:
    - **Tags (Multi-select Lists)**: `technologies` (from `[people].technologies`), `relationships`, `languages` (from `[people].languages`).
    - **Comment**: `comment` (free-form text).
 3. **TODO Items Section (`person.todo`)**:
-   - List of `Todo` entries (`date`, `how`, `text`); multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
+   - List of `Todo` entries (`date`, `how`, `text`); dates are color-coded the same way as the main list (red if overdue, green if due today/tomorrow, blue if ≥ 2 days in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
 4. **Events History Section (`person.events`)**:
    - List of past `Event` entries (`date`, `how`, `text`); multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
