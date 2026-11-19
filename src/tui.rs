@@ -173,6 +173,57 @@ impl EditModal {
             had_validation_error: false,
         }
     }
+
+    fn single_enum(
+        label: &'static str,
+        target: SingleEnumTarget,
+        selected: usize,
+        allow_none: bool,
+        snapshot: Person,
+    ) -> Self {
+        Self::SingleEnum {
+            label,
+            target,
+            filter: String::new(),
+            selected,
+            allow_none,
+            snapshot,
+            had_validation_error: false,
+        }
+    }
+
+    fn multi_enum(
+        label: &'static str,
+        target: MultiEnumTarget,
+        chosen: Vec<usize>,
+        snapshot: Person,
+    ) -> Self {
+        Self::MultiEnum {
+            label,
+            target,
+            selected: 0,
+            chosen,
+            snapshot,
+            had_validation_error: false,
+        }
+    }
+}
+
+fn optional_list_index(current: Option<&str>, options: &[String], allow_none: bool) -> usize {
+    let offset = usize::from(allow_none);
+    current
+        .and_then(|val| options.iter().position(|x| x == val))
+        .map(|i| i + offset)
+        .unwrap_or(0)
+}
+
+fn selected_indices<T>(items: &[T], mut pred: impl FnMut(&T) -> bool) -> Vec<usize> {
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| pred(item))
+        .map(|(i, _)| i)
+        .collect()
 }
 
 #[derive(Debug, Clone)]
@@ -1065,134 +1116,82 @@ impl App {
                         .iter()
                         .position(|s| *s == st.draft.status)
                         .unwrap_or(0);
-                    EditModal::SingleEnum {
-                        label: "Status (required)",
-                        target: SingleEnumTarget::Status,
-                        filter: String::new(),
+                    EditModal::single_enum(
+                        "Status (required)",
+                        SingleEnumTarget::Status,
                         selected,
-                        allow_none: false,
+                        false,
                         snapshot,
-                        had_validation_error: false,
-                    }
+                    )
                 }
                 DetailItem::City => {
-                    let selected = match st.draft.city.as_deref() {
-                        None => 0,
-                        Some(c) => self
-                            .locations
-                            .cities
-                            .iter()
-                            .position(|x| x == c)
-                            .map(|i| i + 1)
-                            .unwrap_or(0),
-                    };
-                    EditModal::SingleEnum {
-                        label: "City",
-                        target: SingleEnumTarget::City,
-                        filter: String::new(),
-                        selected,
-                        allow_none: true,
-                        snapshot,
-                        had_validation_error: false,
-                    }
+                    let selected =
+                        optional_list_index(st.draft.city.as_deref(), &self.locations.cities, true);
+                    EditModal::single_enum("City", SingleEnumTarget::City, selected, true, snapshot)
                 }
                 DetailItem::State => {
-                    let selected = match st.draft.state.as_deref() {
-                        None => 0,
-                        Some(s) => self
-                            .locations
-                            .states
-                            .iter()
-                            .position(|x| x == s)
-                            .map(|i| i + 1)
-                            .unwrap_or(0),
-                    };
-                    EditModal::SingleEnum {
-                        label: "State",
-                        target: SingleEnumTarget::State,
-                        filter: String::new(),
+                    let selected = optional_list_index(
+                        st.draft.state.as_deref(),
+                        &self.locations.states,
+                        true,
+                    );
+                    EditModal::single_enum(
+                        "State",
+                        SingleEnumTarget::State,
                         selected,
-                        allow_none: true,
+                        true,
                         snapshot,
-                        had_validation_error: false,
-                    }
+                    )
                 }
                 DetailItem::Country => {
-                    let selected = match st.draft.country.as_deref() {
-                        None => 0,
-                        Some(c) => self
-                            .locations
-                            .countries
-                            .iter()
-                            .position(|x| x == c)
-                            .unwrap_or(0),
-                    };
-                    EditModal::SingleEnum {
-                        label: "Country (required)",
-                        target: SingleEnumTarget::Country,
-                        filter: String::new(),
+                    let selected = optional_list_index(
+                        st.draft.country.as_deref(),
+                        &self.locations.countries,
+                        false,
+                    );
+                    EditModal::single_enum(
+                        "Country (required)",
+                        SingleEnumTarget::Country,
                         selected,
-                        allow_none: false,
+                        false,
                         snapshot,
-                        had_validation_error: false,
-                    }
+                    )
                 }
                 DetailItem::Technologies => {
-                    let chosen = self
-                        .people_config
-                        .technologies
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, t)| st.draft.technologies.contains(t))
-                        .map(|(i, _)| i)
-                        .collect();
-                    EditModal::MultiEnum {
-                        label: "Technologies (Space to toggle)",
-                        target: MultiEnumTarget::Technologies,
-                        selected: 0,
+                    let chosen = selected_indices(&self.people_config.technologies, |t| {
+                        st.draft.technologies.contains(t)
+                    });
+                    EditModal::multi_enum(
+                        "Technologies (Space to toggle)",
+                        MultiEnumTarget::Technologies,
                         chosen,
                         snapshot,
-                        had_validation_error: false,
-                    }
+                    )
                 }
                 DetailItem::Relationships => {
-                    let chosen = Relationship::ALL
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, r)| {
-                            st.draft
-                                .relationships
-                                .as_ref()
-                                .is_some_and(|list| list.contains(r))
-                        })
-                        .map(|(i, _)| i)
-                        .collect();
-                    EditModal::MultiEnum {
-                        label: "Relationships (Space to toggle)",
-                        target: MultiEnumTarget::Relationships,
-                        selected: 0,
+                    let chosen = selected_indices(Relationship::ALL, |r| {
+                        st.draft
+                            .relationships
+                            .as_ref()
+                            .is_some_and(|list| list.contains(r))
+                    });
+                    EditModal::multi_enum(
+                        "Relationships (Space to toggle)",
+                        MultiEnumTarget::Relationships,
                         chosen,
                         snapshot,
-                        had_validation_error: false,
-                    }
+                    )
                 }
                 DetailItem::Languages => {
-                    let chosen = self
-                        .people_config
-                        .languages
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, l)| st.draft.languages.contains(l))
-                        .map(|(i, _)| i)
-                        .collect();
-                    EditModal::MultiEnum {
-                        label: "Languages (Space to toggle)",
-                        target: MultiEnumTarget::Languages,
-                        selected: 0,
+                    let chosen = selected_indices(&self.people_config.languages, |l| {
+                        st.draft.languages.contains(l)
+                    });
+                    EditModal::multi_enum(
+                        "Languages (Space to toggle)",
+                        MultiEnumTarget::Languages,
                         chosen,
                         snapshot,
-                        had_validation_error: false,
-                    }
+                    )
                 }
                 DetailItem::Todo(idx) => {
                     if let Some(todo) = st.draft.todo.get(idx) {
