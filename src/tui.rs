@@ -105,6 +105,7 @@ pub enum ItemKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemField {
+    Status,
     Date,
     How,
     Text,
@@ -142,6 +143,7 @@ pub enum EditModal {
         kind: ItemKind,
         index: usize,
         field: ItemField,
+        item_status: ItemKind,
         date: String,
         how: Option<Channel>,
         text: String,
@@ -1050,6 +1052,7 @@ impl App {
                         kind: ItemKind::Todo,
                         index,
                         field: ItemField::Text,
+                        item_status: ItemKind::Todo,
                         date: today_str,
                         how: None,
                         text: String::new(),
@@ -1070,6 +1073,7 @@ impl App {
                         kind: ItemKind::Event,
                         index,
                         field: ItemField::Text,
+                        item_status: ItemKind::Event,
                         date: today_str,
                         how: None,
                         text: String::new(),
@@ -1102,6 +1106,7 @@ impl App {
                 kind: ItemKind::Event,
                 index,
                 field: ItemField::Text,
+                item_status: ItemKind::Event,
                 date: today_str,
                 how: todo.how,
                 text: todo.text,
@@ -1279,6 +1284,7 @@ impl App {
                             kind: ItemKind::Todo,
                             index: idx,
                             field: ItemField::Text,
+                            item_status: ItemKind::Todo,
                             date: todo.date.clone(),
                             how: todo.how,
                             text: todo.text.clone(),
@@ -1296,6 +1302,7 @@ impl App {
                             kind: ItemKind::Event,
                             index: idx,
                             field: ItemField::Text,
+                            item_status: ItemKind::Event,
                             date: ev.date.clone(),
                             how: ev.how,
                             text: ev.text.clone(),
@@ -1493,6 +1500,7 @@ impl App {
                         kind,
                         index,
                         field,
+                        item_status,
                         date,
                         how,
                         text,
@@ -1502,14 +1510,16 @@ impl App {
                     } => match key.code {
                         KeyCode::Tab => {
                             *field = match field {
+                                ItemField::Status => ItemField::Date,
                                 ItemField::Date => ItemField::How,
                                 ItemField::How => ItemField::Text,
-                                ItemField::Text => ItemField::Date,
+                                ItemField::Text => ItemField::Status,
                             };
                         }
                         KeyCode::BackTab => {
                             *field = match field {
-                                ItemField::Date => ItemField::Text,
+                                ItemField::Status => ItemField::Text,
+                                ItemField::Date => ItemField::Status,
                                 ItemField::How => ItemField::Date,
                                 ItemField::Text => ItemField::How,
                             };
@@ -1527,7 +1537,15 @@ impl App {
                                         .to_string(),
                                 );
                             } else {
-                                apply_item_editor(&mut st.draft, *kind, *index, date, *how, text);
+                                apply_item_editor(
+                                    &mut st.draft,
+                                    *kind,
+                                    *index,
+                                    *item_status,
+                                    date,
+                                    *how,
+                                    text,
+                                );
                                 action = ModalAction::Commit;
                             }
                         }
@@ -1539,9 +1557,29 @@ impl App {
                                 action =
                                     ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
                             } else {
-                                apply_item_editor(&mut st.draft, *kind, *index, date, *how, text);
+                                apply_item_editor(
+                                    &mut st.draft,
+                                    *kind,
+                                    *index,
+                                    *item_status,
+                                    date,
+                                    *how,
+                                    text,
+                                );
                                 action = ModalAction::Commit;
                             }
+                        }
+                        KeyCode::Up
+                        | KeyCode::Down
+                        | KeyCode::Left
+                        | KeyCode::Right
+                        | KeyCode::Char(' ')
+                            if *field == ItemField::Status =>
+                        {
+                            *item_status = match item_status {
+                                ItemKind::Todo => ItemKind::Event,
+                                ItemKind::Event => ItemKind::Todo,
+                            };
                         }
                         KeyCode::Up | KeyCode::Left if *field == ItemField::How => {
                             *how = cycle_channel(*how, -1);
@@ -1552,6 +1590,7 @@ impl App {
                             *how = cycle_channel(*how, 1);
                         }
                         KeyCode::Backspace => match field {
+                            ItemField::Status => {}
                             ItemField::Date => {
                                 date.pop();
                             }
@@ -1563,6 +1602,11 @@ impl App {
                             }
                         },
                         KeyCode::Char(c) => match field {
+                            ItemField::Status => match c.to_ascii_lowercase() {
+                                't' => *item_status = ItemKind::Todo,
+                                'd' => *item_status = ItemKind::Event,
+                                _ => {}
+                            },
                             ItemField::Date => date.push(c),
                             ItemField::Text => text.push(c),
                             ItemField::How => {
@@ -2378,16 +2422,17 @@ fn draw_edit_modal(
             frame.render_stateful_widget(list, popup, &mut ls);
         }
         EditModal::ItemEditor {
-            kind,
             field,
+            item_status,
             date,
             how,
             text,
             ..
         } => {
-            let kind_name = match kind {
-                ItemKind::Todo => "TODO",
-                ItemKind::Event => "Event",
+            let status_prefix = if *field == ItemField::Status {
+                "> "
+            } else {
+                "  "
             };
             let date_prefix = if *field == ItemField::Date {
                 "> "
@@ -2400,12 +2445,17 @@ fn draw_edit_modal(
             } else {
                 "  "
             };
+            let status_str = match item_status {
+                ItemKind::Todo => "TODO",
+                ItemKind::Event => "DONE",
+            };
             let how_str = how.map(|h| h.as_str()).unwrap_or("<None>");
 
             let lines = vec![
-                Line::from(format!("{date_prefix}Date (YYYY.MM.DD): {date}")),
-                Line::from(format!("{how_prefix}How (↑/↓ or char): {how_str}")),
-                Line::from(format!("{text_prefix}Text             : {text}")),
+                Line::from(format!("{status_prefix}Status (↑/↓/Space): {status_str}")),
+                Line::from(format!("{date_prefix}Date (YYYY.MM.DD) : {date}")),
+                Line::from(format!("{how_prefix}How (↑/↓ or char) : {how_str}")),
+                Line::from(format!("{text_prefix}Text              : {text}")),
                 Line::from(""),
                 Line::from(Span::styled(
                     "Tab: Next field | Enter/Esc: Save & exit edit mode",
@@ -2416,7 +2466,7 @@ fn draw_edit_modal(
                 .block(
                     Block::default()
                         .borders(Borders::ALL)
-                        .title(format!(" Edit {kind_name} "))
+                        .title(" Edit Item ")
                         .border_style(Style::default().fg(Color::Yellow)),
                 )
                 .wrap(Wrap { trim: false });
@@ -2683,25 +2733,52 @@ fn apply_item_editor(
     person: &mut Person,
     kind: ItemKind,
     index: usize,
+    target_kind: ItemKind,
     date: &str,
     how: Option<Channel>,
     text: &str,
 ) {
-    match kind {
-        ItemKind::Todo => {
-            if let Some(t) = person.todo.get_mut(index) {
-                t.date = date.trim().to_string();
-                t.how = how;
-                t.text = text.trim().to_string();
+    let trimmed_date = date.trim().to_string();
+    let trimmed_text = text.trim().to_string();
+
+    if kind == target_kind {
+        match kind {
+            ItemKind::Todo => {
+                if let Some(t) = person.todo.get_mut(index) {
+                    t.date = trimmed_date;
+                    t.how = how;
+                    t.text = trimmed_text;
+                }
+            }
+            ItemKind::Event => {
+                if let Some(e) = person.events.get_mut(index) {
+                    e.date = trimmed_date;
+                    e.how = how;
+                    e.text = trimmed_text;
+                }
             }
         }
-        ItemKind::Event => {
-            if let Some(e) = person.events.get_mut(index) {
-                e.date = date.trim().to_string();
-                e.how = how;
-                e.text = text.trim().to_string();
-            }
+        return;
+    }
+
+    match (kind, target_kind) {
+        (ItemKind::Todo, ItemKind::Event) if index < person.todo.len() => {
+            person.todo.remove(index);
+            person.events.push(Event {
+                date: trimmed_date,
+                how,
+                text: trimmed_text,
+            });
         }
+        (ItemKind::Event, ItemKind::Todo) if index < person.events.len() => {
+            person.events.remove(index);
+            person.todo.push(Todo {
+                date: trimmed_date,
+                how,
+                text: trimmed_text,
+            });
+        }
+        _ => {}
     }
 }
 

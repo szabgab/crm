@@ -362,7 +362,7 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     // Edit the focused TODO item (text field is focused by default in ItemEditor)
     app.handle_key_event(key(KeyCode::Enter));
     let rendered_modal = render_to_string(&mut app);
-    assert!(rendered_modal.contains("Edit TODO"));
+    assert!(rendered_modal.contains("Edit Item"));
 
     type_str(&mut app, " ASAP");
     // Leave edit mode with Enter -> should validate and save to YAML
@@ -376,7 +376,8 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
 
     // Also test validation error when entering a bad date, then Esc to revert
     app.handle_key_event(key(KeyCode::Char('e')));
-    // Switch from Text -> Date via Tab
+    // Switch from Text -> Date via Tab, Tab (Text -> Status -> Date)
+    app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     type_str(&mut app, "bad");
     // Press Enter to attempt leaving edit mode -> validation fails
@@ -1414,6 +1415,7 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     for ch in "i there".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
+    app.handle_key_event(key(KeyCode::Tab)); // Status
     app.handle_key_event(key(KeyCode::Tab)); // Date
     app.handle_key_event(key(KeyCode::Backspace));
     app.handle_key_event(key(KeyCode::Char('8')));
@@ -1424,9 +1426,10 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     app.handle_key_event(key(KeyCode::Backspace));
     app.handle_key_event(key(KeyCode::Char(' ')));
     app.handle_key_event(key(KeyCode::BackTab)); // Date
+    app.handle_key_event(key(KeyCode::BackTab)); // Status
     app.handle_key_event(key(KeyCode::BackTab)); // Text
     let rendered_item = render_to_string(&mut app);
-    assert!(rendered_item.contains("Event"));
+    assert!(rendered_item.contains("Edit Item"));
     app.handle_key_event(key(KeyCode::Enter));
 
     match &app.screen {
@@ -1938,4 +1941,53 @@ fn test_tui_detail_page_and_home_end_navigation() {
     if let Screen::NewPerson(st) = &app.screen {
         assert_eq!(st.focus_idx, 0);
     }
+}
+
+#[test]
+fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
+    let tmp = make_temp_cm_dir("item-status");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Alice Smith's detail view
+    app.handle_key_event(key(KeyCode::Enter));
+    let (initial_todos, initial_events) = match &app.screen {
+        Screen::PersonDetail(st) => (st.draft.todo.len(), st.draft.events.len()),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+
+    // Press 'a' -> opens unified Edit Item window defaulting Status to TODO
+    app.handle_key_event(key(KeyCode::Char('a')));
+    let modal_default = render_to_string(&mut app);
+    assert!(modal_default.contains("Edit Item"));
+    assert!(modal_default.contains("TODO"));
+
+    type_str(&mut app, "Done via status");
+    app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
+    app.handle_key_event(key(KeyCode::Down)); // Select Conference
+    app.handle_key_event(key(KeyCode::Tab)); // How -> Text
+    app.handle_key_event(key(KeyCode::Tab)); // Text -> Status
+    app.handle_key_event(key(KeyCode::Char(' '))); // Toggle TODO -> DONE
+    let modal_done = render_to_string(&mut app);
+    assert!(modal_done.contains("DONE"));
+
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+
+    // Item must be saved in events (and NOT in todo)
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.todo.len(), initial_todos);
+            assert_eq!(st.draft.events.len(), initial_events + 1);
+            assert!(st.draft.events.iter().any(|e| e.text == "Done via status"));
+        }
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
 }
