@@ -1277,12 +1277,19 @@ impl App {
     }
 
     fn handle_modal_key(&mut self, key: KeyEvent) {
+        const MIN_ITEM_VISIBLE_CHARS: usize = 5;
+
+        fn has_min_visible_chars(text: &str) -> bool {
+            text.chars().filter(|c| !c.is_whitespace()).count() >= MIN_ITEM_VISIBLE_CHARS
+        }
+
         enum ModalAction {
             None,
             Commit,
             CancelAndRevert(Box<Person>, Option<String>),
             ConfirmDelete(ItemKind, usize),
             CancelDelete,
+            ValidationError(String),
         }
 
         let mut action = ModalAction::None;
@@ -1470,11 +1477,18 @@ impl App {
                             };
                         }
                         KeyCode::Enter => {
-                            apply_item_editor(&mut st.draft, *kind, *index, date, *how, text);
-                            action = ModalAction::Commit;
+                            if has_min_visible_chars(text) {
+                                apply_item_editor(&mut st.draft, *kind, *index, date, *how, text);
+                                action = ModalAction::Commit;
+                            } else {
+                                *had_validation_error = true;
+                                action = ModalAction::ValidationError(format!(
+                                    "Text must have at least {MIN_ITEM_VISIBLE_CHARS} visible characters (press Esc to cancel)"
+                                ));
+                            }
                         }
                         KeyCode::Esc => {
-                            if *had_validation_error {
+                            if *had_validation_error || !has_min_visible_chars(text) {
                                 action =
                                     ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
                             } else {
@@ -1555,6 +1569,9 @@ impl App {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
                     st.edit_modal = None;
                 }
+            }
+            ModalAction::ValidationError(msg) => {
+                self.error_message = Some(msg);
             }
         }
     }

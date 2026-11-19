@@ -1404,7 +1404,9 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     app.handle_key_event(key(KeyCode::Char('H')));
     app.handle_key_event(key(KeyCode::Char('i')));
     app.handle_key_event(key(KeyCode::Backspace));
-    app.handle_key_event(key(KeyCode::Char('i')));
+    for ch in "i there".chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
     app.handle_key_event(key(KeyCode::Tab)); // Date
     app.handle_key_event(key(KeyCode::Backspace));
     app.handle_key_event(key(KeyCode::Char('8')));
@@ -1423,7 +1425,7 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     match &app.screen {
         Screen::PersonDetail(st) => {
             assert_eq!(st.draft.events.len(), initial_events + 1);
-            assert!(st.draft.events.iter().any(|e| e.text == "Hi"));
+            assert!(st.draft.events.iter().any(|e| e.text == "Hi there"));
         }
         other => panic!("Expected PersonDetail after adding event, got {other:?}"),
     }
@@ -1698,6 +1700,9 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::Left));
     app.handle_key_event(key(KeyCode::Right));
     app.handle_key_event(key(KeyCode::Tab)); // How -> Text
+    for ch in "Met up".chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
     app.handle_key_event(key(KeyCode::Enter));
 
     // ConfirmDelete popup for Event
@@ -1763,4 +1768,75 @@ fn test_tui_list_home_and_end_navigation() {
     assert_eq!(app.meetups_table_state.selected(), Some(total_meetups - 1));
     app.handle_key_event(key(KeyCode::Home));
     assert_eq!(app.meetups_table_state.selected(), Some(0));
+}
+
+#[test]
+fn test_tui_item_editor_requires_min_visible_chars() {
+    let tmp = make_temp_cm_dir("min-visible-chars");
+    fs::copy(
+        "tests/data/valid/people/alice-smith.yaml",
+        tmp.join("people").join("alice-smith.yaml"),
+    )
+    .expect("copy alice-smith.yaml");
+
+    let people = read_people(&tmp.to_string_lossy()).expect("read seeded people");
+    let mut app = App::new(
+        tmp.clone(),
+        people,
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    // Open Alice Smith's detail view
+    app.handle_key_event(key(KeyCode::Enter));
+    let (initial_todos, initial_events) = match &app.screen {
+        Screen::PersonDetail(st) => (st.draft.todo.len(), st.draft.events.len()),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+
+    // 1. Add Todo with whitespace + fewer than 5 visible chars -> Enter shows error, Esc discards
+    app.handle_key_event(key(KeyCode::Char('a')));
+    for ch in "  a b c  ".chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("at least 5 visible characters")));
+    // Still in ItemEditor
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_some());
+    }
+    // Esc reverts without saving
+    app.handle_key_event(key(KeyCode::Esc));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert!(st.edit_modal.is_none());
+            assert_eq!(st.draft.todo.len(), initial_todos);
+        }
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    }
+
+    // 2. Add Event with < 5 visible chars -> immediate Esc cancels without saving
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::AddEvent);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    for ch in "hey".chars() {
+        app.handle_key_event(key(KeyCode::Char(ch)));
+    }
+    app.handle_key_event(key(KeyCode::Esc));
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert!(st.edit_modal.is_none());
+            assert_eq!(st.draft.events.len(), initial_events);
+        }
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
 }
