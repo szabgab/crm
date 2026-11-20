@@ -1066,7 +1066,7 @@ impl App {
                     }
                 }
             }
-            KeyCode::Char('x') | KeyCode::Char(' ') => {
+            KeyCode::Char('x') => {
                 if let Some(DetailItem::Todo(idx)) = focused {
                     self.complete_todo_item(idx);
                 }
@@ -2169,7 +2169,7 @@ impl App {
                         "Delete focused TODO or Event (with confirmation)".to_string(),
                     ),
                     (
-                        "x / Space",
+                        "x",
                         "Complete focused TODO (moves it to Events with today's date)".to_string(),
                     ),
                     ("p", "Postpone focused TODO".to_string()),
@@ -2507,7 +2507,7 @@ impl App {
             )
         } else {
             Line::from(
-                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add | d: Delete | x/Space: Complete TODO | h: Help | Esc: Back",
+                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add | d: Delete | x: Complete TODO | h: Help | Esc: Back",
             )
         };
         frame.render_widget(

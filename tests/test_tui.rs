@@ -421,6 +421,10 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
 
     // Open Alice Smith's detail view (focused on 2026.11.10 "Send invoice")
     app.handle_key_event(key(KeyCode::Enter));
+    // Space must NOT complete TODO (shows unknown key error, dismissed with Esc)
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
     // Press 'x' to mark TODO as completed -> moves to events[0] with today's date and opens Edit Mode
     app.handle_key_event(key(KeyCode::Char('x')));
     // Leave Edit Mode with Enter to save
