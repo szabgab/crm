@@ -1,4 +1,14 @@
 
+## General
+
+When updating the application only do what I asked. Do not add extra key-bindings. Ask me if you feel there is a need for another key-binding.
+
+## Tests
+
+Every time we change feeature to the application also update the tests.
+
+When refactoring the application code, do NOT change the tests.
+
 
 ## Update the SPEC
 
