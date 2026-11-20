@@ -1154,7 +1154,6 @@ impl App {
     }
 
     fn complete_todo_item(&mut self, todo_idx: usize) {
-        let today_str = self.today.format("%Y.%m.%d").to_string();
         if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
             if todo_idx >= st.draft.todo.len() {
                 return;
@@ -1162,7 +1161,7 @@ impl App {
             let snapshot = st.draft.clone();
             let todo = st.draft.todo.remove(todo_idx);
             let event = Event {
-                date: today_str.clone(),
+                date: todo.date.clone(),
                 how: todo.how,
                 text: todo.text.clone(),
             };
@@ -1173,15 +1172,14 @@ impl App {
                 ItemKind::Event,
                 index,
                 ItemKind::Event,
-                today_str,
+                todo.date,
                 todo.how,
                 todo.text,
                 snapshot,
                 false,
             ));
-            self.status_message = Some(
-                "Moved TODO to Events (today). Review and press Enter/Esc to save.".to_string(),
-            );
+            self.status_message =
+                Some("Moved TODO to Events. Review and press Enter/Esc to save.".to_string());
         }
     }
 
@@ -2170,7 +2168,7 @@ impl App {
                     ),
                     (
                         "x",
-                        "Complete focused TODO (moves it to Events with today's date)".to_string(),
+                        "Complete focused TODO (moves it to Events)".to_string(),
                     ),
                     ("p", "Postpone focused TODO".to_string()),
                     (

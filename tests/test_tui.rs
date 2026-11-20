@@ -425,7 +425,7 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     app.handle_key_event(key(KeyCode::Char(' ')));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
-    // Press 'x' to mark TODO as completed -> moves to events[0] with today's date and opens Edit Mode
+    // Press 'x' to mark TODO as completed -> moves to events keeping its date and opens Edit Mode
     app.handle_key_event(key(KeyCode::Char('x')));
     // Leave Edit Mode with Enter to save
     app.handle_key_event(key(KeyCode::Enter));
@@ -441,12 +441,12 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
         0
     );
 
-    // Verify persisted on disk (appended at end to preserve ascending event date order)
+    // Verify persisted on disk (sorted ascending by event date)
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
     assert_eq!(alice.todo.len(), 1);
     let last_event = alice.events.last().expect("alice has events");
-    assert_eq!(last_event.date, "2026.11.18");
+    assert_eq!(last_event.date, "2026.11.10");
     assert_eq!(last_event.text, "Send invoice");
 
     let _ = fs::remove_dir_all(&tmp);
