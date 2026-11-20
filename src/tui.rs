@@ -155,8 +155,11 @@ pub enum EditModal {
         kind: ItemKind,
         index: usize,
     },
-    ConfirmCloseNewPerson {
+    ConfirmClose {
         selected: usize,
+        title: &'static str,
+        prompt: &'static str,
+        resume_modal: Option<Box<EditModal>>,
     },
 }
 
@@ -240,6 +243,19 @@ impl EditModal {
             snapshot,
             had_validation_error: false,
             is_new,
+        }
+    }
+
+    fn confirm_close(
+        title: &'static str,
+        prompt: &'static str,
+        resume_modal: Option<Box<EditModal>>,
+    ) -> Self {
+        Self::ConfirmClose {
+            selected: 0,
+            title,
+            prompt,
+            resume_modal,
         }
     }
 }
@@ -989,7 +1005,11 @@ impl App {
         match key.code {
             KeyCode::Esc => {
                 if let Screen::NewPerson(st) = &mut self.screen {
-                    st.edit_modal = Some(EditModal::ConfirmCloseNewPerson { selected: 0 });
+                    st.edit_modal = Some(EditModal::confirm_close(
+                        " Unsaved New Person ",
+                        "New person has not been saved yet. What would you like to do?",
+                        None,
+                    ));
                 } else {
                     self.error_message = None;
                     self.status_message = None;
@@ -1380,20 +1400,16 @@ impl App {
     }
 
     fn handle_modal_key(&mut self, key: KeyEvent) {
-        const MIN_ITEM_VISIBLE_CHARS: usize = 5;
-
-        fn has_min_visible_chars(text: &str) -> bool {
-            text.chars().filter(|c| !c.is_whitespace()).count() >= MIN_ITEM_VISIBLE_CHARS
-        }
-
         enum ModalAction {
             None,
             Commit,
             CancelAndRevert(Box<Person>, Option<String>),
             ConfirmDelete(ItemKind, usize),
             CancelDelete,
-            SaveNewPerson,
-            DiscardNewPerson,
+            PromptCloseItem,
+            SaveConfirmedClose,
+            KeepEditing,
+            DiscardConfirmedClose,
             ValidationError(String),
         }
 
@@ -1546,7 +1562,7 @@ impl App {
                         how,
                         text,
                         text_cursor,
-                        snapshot,
+                        snapshot: _,
                         had_validation_error,
                         is_new,
                     } => match key.code {
@@ -1570,53 +1586,26 @@ impl App {
                             insert_char_at(text, *text_cursor, '\n');
                             *text_cursor += 1;
                         }
-                        KeyCode::Enter | KeyCode::Char('s')
-                            if key.code == KeyCode::Enter
-                                || key.modifiers.contains(KeyModifiers::CONTROL) =>
-                        {
-                            if !has_min_visible_chars(text) {
-                                *had_validation_error = true;
-                                action = ModalAction::ValidationError(format!(
-                                    "Text must have at least {MIN_ITEM_VISIBLE_CHARS} visible characters (press Esc to cancel)"
-                                ));
-                            } else if *is_new && how.is_none() {
-                                *had_validation_error = true;
-                                action = ModalAction::ValidationError(
-                                    "Please select a channel for 'How' (press Esc to cancel)"
-                                        .to_string(),
-                                );
-                            } else {
-                                apply_item_editor(
-                                    &mut st.draft,
-                                    *kind,
-                                    *index,
-                                    *item_status,
-                                    date,
-                                    *how,
-                                    text,
-                                );
-                                action = ModalAction::Commit;
+                        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            match validate_and_apply_item_editor(
+                                &mut st.draft,
+                                *kind,
+                                *index,
+                                *item_status,
+                                date,
+                                *how,
+                                text,
+                                *is_new,
+                            ) {
+                                Ok(()) => action = ModalAction::Commit,
+                                Err(msg) => {
+                                    *had_validation_error = true;
+                                    action = ModalAction::ValidationError(msg);
+                                }
                             }
                         }
                         KeyCode::Esc => {
-                            if *had_validation_error
-                                || !has_min_visible_chars(text)
-                                || (*is_new && how.is_none())
-                            {
-                                action =
-                                    ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
-                            } else {
-                                apply_item_editor(
-                                    &mut st.draft,
-                                    *kind,
-                                    *index,
-                                    *item_status,
-                                    date,
-                                    *how,
-                                    text,
-                                );
-                                action = ModalAction::Commit;
-                            }
+                            action = ModalAction::PromptCloseItem;
                         }
                         KeyCode::Up
                         | KeyCode::Down
@@ -1682,7 +1671,7 @@ impl App {
                         }
                         _ => {}
                     },
-                    EditModal::ConfirmCloseNewPerson { selected } => match key.code {
+                    EditModal::ConfirmClose { selected, .. } => match key.code {
                         KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
                             *selected = selected.saturating_sub(1);
                         }
@@ -1692,19 +1681,19 @@ impl App {
                             }
                         }
                         KeyCode::Char('s') | KeyCode::Char('S') => {
-                            action = ModalAction::SaveNewPerson;
+                            action = ModalAction::SaveConfirmedClose;
                         }
                         KeyCode::Char('f') | KeyCode::Char('F') => {
-                            action = ModalAction::DiscardNewPerson;
+                            action = ModalAction::DiscardConfirmedClose;
                         }
                         KeyCode::Esc => {
-                            action = ModalAction::CancelDelete;
+                            action = ModalAction::KeepEditing;
                         }
                         KeyCode::Enter => {
                             action = match *selected {
-                                0 => ModalAction::SaveNewPerson,
-                                1 => ModalAction::CancelDelete,
-                                _ => ModalAction::DiscardNewPerson,
+                                0 => ModalAction::SaveConfirmedClose,
+                                1 => ModalAction::KeepEditing,
+                                _ => ModalAction::DiscardConfirmedClose,
                             };
                         }
                         _ => {}
@@ -1737,17 +1726,114 @@ impl App {
                     st.edit_modal = None;
                 }
             }
-            ModalAction::SaveNewPerson => {
-                if let Screen::NewPerson(st) = &mut self.screen {
-                    st.edit_modal = None;
+            ModalAction::PromptCloseItem => {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                    let prev = st.edit_modal.take().map(Box::new);
+                    st.edit_modal = Some(EditModal::confirm_close(
+                        " Unsaved Item ",
+                        "Item changes have not been saved yet. What would you like to do?",
+                        prev,
+                    ));
                 }
-                self.save_current_screen();
             }
-            ModalAction::DiscardNewPerson => {
-                self.error_message = None;
-                self.status_message = None;
-                self.screen = Screen::TodoList;
-                self.normalize_table_selection();
+            ModalAction::SaveConfirmedClose => {
+                let resume =
+                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                        match st.edit_modal.take() {
+                            Some(EditModal::ConfirmClose { resume_modal, .. }) => resume_modal,
+                            other => {
+                                st.edit_modal = other;
+                                None
+                            }
+                        }
+                    } else {
+                        None
+                    };
+
+                if let Some(mut item_modal) = resume {
+                    let commit_res = if let Screen::PersonDetail(st) | Screen::NewPerson(st) =
+                        &mut self.screen
+                    {
+                        if let EditModal::ItemEditor {
+                            kind,
+                            index,
+                            item_status,
+                            date,
+                            how,
+                            text,
+                            had_validation_error,
+                            is_new,
+                            ..
+                        } = &mut *item_modal
+                        {
+                            let res = validate_and_apply_item_editor(
+                                &mut st.draft,
+                                *kind,
+                                *index,
+                                *item_status,
+                                date,
+                                *how,
+                                text,
+                                *is_new,
+                            );
+                            if res.is_err() {
+                                *had_validation_error = true;
+                            }
+                            res
+                        } else {
+                            Ok(())
+                        }
+                    } else {
+                        Ok(())
+                    };
+
+                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                        st.edit_modal = Some(*item_modal);
+                    }
+                    match commit_res {
+                        Ok(()) => self.finish_edit_modal(),
+                        Err(msg) => self.error_message = Some(msg),
+                    }
+                } else {
+                    self.save_current_screen();
+                }
+            }
+            ModalAction::KeepEditing => {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                    if let Some(EditModal::ConfirmClose { resume_modal, .. }) = st.edit_modal.take()
+                    {
+                        st.edit_modal = resume_modal.map(|b| *b);
+                    }
+                }
+            }
+            ModalAction::DiscardConfirmedClose => {
+                let resume =
+                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                        match st.edit_modal.take() {
+                            Some(EditModal::ConfirmClose { resume_modal, .. }) => resume_modal,
+                            other => {
+                                st.edit_modal = other;
+                                None
+                            }
+                        }
+                    } else {
+                        None
+                    };
+
+                if let Some(item_modal) = resume {
+                    if let EditModal::ItemEditor { snapshot, .. } = *item_modal {
+                        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+                            st.draft = snapshot;
+                            st.clamp_focus();
+                        }
+                    }
+                    self.error_message = None;
+                } else {
+                    self.error_message = None;
+                    self.status_message = None;
+                    self.screen = Screen::TodoList;
+                    self.normalize_table_selection();
+                }
             }
             ModalAction::ValidationError(msg) => {
                 self.error_message = Some(msg);
@@ -2831,7 +2917,7 @@ fn draw_edit_modal(
             }
             lines.push(Line::from(""));
             lines.push(Line::from(Span::styled(
-                "Tab: Next | Enter (Text): Newline | Ctrl+S/Esc: Save",
+                "Tab: Next | Enter (Text): Newline | Ctrl+S: Save | Esc: Options",
                 Style::default().fg(Color::DarkGray),
             )));
             let p = Paragraph::new(lines)
@@ -2861,16 +2947,18 @@ fn draw_edit_modal(
             .wrap(Wrap { trim: true });
             frame.render_widget(p, popup);
         }
-        EditModal::ConfirmCloseNewPerson { selected } => {
+        EditModal::ConfirmClose {
+            selected,
+            title,
+            prompt,
+            ..
+        } => {
             const OPTIONS: &[(&str, &str)] = &[
                 ("s", "Save before closing"),
                 ("Esc", "Keep editing"),
                 ("f", "Forget about it"),
             ];
-            let mut lines = vec![
-                Line::from("New person has not been saved yet. What would you like to do?"),
-                Line::from(""),
-            ];
+            let mut lines = vec![Line::from(*prompt), Line::from("")];
             for (idx, (shortcut, label)) in OPTIONS.iter().enumerate() {
                 let marker = if *selected == idx { "> " } else { "  " };
                 let style = if *selected == idx {
@@ -2889,7 +2977,7 @@ fn draw_edit_modal(
                 .block(
                     Block::default()
                         .borders(Borders::ALL)
-                        .title(" Unsaved New Person ")
+                        .title(*title)
                         .border_style(Style::default().fg(Color::Yellow)),
                 )
                 .wrap(Wrap { trim: true });
@@ -3056,7 +3144,7 @@ fn set_modal_validation_error(modal: &mut EditModal) {
         } => {
             *had_validation_error = true;
         }
-        EditModal::ConfirmDelete { .. } | EditModal::ConfirmCloseNewPerson { .. } => {}
+        EditModal::ConfirmDelete { .. } | EditModal::ConfirmClose { .. } => {}
     }
 }
 
@@ -3193,6 +3281,31 @@ fn apply_multi_enum_target(
                 .collect();
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_and_apply_item_editor(
+    person: &mut Person,
+    kind: ItemKind,
+    index: usize,
+    target_kind: ItemKind,
+    date: &str,
+    how: Option<Channel>,
+    text: &str,
+    is_new: bool,
+) -> Result<(), String> {
+    const MIN_ITEM_VISIBLE_CHARS: usize = 5;
+    let visible = text.chars().filter(|c| !c.is_whitespace()).count();
+    if visible < MIN_ITEM_VISIBLE_CHARS {
+        return Err(format!(
+            "Text must have at least {MIN_ITEM_VISIBLE_CHARS} visible characters (press Esc to cancel)"
+        ));
+    }
+    if is_new && how.is_none() {
+        return Err("Please select a channel for 'How' (press Esc to cancel)".to_string());
+    }
+    apply_item_editor(person, kind, index, target_kind, date, how, text);
+    Ok(())
 }
 
 fn apply_item_editor(

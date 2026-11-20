@@ -370,8 +370,8 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     assert!(rendered_modal.contains("Edit Item"));
 
     type_str(&mut app, " ASAP");
-    // Leave edit mode with Esc -> should validate and save to YAML
-    app.handle_key_event(key(KeyCode::Esc));
+    // Save and close edit mode with Ctrl+S -> should validate and save to YAML
+    app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
     // Reload from disk to verify persistence
@@ -385,12 +385,14 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     type_str(&mut app, "bad");
-    // Press Enter to attempt leaving edit mode -> validation fails
-    app.handle_key_event(key(KeyCode::Enter));
+    // Press Ctrl+S to attempt saving -> validation fails
+    app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
-    // Press Esc to revert and close edit mode
+    // Press Esc to dismiss error, then Esc + 'f' ("Forget about it") to revert and close edit mode
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
     let reloaded_after_revert = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice_after = reloaded_after_revert
         .iter()
@@ -427,8 +429,8 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     app.handle_key_event(key(KeyCode::Esc));
     // Press 'x' to mark TODO as completed -> moves to events keeping its date and opens Edit Mode
     app.handle_key_event(key(KeyCode::Char('x')));
-    // Leave Edit Mode with Esc to save
-    app.handle_key_event(key(KeyCode::Esc));
+    // Save and close Edit Mode with Ctrl+S
+    app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
     // Return to TodoListView -> no more due TODOs within 1 day (only Bob Jones without TODO remains)
@@ -1296,7 +1298,7 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
     }
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Down)); // Select Conference
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
 
     match &app.screen {
         Screen::PersonDetail(st) => {
@@ -1442,7 +1444,7 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     app.handle_key_event(key(KeyCode::BackTab)); // Text
     let rendered_item = render_to_string(&mut app);
     assert!(rendered_item.contains("Edit Item"));
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(ctrl_key('s'));
 
     match &app.screen {
         Screen::PersonDetail(st) => {
@@ -1503,6 +1505,9 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         app.handle_key_event(key(KeyCode::Enter));
         let _ = render_to_string(&mut app);
         app.handle_key_event(key(KeyCode::Esc));
+        if matches!(item, DetailItem::Todo(_) | DetailItem::Event(_)) {
+            app.handle_key_event(key(KeyCode::Char('f')));
+        }
     }
 
     // Status SingleEnum
@@ -1733,7 +1738,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     for ch in "Met up".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(ctrl_key('s'));
 
     // ConfirmDelete popup for Event
     if let Screen::PersonDetail(st) = &mut app.screen {
@@ -1750,6 +1755,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     }
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
 
     // MeetupsList 'q' quits
     app.handle_key_event(key(KeyCode::Esc));
@@ -1841,10 +1847,11 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     if let Screen::PersonDetail(st) = &app.screen {
         assert!(st.edit_modal.is_some());
     }
-    // First Esc dismisses the error popup; second Esc reverts without saving
+    // First Esc dismisses the error popup; second Esc + 'f' reverts without saving
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
     match &app.screen {
         Screen::PersonDetail(st) => {
             assert!(st.edit_modal.is_none());
@@ -1862,6 +1869,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
     match &app.screen {
         Screen::PersonDetail(st) => {
             assert!(st.edit_modal.is_none());
@@ -1886,6 +1894,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
     match &app.screen {
         Screen::PersonDetail(st) => {
             assert!(st.edit_modal.is_none());
@@ -1999,7 +2008,12 @@ fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
     let modal_done = render_to_string(&mut app);
     assert!(modal_done.contains("DONE"));
 
+    // Enter on Status must NOT save/close; Ctrl+S saves and closes
     app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_some());
+    }
+    app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
     // Item must be saved in events (and NOT in todo)
@@ -2351,7 +2365,7 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
 
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Down)); // Select Conference
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
@@ -2360,6 +2374,65 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
         .todo
         .iter()
         .any(|t| t.text == "Line one\nLine two\nLine three"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_item_editor_esc_confirm_popup() {
+    let tmp = make_temp_cm_dir("item-esc-confirm");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Alice Smith -> edit Todo(0)
+    app.handle_key_event(key(KeyCode::Enter));
+    let original_text = match &app.screen {
+        Screen::PersonDetail(st) => st.draft.todo[0].text.clone(),
+        other => panic!("Expected PersonDetail, got {other:?}"),
+    };
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " extra");
+
+    // 1. Esc opens "Unsaved Item" popup; "Keep editing" (Down + Enter) returns to ItemEditor
+    app.handle_key_event(key(KeyCode::Esc));
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Unsaved Item"));
+    assert!(popup.contains("Save before closing"));
+    assert!(popup.contains("Keep editing"));
+    assert!(popup.contains("Forget about it"));
+
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(matches!(
+            st.edit_modal,
+            Some(crm::tui::EditModal::ItemEditor { .. })
+        ));
+    }
+
+    // 2. Esc -> "Forget about it" ('f') discards changes
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+        assert_eq!(st.draft.todo[0].text, original_text);
+    }
+
+    // 3. Edit again, Esc -> "Save before closing" (Enter on option 0) saves changes
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " saved");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+        assert_eq!(st.draft.todo[0].text, format!("{original_text} saved"));
+    }
 
     let _ = fs::remove_dir_all(&tmp);
 }

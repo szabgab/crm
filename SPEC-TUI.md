@@ -202,7 +202,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
   - Multi-select checklist popup of all valid variants (or configured `[people].technologies` / `[people].languages` entries).
   - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and saves.
 - **Unified Item Editor (`Edit Item`)** (`Todo` and `Event` items):
-  - Displays `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs), `Date` (`YYYY.MM.DD`), `How` (`Channel`), and `Text` (in `Text`, `Enter` inserts a newline and `Ctrl+S` or `Esc` saves; on `Status`/`Date`/`How`, `Enter`, `Ctrl+S`, or `Esc` saves; shows a `|` cursor marker on the active `Date` or `Text` field with `Left`/`Right`/`Home`/`End`/`Delete`/`Backspace` editing).
+  - Displays `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs), `Date` (`YYYY.MM.DD`), `How` (`Channel`), and `Text` (in `Text`, `Enter` inserts a newline; `Ctrl+S` saves & closes from any field; pressing `Esc` opens the **Unsaved Item** confirmation popup with **Save before closing**, **Keep editing**, and **Forget about it**; shows a `|` cursor marker on the active `Date` or `Text` field with `Left`/`Right`/`Home`/`End`/`Delete`/`Backspace` editing).
   - `Tab` / `Shift+Tab` cycles fields (`Status` → `Date` → `How` → `Text`).
   - On `Status`, `Up`/`Down`/`Left`/`Right`/`Space` (or `t`/`d`) toggles between `TODO` and `DONE`; saving with `DONE` stores the item in `person.events` (moving it from `person.todo` if it was a TODO).
 
