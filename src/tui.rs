@@ -1566,21 +1566,14 @@ impl App {
                                 ItemField::Text => ItemField::How,
                             };
                         }
-                        KeyCode::Enter
-                            if *field == ItemField::Text
-                                && key.modifiers.contains(KeyModifiers::ALT) =>
-                        {
+                        KeyCode::Enter if *field == ItemField::Text => {
                             insert_char_at(text, *text_cursor, '\n');
                             *text_cursor += 1;
                         }
-                        KeyCode::Char('j')
-                            if *field == ItemField::Text
-                                && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                        KeyCode::Enter | KeyCode::Char('s')
+                            if key.code == KeyCode::Enter
+                                || key.modifiers.contains(KeyModifiers::CONTROL) =>
                         {
-                            insert_char_at(text, *text_cursor, '\n');
-                            *text_cursor += 1;
-                        }
-                        KeyCode::Enter => {
                             if !has_min_visible_chars(text) {
                                 *had_validation_error = true;
                                 action = ModalAction::ValidationError(format!(
@@ -2838,7 +2831,7 @@ fn draw_edit_modal(
             }
             lines.push(Line::from(""));
             lines.push(Line::from(Span::styled(
-                "Tab: Next | Ctrl+J: Newline | Enter/Esc: Save",
+                "Tab: Next | Enter (Text): Newline | Ctrl+S/Esc: Save",
                 Style::default().fg(Color::DarkGray),
             )));
             let p = Paragraph::new(lines)

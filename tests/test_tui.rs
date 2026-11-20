@@ -370,8 +370,8 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     assert!(rendered_modal.contains("Edit Item"));
 
     type_str(&mut app, " ASAP");
-    // Leave edit mode with Enter -> should validate and save to YAML
-    app.handle_key_event(key(KeyCode::Enter));
+    // Leave edit mode with Esc -> should validate and save to YAML
+    app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
 
     // Reload from disk to verify persistence
@@ -427,8 +427,8 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     app.handle_key_event(key(KeyCode::Esc));
     // Press 'x' to mark TODO as completed -> moves to events keeping its date and opens Edit Mode
     app.handle_key_event(key(KeyCode::Char('x')));
-    // Leave Edit Mode with Enter to save
-    app.handle_key_event(key(KeyCode::Enter));
+    // Leave Edit Mode with Esc to save
+    app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
 
     // Return to TodoListView -> no more due TODOs within 1 day (only Bob Jones without TODO remains)
@@ -1442,7 +1442,7 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     app.handle_key_event(key(KeyCode::BackTab)); // Text
     let rendered_item = render_to_string(&mut app);
     assert!(rendered_item.contains("Edit Item"));
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
 
     match &app.screen {
         Screen::PersonDetail(st) => {
@@ -1733,7 +1733,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     for ch in "Met up".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
 
     // ConfirmDelete popup for Event
     if let Screen::PersonDetail(st) = &mut app.screen {
@@ -1832,7 +1832,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     for ch in "  a b c  ".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
     assert!(app
         .error_message
         .as_deref()
@@ -1878,7 +1878,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     for ch in "Met at conf".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
     assert!(app
         .error_message
         .as_deref()
@@ -2335,13 +2335,13 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
         .with_locations(test_locations())
         .with_people_config(test_people_config());
 
-    // Open Alice Smith -> add a new TODO with multi-line text using Ctrl+J and Alt+Enter
+    // Open Alice Smith -> add a new TODO with multi-line text using Enter
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Char('a')));
     type_str(&mut app, "Line one");
-    app.handle_key_event(ctrl_key('j'));
+    app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Line two");
-    app.handle_key_event(KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
+    app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Line three");
 
     let rendered = render_to_string(&mut app);
