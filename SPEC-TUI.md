@@ -163,7 +163,7 @@ When the user presses `Enter` on a row in `TodoListView`, the screen switches to
 The full-screen view is divided into navigable sections:
 1. **Header**: Shows `person.name`, `person.status`, and the underlying file path (`person.filename`).
 2. **Profile & Metadata Section** (2-column grid of fields):
-   - **Identity & Location**: `name` (required), `title`, `company`, `status` (required, Enum), `city` (from `[locations].cities`), `state` (from `[locations].states`), `country` (required, from `[locations].countries`).
+   - **Identity & Location**: `name` (required), `birthday` (`YYYY-MM-DD`), `title`, `company`, `status` (required, Enum), `city` (from `[locations].cities`), `state` (from `[locations].states`), `country` (required, from `[locations].countries`).
    - **Links**: `home`, `linkedin`, `github`, `gitlab`, `crates`.
    - **Tags (Multi-select Lists)**: `technologies` (from `[people].technologies`), `relationships`, `languages` (from `[people].languages`).
    - **Comment**: `comment` (free-form text).
@@ -193,7 +193,7 @@ The full-screen view is divided into navigable sections:
 
 #### Edit Mode & Input Widgets
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
-- **Text Fields** (`name`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `comment`, `todo.text`, `event.text`, `todo.date`, `event.date`):
+- **Text Fields** (`name`, `birthday`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `comment`, `todo.text`, `event.text`, `todo.date`, `event.date`):
   - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
   - Filterable popup picker listing all valid enum variants (or configured `[locations]` entries for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`, `how`).
@@ -210,6 +210,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
 When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`):
 1. **Validation**:
    - Required strings (`name`) must be non-empty.
+   - Optional `birthday`, when set, must be a valid calendar date in `YYYY-MM-DD` format.
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
@@ -266,6 +267,6 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
    - `None` optional fields are written with an empty value after the colon (e.g., `home:`, `title:`, `how:`) rather than `null`, while empty list fields (`technologies`, `languages`, `events`, `todo`) are written as `[]`.
 4. **Hard-Coded Field Order**:
    - Saved `Person` YAML files emit top-level keys in the following fixed order (matching `Person`'s struct field order in `src/lib.rs`):
-     `name`, `home`, `linkedin`, `title`, `company`, `city`, `state`, `country`, `github`, `gitlab`, `crates`, `comment`, `technologies`, `languages`, `relationships`, `events`, `status`, `todo`.
+     `name`, `birthday`, `home`, `linkedin`, `title`, `company`, `city`, `state`, `country`, `github`, `gitlab`, `crates`, `comment`, `technologies`, `languages`, `relationships`, `events`, `status`, `todo`.
 5. **List Indentation**:
    - YAML sequence items under `technologies`, `languages`, `relationships`, `events`, and `todo` are indented by 2 spaces (e.g., `  - Rust`, `  - date: ...` with nested keys at 4 spaces).

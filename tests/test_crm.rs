@@ -1,6 +1,7 @@
 use crm::{
-    read_companies, read_people, validate_person_languages, validate_person_locations,
-    validate_person_technologies, Channel, LocationsConfig, PeopleConfig, Relationship, Status,
+    read_companies, read_people, validate_person_birthday, validate_person_languages,
+    validate_person_locations, validate_person_technologies, Channel, LocationsConfig,
+    PeopleConfig, Person, Relationship, Status,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
@@ -700,4 +701,43 @@ fn test_cli_meetups_and_todo_flags() {
     assert!(todo_zero_out.status.success());
 
     let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn test_validate_person_birthday() {
+    let mut person = Person {
+        filename: "alice.yaml".to_string(),
+        name: "Alice Smith".to_string(),
+        birthday: None,
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        technologies: vec![],
+        relationships: None,
+        status: Status::Active,
+        languages: vec![],
+        todo: vec![],
+        events: vec![],
+        comment: None,
+    };
+
+    assert!(validate_person_birthday(&person).is_ok());
+
+    person.birthday = Some("1990-05-14".to_string());
+    assert!(validate_person_birthday(&person).is_ok());
+
+    for invalid in ["1990.05.14", "1990-5-4", "1990-02-30", "not-a-date"] {
+        person.birthday = Some(invalid.to_string());
+        assert!(
+            validate_person_birthday(&person).is_err(),
+            "expected birthday '{invalid}' to be rejected"
+        );
+    }
 }

@@ -86,6 +86,7 @@ Represents an individual contact in the CRM.
 | :--- | :--- | :--- | :--- | :--- |
 | `filename` | `String` | No | `""` (populated after load) | Overwritten at runtime with the full path to the YAML file. |
 | `name` | `String` | Yes | — | Full name of the person. |
+| `birthday` | `String` | No | `None` | Optional birthday in `YYYY-MM-DD` format. |
 | `title` | `String` | No | `None` | Job title or role. |
 | `city` | `String` | No | `None` | City of residence/work (validated against `[locations].cities`). |
 | `state` | `String` | No | `None` | State/province of residence/work (validated against `[locations].states`). |

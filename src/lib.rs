@@ -205,6 +205,7 @@ pub struct Person {
     #[serde(default = "get_empty_string", skip_serializing)]
     pub filename: String,
     pub name: String,
+    pub birthday: Option<String>,
     pub home: Option<String>,
     pub linkedin: Option<String>,
     pub title: Option<String>,
@@ -466,6 +467,26 @@ pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> any
     Ok(())
 }
 
+pub fn validate_person_birthday(person: &Person) -> anyhow::Result<()> {
+    if let Some(birthday) = person.birthday.as_deref() {
+        let bytes = birthday.as_bytes();
+        let valid_format = bytes.len() == 10
+            && bytes[4] == b'-'
+            && bytes[7] == b'-'
+            && bytes
+                .iter()
+                .enumerate()
+                .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
+        if !valid_format || NaiveDate::parse_from_str(birthday, "%Y-%m-%d").is_err() {
+            return Err(anyhow::anyhow!(
+                "Invalid birthday '{birthday}' in '{}': expected YYYY-MM-DD",
+                person.filename
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_person(
     person: &Person,
     today: NaiveDate,
@@ -478,6 +499,7 @@ pub fn validate_person(
     if person.country.is_none() {
         return Err(anyhow::anyhow!("Country is required"));
     }
+    validate_person_birthday(person)?;
     validate_person_locations(person, locations)?;
     validate_person_languages(person, people_config)?;
     validate_person_technologies(person, people_config)?;
@@ -486,6 +508,7 @@ pub fn validate_person(
 }
 
 const NULLABLE_PERSON_KEYS: &[&str] = &[
+    "birthday",
     "home",
     "linkedin",
     "title",

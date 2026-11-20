@@ -135,6 +135,7 @@ fn test_save_and_reload_person_roundtrip() {
         country: Some("USA".to_string()),
         company: Some("Example Inc".to_string()),
         home: Some("https://janedoe.example.com".to_string()),
+        birthday: None,
         linkedin: Some("https://linkedin.com/in/janedoe".to_string()),
         github: Some("janedoe".to_string()),
         gitlab: Some("janedoe_gl".to_string()),
@@ -169,6 +170,7 @@ fn test_save_and_reload_person_roundtrip() {
         top_level_keys,
         vec![
             "name",
+            "birthday",
             "home",
             "linkedin",
             "title",
@@ -571,6 +573,7 @@ fn test_tui_list_page_up_and_page_down() {
         country: Some("USA".to_string()),
         company: None,
         home: None,
+        birthday: None,
         linkedin: Some("https://linkedin.com/in/many".to_string()),
         github: None,
         gitlab: None,
@@ -659,6 +662,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
         country: Some("USA".to_string()),
         company: None,
         home: None,
+        birthday: None,
         linkedin: Some("https://linkedin.com/in/custom".to_string()),
         github: None,
         gitlab: None,
@@ -700,6 +704,7 @@ fn test_save_person_stores_empty_fields() {
         filename: filepath.to_string_lossy().to_string(),
         name: "Minimal Person".to_string(),
         home: None,
+        birthday: None,
         linkedin: Some("https://linkedin.com/in/minimal".to_string()),
         title: None,
         company: None,
@@ -735,6 +740,7 @@ fn test_save_person_stores_empty_fields() {
         top_level_keys,
         vec![
             "name",
+            "birthday",
             "home",
             "linkedin",
             "title",
@@ -883,6 +889,7 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
             .to_string(),
         name: "Search Nav".to_string(),
         home: None,
+        birthday: None,
         linkedin: Some("https://linkedin.com/in/searchnav".to_string()),
         title: None,
         company: None,
@@ -951,6 +958,7 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
             .to_string(),
         name: "Timeline Person".to_string(),
         home: None,
+        birthday: None,
         linkedin: Some("https://linkedin.com/in/timeline".to_string()),
         title: None,
         company: None,
@@ -1106,6 +1114,7 @@ fn test_tui_lists_and_searches_people_without_todos() {
             .to_string(),
         name: name.to_string(),
         home: None,
+        birthday: None,
         linkedin: Some(format!("https://linkedin.com/in/{slug}")),
         title: None,
         company: company.map(str::to_string),
@@ -2433,6 +2442,54 @@ fn test_tui_item_editor_esc_confirm_popup() {
         assert!(st.edit_modal.is_none());
         assert_eq!(st.draft.todo[0].text, format!("{original_text} saved"));
     }
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_person_birthday_edit_and_validation() {
+    let tmp = make_temp_cm_dir("person-birthday");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Alice Smith and move focus to DetailItem::Birthday (index 1: Name -> Birthday)
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Down));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.items()[st.focus_idx], crm::tui::DetailItem::Birthday);
+    } else {
+        panic!("Expected PersonDetail");
+    }
+
+    // Invalid birthday format shows an error popup and does not save
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "1990.05.14");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::Esc)); // cancel modal
+
+    // Valid YYYY-MM-DD birthday saves to draft and YAML
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "1990-05-14");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.birthday.as_deref(), Some("1990-05-14"));
+    }
+
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded
+        .iter()
+        .find(|p| p.name == "Alice Smith")
+        .expect("find Alice Smith");
+    assert_eq!(alice.birthday.as_deref(), Some("1990-05-14"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

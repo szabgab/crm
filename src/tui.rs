@@ -47,6 +47,7 @@ pub enum DetailItem {
     SaveNewPerson,
     Filename,
     Name,
+    Birthday,
     Title,
     Company,
     Status,
@@ -70,6 +71,7 @@ pub enum DetailItem {
 pub enum TextTarget {
     Filename,
     Name,
+    Birthday,
     Title,
     Company,
     Home,
@@ -379,6 +381,7 @@ impl DetailState {
         let person = Person {
             filename: cm_path.join("people").to_string_lossy().to_string(),
             name: String::new(),
+            birthday: None,
             title: None,
             city: None,
             state: None,
@@ -423,6 +426,7 @@ impl DetailState {
             items.push(DetailItem::Name);
         }
         items.extend_from_slice(&[
+            DetailItem::Birthday,
             DetailItem::Title,
             DetailItem::Company,
             DetailItem::Status,
@@ -1220,6 +1224,13 @@ impl App {
                     "Name (required)",
                     TextTarget::Name,
                     st.draft.name.clone(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Birthday => EditModal::text(
+                    "Birthday (YYYY-MM-DD)",
+                    TextTarget::Birthday,
+                    st.draft.birthday.clone().unwrap_or_default(),
                     snapshot,
                     filename_snapshot,
                 ),
@@ -2716,6 +2727,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
         DetailItem::SaveNewPerson => "[ Save New Person (Ctrl+S or Enter) ]".to_string(),
         DetailItem::Filename => format!("Filename      : {}", st.draft_filename),
         DetailItem::Name => format!("Name*         : {}", p.name),
+        DetailItem::Birthday => format!("Birthday      : {}", p.birthday.as_deref().unwrap_or("")),
         DetailItem::Title => format!("Title         : {}", p.title.as_deref().unwrap_or("")),
         DetailItem::Company => format!("Company       : {}", p.company.as_deref().unwrap_or("")),
         DetailItem::Status => format!("Status*       : {}", p.status.as_str()),
@@ -3176,6 +3188,7 @@ fn apply_text_target(
             }
         }
         TextTarget::Title => person.title = opt_string(value),
+        TextTarget::Birthday => person.birthday = opt_string(value),
         TextTarget::Company => person.company = opt_string(value),
         TextTarget::Home => person.home = opt_string(value),
         TextTarget::Linkedin => person.linkedin = opt_string(value),
