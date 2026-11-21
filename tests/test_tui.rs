@@ -1096,9 +1096,11 @@ fn test_tui_meetups_view_and_switching() {
     app.handle_key_event(key(KeyCode::Char('t')));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Toggle back and forth with Tab, and back with Esc
+    // Cycle with Tab (TodoList -> MeetupsList -> EventsList -> TodoList), and back with Esc
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::EventsList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(key(KeyCode::Char('m')));
@@ -1727,6 +1729,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::PageDown));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
 
     // PersonDetail: Tab from Fields -> Todos, BackTab from Events -> Todos -> Fields

@@ -1,0 +1,1289 @@
+use std::path::Path;
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::{Constraint, Direction, Layout};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{
+    Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState, Wrap,
+};
+use ratatui::Frame;
+
+use crate::events::{
+    save_organized_event, slugify_event_filename, validate_event_filename,
+    validate_organized_event, OrganizedEvent,
+};
+use crate::tui::{
+    centered_rect, insert_char_at, remove_char_at, table_normalize, table_page_down, table_page_up,
+    table_select_first, table_select_last, table_select_next, table_select_prev, App, Screen,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventDetailItem {
+    Title,
+    Filename,
+    Date,
+    Speakers,
+    Url,
+    Permalink,
+    Notes,
+    Task(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventTextTarget {
+    Filename,
+    Title,
+    Date,
+    Url,
+    Permalink,
+    Notes,
+}
+
+#[derive(Debug, Clone)]
+pub enum EventEditModal {
+    Text {
+        label: &'static str,
+        target: EventTextTarget,
+        buffer: String,
+        cursor: usize,
+        multiline: bool,
+        snapshot: OrganizedEvent,
+        filename_snapshot: String,
+    },
+    Speakers {
+        options: Vec<String>,
+        chosen: Vec<bool>,
+        cursor: usize,
+        snapshot: OrganizedEvent,
+    },
+    ConfirmClose {
+        title: &'static str,
+        message: &'static str,
+        selected: usize,
+        resume_notes: Option<(String, usize, OrganizedEvent)>,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub struct EventDetailState {
+    pub event_idx: Option<usize>,
+    pub draft: OrganizedEvent,
+    pub draft_filename: String,
+    pub filename_manually_edited: bool,
+    pub focus_idx: usize,
+    pub list_state: ListState,
+    pub edit_modal: Option<EventEditModal>,
+}
+
+impl EventDetailState {
+    pub fn for_existing(event_idx: usize, event: OrganizedEvent) -> Self {
+        let draft_filename = Path::new(&event.filename)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let mut list_state = ListState::default();
+        list_state.select(Some(0));
+        Self {
+            event_idx: Some(event_idx),
+            draft: event,
+            draft_filename,
+            filename_manually_edited: true,
+            focus_idx: 0,
+            list_state,
+            edit_modal: None,
+        }
+    }
+
+    pub fn for_new(cm_path: &Path) -> Self {
+        let event = OrganizedEvent {
+            filename: cm_path.join("events").to_string_lossy().to_string(),
+            title: String::new(),
+            date: None,
+            speakers: Vec::new(),
+            url: None,
+            permalink: None,
+            notes: None,
+            done_tasks: Vec::new(),
+        };
+        let mut list_state = ListState::default();
+        list_state.select(Some(0));
+        Self {
+            event_idx: None,
+            draft: event,
+            draft_filename: String::new(),
+            filename_manually_edited: false,
+            focus_idx: 0,
+            list_state,
+            edit_modal: None,
+        }
+    }
+
+    pub fn is_new(&self) -> bool {
+        self.event_idx.is_none()
+    }
+
+    pub fn items(&self, tasks: &[String]) -> Vec<EventDetailItem> {
+        let mut items = vec![EventDetailItem::Title];
+        if self.is_new() {
+            items.push(EventDetailItem::Filename);
+        }
+        items.extend_from_slice(&[
+            EventDetailItem::Date,
+            EventDetailItem::Speakers,
+            EventDetailItem::Url,
+            EventDetailItem::Permalink,
+            EventDetailItem::Notes,
+        ]);
+        for idx in 0..tasks.len() {
+            items.push(EventDetailItem::Task(idx));
+        }
+        items
+    }
+
+    pub fn clamp_focus(&mut self, tasks: &[String]) {
+        let len = self.items(tasks).len();
+        if len == 0 {
+            self.focus_idx = 0;
+            self.list_state.select(None);
+        } else {
+            self.focus_idx = self.focus_idx.min(len - 1);
+            self.list_state.select(Some(self.focus_idx));
+        }
+    }
+
+    fn move_focus(&mut self, delta: isize, tasks: &[String]) {
+        let len = self.items(tasks).len();
+        if len == 0 {
+            return;
+        }
+        let next = (self.focus_idx as isize + delta).clamp(0, (len - 1) as isize) as usize;
+        self.focus_idx = next;
+        self.list_state.select(Some(next));
+    }
+
+    fn jump_section(&mut self, forward: bool, tasks: &[String]) {
+        let items = self.items(tasks);
+        let Some(tasks_start) = items
+            .iter()
+            .position(|it| matches!(it, EventDetailItem::Task(_)))
+        else {
+            return;
+        };
+        let next = if forward {
+            if self.focus_idx < tasks_start {
+                tasks_start
+            } else {
+                0
+            }
+        } else if self.focus_idx >= tasks_start {
+            0
+        } else {
+            tasks_start
+        };
+        self.focus_idx = next;
+        self.list_state.select(Some(next));
+    }
+}
+
+pub fn sorted_event_indices(events: &[OrganizedEvent]) -> Vec<usize> {
+    let mut indices: Vec<usize> = (0..events.len()).collect();
+    indices.sort_by(|&a, &b| {
+        let ea = &events[a];
+        let eb = &events[b];
+        ea.date
+            .as_deref()
+            .unwrap_or("")
+            .cmp(eb.date.as_deref().unwrap_or(""))
+            .then_with(|| ea.title.cmp(&eb.title))
+    });
+    indices
+}
+
+pub fn normalize_events_selection(app: &mut App) {
+    table_normalize(&mut app.events_table_state, app.events.len());
+}
+
+pub fn is_input_active(screen: &Screen) -> bool {
+    match screen {
+        Screen::EventDetail(st) | Screen::NewEvent(st) => st.edit_modal.is_some(),
+        _ => false,
+    }
+}
+
+pub fn help_entries(
+    screen: &Screen,
+    page_size: usize,
+) -> Option<(&'static str, Vec<(&'static str, String)>)> {
+    let page_desc = format!("Move +/- {page_size} items");
+    match screen {
+        Screen::EventsList => Some((
+            "Events Listing",
+            vec![
+                ("Up / k", "Move selection up one row".to_string()),
+                ("Down / j", "Move selection down one row".to_string()),
+                ("PageUp / PageDown", page_desc),
+                ("Home / End", "Jump to first / last row".to_string()),
+                ("Enter", "Open Event Detail & Checklist view".to_string()),
+                ("a", "Create a new event file in events/".to_string()),
+                (
+                    "Tab / Esc",
+                    "Switch back to TODOs & People listing".to_string(),
+                ),
+                ("h", "Show / close this help window".to_string()),
+                ("q / Ctrl+C", "Quit the application".to_string()),
+            ],
+        )),
+        Screen::EventDetail(_) | Screen::NewEvent(_) => Some((
+            "Event Detail & Checklist View",
+            vec![
+                (
+                    "Up / k, Down / j",
+                    "Move focus between fields and tasks".to_string(),
+                ),
+                ("PageUp / PageDown", page_desc),
+                ("Home / End", "Jump to first / last item".to_string()),
+                (
+                    "Tab / Shift+Tab",
+                    "Jump between Metadata and Tasks".to_string(),
+                ),
+                (
+                    "Enter / e",
+                    "Edit focused field or toggle focused task".to_string(),
+                ),
+                (
+                    "Space",
+                    "Toggle focused task between [ ] and [x]".to_string(),
+                ),
+                ("Ctrl+S", "Validate and save event YAML".to_string()),
+                ("Esc", "Return to Events listing".to_string()),
+            ],
+        )),
+        _ => None,
+    }
+}
+
+pub fn handle_events_list_key(app: &mut App, key: KeyEvent) {
+    app.error_message = None;
+    let len = app.events.len();
+    match key.code {
+        KeyCode::Char('q') => {
+            app.should_quit = true;
+        }
+        KeyCode::Tab | KeyCode::Esc => {
+            app.status_message = None;
+            app.screen = Screen::TodoList;
+            app.normalize_table_selection();
+        }
+        KeyCode::Down | KeyCode::Char('j') => {
+            table_select_next(&mut app.events_table_state, len);
+        }
+        KeyCode::Up | KeyCode::Char('k') => {
+            table_select_prev(&mut app.events_table_state, len);
+        }
+        KeyCode::PageDown => {
+            table_page_down(
+                &mut app.events_table_state,
+                len,
+                app.tui_config.effective_page_size(),
+            );
+        }
+        KeyCode::PageUp => {
+            table_page_up(
+                &mut app.events_table_state,
+                len,
+                app.tui_config.effective_page_size(),
+            );
+        }
+        KeyCode::Home => {
+            table_select_first(&mut app.events_table_state, len);
+        }
+        KeyCode::End => {
+            table_select_last(&mut app.events_table_state, len);
+        }
+        KeyCode::Char('a') => {
+            app.status_message = None;
+            let st = EventDetailState::for_new(&app.cm_path);
+            app.screen = Screen::NewEvent(Box::new(st));
+        }
+        KeyCode::Enter => {
+            let indices = sorted_event_indices(&app.events);
+            if let Some(selected) = app.events_table_state.selected() {
+                if let Some(&event_idx) = indices.get(selected) {
+                    let event = app.events[event_idx].clone();
+                    let st = EventDetailState::for_existing(event_idx, event);
+                    app.status_message = None;
+                    app.screen = Screen::EventDetail(Box::new(st));
+                }
+            }
+        }
+        _ => {
+            app.show_unknown_key_error(key);
+        }
+    }
+}
+
+pub fn handle_event_detail_key(app: &mut App, key: KeyEvent) {
+    let is_modal_open = match &app.screen {
+        Screen::EventDetail(st) | Screen::NewEvent(st) => st.edit_modal.is_some(),
+        _ => false,
+    };
+    if is_modal_open {
+        handle_event_modal_key(app, key);
+        return;
+    }
+
+    let tasks = app.event_tasks_config.tasks.clone();
+    let page_step = app.tui_config.effective_page_size() as isize;
+    let mut should_exit_to_list = false;
+    let mut should_prompt_close = false;
+    let mut should_save_new = false;
+    let mut toggled_existing = false;
+
+    match &mut app.screen {
+        Screen::EventDetail(st) | Screen::NewEvent(st) => {
+            let is_new = st.is_new();
+            let items = st.items(&tasks);
+            match key.code {
+                KeyCode::Down | KeyCode::Char('j') => st.move_focus(1, &tasks),
+                KeyCode::Up | KeyCode::Char('k') => st.move_focus(-1, &tasks),
+                KeyCode::PageDown => st.move_focus(page_step, &tasks),
+                KeyCode::PageUp => st.move_focus(-page_step, &tasks),
+                KeyCode::Home => {
+                    st.focus_idx = 0;
+                    st.clamp_focus(&tasks);
+                }
+                KeyCode::End => {
+                    st.focus_idx = items.len().saturating_sub(1);
+                    st.clamp_focus(&tasks);
+                }
+                KeyCode::Tab => st.jump_section(true, &tasks),
+                KeyCode::BackTab => st.jump_section(false, &tasks),
+                KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    if is_new {
+                        should_save_new = true;
+                    } else {
+                        toggled_existing = true;
+                    }
+                }
+                KeyCode::Esc => {
+                    if is_new {
+                        let dirty = !st.draft.title.is_empty()
+                            || !st.draft_filename.is_empty()
+                            || st.draft.date.is_some()
+                            || !st.draft.speakers.is_empty()
+                            || st.draft.url.is_some()
+                            || st.draft.permalink.is_some()
+                            || st.draft.notes.is_some()
+                            || !st.draft.done_tasks.is_empty();
+                        if dirty {
+                            should_prompt_close = true;
+                        } else {
+                            should_exit_to_list = true;
+                        }
+                    } else {
+                        should_exit_to_list = true;
+                    }
+                }
+                KeyCode::Char(' ') => {
+                    if let Some(EventDetailItem::Task(task_idx)) = items.get(st.focus_idx).copied()
+                    {
+                        if let Some(task_name) = tasks.get(task_idx) {
+                            toggle_done_task(&mut st.draft, task_name);
+                            if !is_new {
+                                toggled_existing = true;
+                            }
+                        }
+                    } else {
+                        app.show_unknown_key_error(key);
+                        return;
+                    }
+                }
+                KeyCode::Enter | KeyCode::Char('e') => {
+                    if let Some(item) = items.get(st.focus_idx).copied() {
+                        match item {
+                            EventDetailItem::Task(task_idx) => {
+                                if let Some(task_name) = tasks.get(task_idx) {
+                                    toggle_done_task(&mut st.draft, task_name);
+                                    if !is_new {
+                                        toggled_existing = true;
+                                    }
+                                }
+                            }
+                            _ => {
+                                open_event_edit_modal(st, item, &app.people);
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    app.show_unknown_key_error(key);
+                    return;
+                }
+            }
+        }
+        _ => return,
+    }
+
+    if should_prompt_close {
+        if let Screen::NewEvent(st) = &mut app.screen {
+            st.edit_modal = Some(EventEditModal::ConfirmClose {
+                title: " Unsaved New Event ",
+                message: "New event has not been saved yet. What would you like to do?",
+                selected: 0,
+                resume_notes: None,
+            });
+        }
+        return;
+    }
+
+    if should_exit_to_list {
+        app.screen = Screen::EventsList;
+        normalize_events_selection(app);
+        return;
+    }
+
+    if should_save_new {
+        save_new_event(app);
+        return;
+    }
+
+    if toggled_existing {
+        persist_existing_event(app);
+    }
+}
+
+fn toggle_done_task(event: &mut OrganizedEvent, task_name: &str) {
+    if let Some(pos) = event.done_tasks.iter().position(|t| t == task_name) {
+        event.done_tasks.remove(pos);
+    } else {
+        event.done_tasks.push(task_name.to_string());
+    }
+}
+
+fn open_event_edit_modal(
+    st: &mut EventDetailState,
+    item: EventDetailItem,
+    people: &[crate::Person],
+) {
+    let snapshot = st.draft.clone();
+    let filename_snapshot = st.draft_filename.clone();
+    let make_text = |label: &'static str, target: EventTextTarget, buf: String, multiline: bool| {
+        let cursor = buf.chars().count();
+        EventEditModal::Text {
+            label,
+            target,
+            buffer: buf,
+            cursor,
+            multiline,
+            snapshot: snapshot.clone(),
+            filename_snapshot: filename_snapshot.clone(),
+        }
+    };
+    let modal = match item {
+        EventDetailItem::Title => make_text(
+            "Title (required)",
+            EventTextTarget::Title,
+            st.draft.title.clone(),
+            false,
+        ),
+        EventDetailItem::Filename => make_text(
+            "Filename (.yaml)",
+            EventTextTarget::Filename,
+            st.draft_filename.clone(),
+            false,
+        ),
+        EventDetailItem::Date => make_text(
+            "Date (YYYY.MM.DD)",
+            EventTextTarget::Date,
+            st.draft.date.clone().unwrap_or_default(),
+            false,
+        ),
+        EventDetailItem::Url => make_text(
+            "URL",
+            EventTextTarget::Url,
+            st.draft.url.clone().unwrap_or_default(),
+            false,
+        ),
+        EventDetailItem::Permalink => make_text(
+            "Permalink",
+            EventTextTarget::Permalink,
+            st.draft.permalink.clone().unwrap_or_default(),
+            false,
+        ),
+        EventDetailItem::Notes => make_text(
+            "Notes",
+            EventTextTarget::Notes,
+            st.draft.notes.clone().unwrap_or_default(),
+            true,
+        ),
+        EventDetailItem::Speakers => {
+            let mut options: Vec<String> = people.iter().map(|p| p.name.clone()).collect();
+            options.sort();
+            let chosen = options
+                .iter()
+                .map(|name| st.draft.speakers.contains(name))
+                .collect();
+            EventEditModal::Speakers {
+                options,
+                chosen,
+                cursor: 0,
+                snapshot,
+            }
+        }
+        EventDetailItem::Task(_) => return,
+    };
+    st.edit_modal = Some(modal);
+}
+
+fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
+    enum ModalAction {
+        None,
+        SaveText(EventTextTarget, String, OrganizedEvent, String),
+        SaveSpeakers(Vec<String>, OrganizedEvent),
+        PromptConfirmNotes(String, usize, OrganizedEvent),
+        Revert(OrganizedEvent, Option<String>),
+        ConfirmChoice(usize, Option<(String, usize, OrganizedEvent)>),
+    }
+
+    let action = match &mut app.screen {
+        Screen::EventDetail(st) | Screen::NewEvent(st) => {
+            let Some(modal) = &mut st.edit_modal else {
+                return;
+            };
+            match modal {
+                EventEditModal::Text {
+                    target,
+                    buffer,
+                    cursor,
+                    multiline,
+                    snapshot,
+                    filename_snapshot,
+                    ..
+                } => match key.code {
+                    KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        ModalAction::SaveText(
+                            *target,
+                            buffer.clone(),
+                            snapshot.clone(),
+                            filename_snapshot.clone(),
+                        )
+                    }
+                    KeyCode::Enter if *multiline => {
+                        insert_char_at(buffer, *cursor, '\n');
+                        *cursor += 1;
+                        ModalAction::None
+                    }
+                    KeyCode::Enter => ModalAction::SaveText(
+                        *target,
+                        buffer.clone(),
+                        snapshot.clone(),
+                        filename_snapshot.clone(),
+                    ),
+                    KeyCode::Esc => {
+                        if *multiline && *buffer != snapshot.notes.clone().unwrap_or_default() {
+                            ModalAction::PromptConfirmNotes(
+                                buffer.clone(),
+                                *cursor,
+                                snapshot.clone(),
+                            )
+                        } else {
+                            ModalAction::Revert(snapshot.clone(), Some(filename_snapshot.clone()))
+                        }
+                    }
+                    KeyCode::Left => {
+                        *cursor = cursor.saturating_sub(1);
+                        ModalAction::None
+                    }
+                    KeyCode::Right => {
+                        let len = buffer.chars().count();
+                        if *cursor < len {
+                            *cursor += 1;
+                        }
+                        ModalAction::None
+                    }
+                    KeyCode::Home => {
+                        *cursor = 0;
+                        ModalAction::None
+                    }
+                    KeyCode::End => {
+                        *cursor = buffer.chars().count();
+                        ModalAction::None
+                    }
+                    KeyCode::Backspace => {
+                        if *cursor > 0 {
+                            *cursor -= 1;
+                            remove_char_at(buffer, *cursor);
+                        }
+                        ModalAction::None
+                    }
+                    KeyCode::Delete => {
+                        if *cursor < buffer.chars().count() {
+                            remove_char_at(buffer, *cursor);
+                        }
+                        ModalAction::None
+                    }
+                    KeyCode::Char(c) => {
+                        insert_char_at(buffer, *cursor, c);
+                        *cursor += 1;
+                        ModalAction::None
+                    }
+                    _ => ModalAction::None,
+                },
+                EventEditModal::Speakers {
+                    options,
+                    chosen,
+                    cursor,
+                    snapshot,
+                } => match key.code {
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        if !options.is_empty() && *cursor + 1 < options.len() {
+                            *cursor += 1;
+                        }
+                        ModalAction::None
+                    }
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        *cursor = cursor.saturating_sub(1);
+                        ModalAction::None
+                    }
+                    KeyCode::Char(' ') => {
+                        if let Some(val) = chosen.get_mut(*cursor) {
+                            *val = !*val;
+                        }
+                        ModalAction::None
+                    }
+                    KeyCode::Enter | KeyCode::Esc => {
+                        let selected: Vec<String> = options
+                            .iter()
+                            .zip(chosen.iter())
+                            .filter(|&(_, &on)| on)
+                            .map(|(name, _)| name.clone())
+                            .collect();
+                        ModalAction::SaveSpeakers(selected, snapshot.clone())
+                    }
+                    _ => ModalAction::None,
+                },
+                EventEditModal::ConfirmClose {
+                    selected,
+                    resume_notes,
+                    ..
+                } => match key.code {
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        *selected = selected.saturating_sub(1);
+                        ModalAction::None
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        if *selected < 2 {
+                            *selected += 1;
+                        }
+                        ModalAction::None
+                    }
+                    KeyCode::Char('s') => ModalAction::ConfirmChoice(0, resume_notes.clone()),
+                    KeyCode::Esc => ModalAction::ConfirmChoice(1, resume_notes.clone()),
+                    KeyCode::Char('f') => ModalAction::ConfirmChoice(2, resume_notes.clone()),
+                    KeyCode::Enter => ModalAction::ConfirmChoice(*selected, resume_notes.clone()),
+                    _ => ModalAction::None,
+                },
+            }
+        }
+        _ => return,
+    };
+
+    match action {
+        ModalAction::None => {}
+        ModalAction::PromptConfirmNotes(buf, cur, snap) => {
+            if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
+                st.edit_modal = Some(EventEditModal::ConfirmClose {
+                    title: " Unsaved Notes ",
+                    message: "Notes have unsaved changes. What would you like to do?",
+                    selected: 0,
+                    resume_notes: Some((buf, cur, snap)),
+                });
+            }
+        }
+        ModalAction::Revert(snap, filename_snap) => {
+            if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
+                st.draft = snap;
+                if let Some(f) = filename_snap {
+                    st.draft_filename = f;
+                }
+                st.edit_modal = None;
+            }
+        }
+        ModalAction::SaveText(target, value, snap, filename_snap) => {
+            let is_new = match &mut app.screen {
+                Screen::EventDetail(st) | Screen::NewEvent(st) => {
+                    apply_event_text_target(
+                        &mut st.draft,
+                        &mut st.draft_filename,
+                        &mut st.filename_manually_edited,
+                        target,
+                        &value,
+                    );
+                    st.is_new()
+                }
+                _ => return,
+            };
+            if is_new {
+                if let Screen::NewEvent(st) = &mut app.screen {
+                    if target == EventTextTarget::Filename {
+                        if let Err(err) = validate_event_filename(&st.draft_filename) {
+                            st.draft_filename = filename_snap;
+                            app.error_message = Some(format!("{err}"));
+                            return;
+                        }
+                    }
+                    st.edit_modal = None;
+                }
+            } else if persist_existing_event(app) {
+                if let Screen::EventDetail(st) = &mut app.screen {
+                    st.edit_modal = None;
+                }
+            } else if let Screen::EventDetail(st) = &mut app.screen {
+                st.draft = snap;
+                st.draft_filename = filename_snap;
+            }
+        }
+        ModalAction::SaveSpeakers(speakers, snap) => {
+            let is_new = match &mut app.screen {
+                Screen::EventDetail(st) | Screen::NewEvent(st) => {
+                    st.draft.speakers = speakers;
+                    st.is_new()
+                }
+                _ => return,
+            };
+            if is_new {
+                if let Screen::NewEvent(st) = &mut app.screen {
+                    st.edit_modal = None;
+                }
+            } else if persist_existing_event(app) {
+                if let Screen::EventDetail(st) = &mut app.screen {
+                    st.edit_modal = None;
+                }
+            } else if let Screen::EventDetail(st) = &mut app.screen {
+                st.draft = snap;
+            }
+        }
+        ModalAction::ConfirmChoice(choice, resume_notes) => {
+            if let Some((buf, cur, snap)) = resume_notes {
+                match choice {
+                    0 => {
+                        let is_new = match &mut app.screen {
+                            Screen::EventDetail(st) | Screen::NewEvent(st) => {
+                                apply_event_text_target(
+                                    &mut st.draft,
+                                    &mut st.draft_filename,
+                                    &mut st.filename_manually_edited,
+                                    EventTextTarget::Notes,
+                                    &buf,
+                                );
+                                st.is_new()
+                            }
+                            _ => return,
+                        };
+                        if is_new {
+                            if let Screen::NewEvent(st) = &mut app.screen {
+                                st.edit_modal = None;
+                            }
+                        } else if persist_existing_event(app) {
+                            if let Screen::EventDetail(st) = &mut app.screen {
+                                st.edit_modal = None;
+                            }
+                        } else if let Screen::EventDetail(st) = &mut app.screen {
+                            st.draft = snap;
+                        }
+                    }
+                    1 => {
+                        if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
+                            let fsnap = st.draft_filename.clone();
+                            st.edit_modal = Some(EventEditModal::Text {
+                                label: "Notes",
+                                target: EventTextTarget::Notes,
+                                buffer: buf,
+                                cursor: cur,
+                                multiline: true,
+                                snapshot: snap,
+                                filename_snapshot: fsnap,
+                            });
+                        }
+                    }
+                    _ => {
+                        if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
+                            st.draft = snap;
+                            st.edit_modal = None;
+                        }
+                    }
+                }
+            } else {
+                match choice {
+                    0 => {
+                        if let Screen::NewEvent(st) = &mut app.screen {
+                            st.edit_modal = None;
+                        }
+                        save_new_event(app);
+                    }
+                    1 => {
+                        if let Screen::NewEvent(st) = &mut app.screen {
+                            st.edit_modal = None;
+                        }
+                    }
+                    _ => {
+                        app.screen = Screen::EventsList;
+                        normalize_events_selection(app);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn apply_event_text_target(
+    event: &mut OrganizedEvent,
+    draft_filename: &mut String,
+    filename_manually_edited: &mut bool,
+    target: EventTextTarget,
+    value: &str,
+) {
+    let opt = |s: &str| {
+        let t = s.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t.to_string())
+        }
+    };
+    match target {
+        EventTextTarget::Filename => {
+            *draft_filename = value.trim().to_string();
+            *filename_manually_edited = true;
+        }
+        EventTextTarget::Title => {
+            event.title = value.trim().to_string();
+            if !*filename_manually_edited {
+                *draft_filename = slugify_event_filename(&event.title);
+            }
+        }
+        EventTextTarget::Date => event.date = opt(value),
+        EventTextTarget::Url => event.url = opt(value),
+        EventTextTarget::Permalink => event.permalink = opt(value),
+        EventTextTarget::Notes => {
+            event.notes = if value.trim().is_empty() {
+                None
+            } else {
+                Some(value.to_string())
+            };
+        }
+    }
+}
+
+fn persist_existing_event(app: &mut App) -> bool {
+    let (event_idx, updated) = match &app.screen {
+        Screen::EventDetail(st) => {
+            let Some(idx) = st.event_idx else {
+                return false;
+            };
+            (idx, st.draft.clone())
+        }
+        _ => return false,
+    };
+    if let Err(err) = save_organized_event(&updated, &app.people, &app.event_tasks_config) {
+        app.error_message = Some(format!("Failed to save event: {err}"));
+        return false;
+    }
+    app.events[event_idx] = updated;
+    app.error_message = None;
+    app.status_message = Some("Saved event changes to YAML.".to_string());
+    true
+}
+
+fn save_new_event(app: &mut App) {
+    let (mut draft, draft_filename) = match &app.screen {
+        Screen::NewEvent(st) => (st.draft.clone(), st.draft_filename.clone()),
+        _ => return,
+    };
+    if let Err(err) = validate_event_filename(&draft_filename) {
+        app.error_message = Some(format!("{err}"));
+        return;
+    }
+    let full_path = app.cm_path.join("events").join(&draft_filename);
+    if full_path.exists() {
+        app.error_message = Some(format!(
+            "Event file '{}' already exists.",
+            full_path.display()
+        ));
+        return;
+    }
+    draft.filename = full_path.to_string_lossy().to_string();
+    if let Err(err) = validate_organized_event(&draft, &app.people, &app.event_tasks_config) {
+        app.error_message = Some(format!("{err}"));
+        return;
+    }
+    if let Err(err) = save_organized_event(&draft, &app.people, &app.event_tasks_config) {
+        app.error_message = Some(format!("Failed to save new event: {err}"));
+        return;
+    }
+    app.events.push(draft.clone());
+    let new_idx = app.events.len() - 1;
+    let st = EventDetailState::for_existing(new_idx, draft);
+    app.screen = Screen::EventDetail(Box::new(st));
+    app.error_message = None;
+    app.status_message = Some(format!("Created {}.", full_path.display()));
+}
+
+pub fn draw_events_list(app: &App, frame: &mut Frame) {
+    let area = frame.area();
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Min(5),
+            Constraint::Length(2),
+        ])
+        .split(area);
+
+    let indices = sorted_event_indices(&app.events);
+    let total_tasks = app.event_tasks_config.tasks.len();
+
+    let header = Paragraph::new(format!(
+        "Events ({})  |  Checklist tasks configured: {}",
+        indices.len(),
+        total_tasks
+    ))
+    .style(
+        Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD),
+    )
+    .block(Block::default().borders(Borders::ALL).title(" CRM Events "));
+    frame.render_widget(header, chunks[0]);
+
+    let selected_idx = app.events_table_state.selected();
+    let rows: Vec<Row> = indices
+        .iter()
+        .enumerate()
+        .map(|(row_idx, &event_idx)| {
+            let ev = &app.events[event_idx];
+            let date_str = ev.date.as_deref().unwrap_or("TBD").to_string();
+            let speakers_str = if ev.speakers.is_empty() {
+                "-".to_string()
+            } else {
+                ev.speakers.join(", ")
+            };
+            let done_count = app
+                .event_tasks_config
+                .tasks
+                .iter()
+                .filter(|t| ev.done_tasks.contains(t))
+                .count();
+            let progress_str = format!("{done_count}/{total_tasks} done");
+            let progress_style = if total_tasks > 0 && done_count == total_tasks {
+                Style::default().fg(Color::Green)
+            } else if done_count < total_tasks {
+                Style::default().fg(Color::Yellow)
+            } else {
+                Style::default()
+            };
+            let row = Row::new(vec![
+                Cell::from(date_str),
+                Cell::from(ev.title.clone()),
+                Cell::from(speakers_str),
+                Cell::from(progress_str).style(progress_style),
+            ]);
+            if selected_idx == Some(row_idx) {
+                row.style(
+                    Style::default()
+                        .bg(Color::DarkGray)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD),
+                )
+            } else {
+                row
+            }
+        })
+        .collect();
+
+    let table = Table::new(
+        rows,
+        [
+            Constraint::Length(12),
+            Constraint::Min(24),
+            Constraint::Length(24),
+            Constraint::Length(14),
+        ],
+    )
+    .header(
+        Row::new(["Date", "Title", "Speakers", "Tasks"]).style(
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        ),
+    )
+    .block(Block::default().borders(Borders::ALL));
+    let mut table_state: TableState = app.events_table_state.clone();
+    frame.render_stateful_widget(table, chunks[1], &mut table_state);
+
+    let step = app.tui_config.effective_page_size();
+    let footer_text = app.status_message.clone().unwrap_or_else(|| {
+        format!(
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: New | Tab: TODOs | h: Help | q: Quit"
+        )
+    });
+    frame.render_widget(
+        Paragraph::new(footer_text).style(Style::default().fg(Color::DarkGray)),
+        chunks[2],
+    );
+}
+
+pub fn draw_event_detail(app: &App, frame: &mut Frame, st: &EventDetailState, is_new: bool) {
+    let area = frame.area();
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Min(5),
+            Constraint::Length(2),
+        ])
+        .split(area);
+
+    let tasks = &app.event_tasks_config.tasks;
+    let done_count = tasks
+        .iter()
+        .filter(|t| st.draft.done_tasks.contains(t))
+        .count();
+    let header_title = if is_new {
+        " New Event ".to_string()
+    } else {
+        format!(" {} ", st.draft.title)
+    };
+    let header_text = format!(
+        "Done: {}/{}  |  {}",
+        done_count,
+        tasks.len(),
+        if is_new {
+            st.draft_filename.as_str()
+        } else {
+            st.draft.filename.as_str()
+        }
+    );
+    frame.render_widget(
+        Paragraph::new(header_text)
+            .style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
+            .block(Block::default().borders(Borders::ALL).title(header_title)),
+        chunks[0],
+    );
+
+    let items = st.items(tasks);
+    let list_items: Vec<ListItem> = items
+        .iter()
+        .enumerate()
+        .map(|(idx, &item)| {
+            let line = format_event_detail_item(st, item, tasks);
+            let mut li = ListItem::new(line);
+            if let EventDetailItem::Task(ti) = item {
+                if let Some(task_name) = tasks.get(ti) {
+                    if st.draft.done_tasks.contains(task_name) {
+                        li = li.style(Style::default().fg(Color::Green));
+                    } else {
+                        li = li.style(Style::default().fg(Color::Yellow));
+                    }
+                }
+            }
+            if idx == st.focus_idx {
+                li = li.style(
+                    Style::default()
+                        .bg(Color::DarkGray)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD),
+                );
+            }
+            li
+        })
+        .collect();
+
+    let list = List::new(list_items).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(" Event Details & Task Checklist "),
+    );
+    let mut ls = st.list_state.clone();
+    frame.render_stateful_widget(list, chunks[1], &mut ls);
+
+    let footer_text = app.status_message.clone().unwrap_or_else(|| {
+        if is_new {
+            "Enter/e: Edit | Space: Toggle Task | Ctrl+S: Save New Event | Esc: Cancel".to_string()
+        } else {
+            "Enter/e: Edit | Space: Toggle Task | Tab: Jump Section | Esc: Back".to_string()
+        }
+    });
+    frame.render_widget(
+        Paragraph::new(footer_text).style(Style::default().fg(Color::DarkGray)),
+        chunks[2],
+    );
+
+    if let Some(modal) = &st.edit_modal {
+        draw_event_modal(frame, modal);
+    }
+}
+
+fn format_event_detail_item(
+    st: &EventDetailState,
+    item: EventDetailItem,
+    tasks: &[String],
+) -> String {
+    let e = &st.draft;
+    match item {
+        EventDetailItem::Title => format!("Title*        : {}", e.title),
+        EventDetailItem::Filename => format!("Filename*     : {}", st.draft_filename),
+        EventDetailItem::Date => format!("Date          : {}", e.date.as_deref().unwrap_or("")),
+        EventDetailItem::Speakers => format!("Speakers      : {}", e.speakers.join(", ")),
+        EventDetailItem::Url => format!("URL           : {}", e.url.as_deref().unwrap_or("")),
+        EventDetailItem::Permalink => {
+            format!("Permalink     : {}", e.permalink.as_deref().unwrap_or(""))
+        }
+        EventDetailItem::Notes => format!("Notes         : {}", e.notes.as_deref().unwrap_or("")),
+        EventDetailItem::Task(idx) => {
+            let name = tasks.get(idx).map(String::as_str).unwrap_or("");
+            let mark = if e.done_tasks.iter().any(|t| t == name) {
+                "[x]"
+            } else {
+                "[ ]"
+            };
+            format!("  {mark} {name}")
+        }
+    }
+}
+
+fn draw_event_modal(frame: &mut Frame, modal: &EventEditModal) {
+    let area = frame.area();
+    match modal {
+        EventEditModal::Text {
+            label,
+            buffer,
+            cursor,
+            multiline,
+            ..
+        } => {
+            let popup = if *multiline {
+                centered_rect(70, 50, area)
+            } else {
+                centered_rect(60, 20, area)
+            };
+            frame.render_widget(Clear, popup);
+            let display = insert_cursor_marker(buffer, *cursor);
+            let title = format!(" Edit {label} ");
+            let hint = if *multiline {
+                "Enter: newline | Ctrl+S: save | Esc: close"
+            } else {
+                "Enter/Ctrl+S: save | Esc: cancel"
+            };
+            let content = format!("{display}\n\n{hint}");
+            let p = Paragraph::new(content)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(title)
+                        .border_style(Style::default().fg(Color::Yellow)),
+                )
+                .wrap(Wrap { trim: false });
+            frame.render_widget(p, popup);
+        }
+        EventEditModal::Speakers {
+            options,
+            chosen,
+            cursor,
+            ..
+        } => {
+            let popup = centered_rect(55, 60, area);
+            frame.render_widget(Clear, popup);
+            let items: Vec<ListItem> = if options.is_empty() {
+                vec![ListItem::new("(No people loaded)")]
+            } else {
+                options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, name)| {
+                        let mark = if chosen.get(i).copied().unwrap_or(false) {
+                            "[x]"
+                        } else {
+                            "[ ]"
+                        };
+                        let mut li = ListItem::new(format!("{mark} {name}"));
+                        if i == *cursor {
+                            li = li.style(
+                                Style::default()
+                                    .bg(Color::DarkGray)
+                                    .fg(Color::White)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                        li
+                    })
+                    .collect()
+            };
+            let list = List::new(items).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Select Speakers (Space: toggle, Enter/Esc: done) ")
+                    .border_style(Style::default().fg(Color::Yellow)),
+            );
+            frame.render_widget(list, popup);
+        }
+        EventEditModal::ConfirmClose {
+            title,
+            message,
+            selected,
+            ..
+        } => {
+            let popup = centered_rect(56, 30, area);
+            frame.render_widget(Clear, popup);
+            let options = [
+                ("s", "Save before closing"),
+                ("Esc", "Keep editing"),
+                ("f", "Forget about it"),
+            ];
+            let mut lines = vec![Line::from(*message), Line::from("")];
+            for (idx, (key_hint, label)) in options.iter().enumerate() {
+                let prefix = if *selected == idx { "> " } else { "  " };
+                let style = if *selected == idx {
+                    Style::default()
+                        .bg(Color::DarkGray)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                lines.push(Line::from(Span::styled(
+                    format!("{prefix}[{key_hint}] {label}"),
+                    style,
+                )));
+            }
+            let p = Paragraph::new(lines)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(*title)
+                        .border_style(Style::default().fg(Color::Yellow)),
+                )
+                .wrap(Wrap { trim: true });
+            frame.render_widget(p, popup);
+        }
+    }
+}
+
+fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
+    let byte_idx = s
+        .char_indices()
+        .nth(char_idx)
+        .map(|(i, _)| i)
+        .unwrap_or(s.len());
+    let mut out = String::with_capacity(s.len() + 1);
+    out.push_str(&s[..byte_idx]);
+    out.push('|');
+    out.push_str(&s[byte_idx..]);
+    out
+}

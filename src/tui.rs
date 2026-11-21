@@ -281,7 +281,7 @@ fn selected_indices<T>(items: &[T], mut pred: impl FnMut(&T) -> bool) -> Vec<usi
         .collect()
 }
 
-fn table_normalize(state: &mut TableState, len: usize) {
+pub(crate) fn table_normalize(state: &mut TableState, len: usize) {
     if len == 0 {
         state.select(None);
     } else {
@@ -290,7 +290,7 @@ fn table_normalize(state: &mut TableState, len: usize) {
     }
 }
 
-fn table_select_next(state: &mut TableState, len: usize) {
+pub(crate) fn table_select_next(state: &mut TableState, len: usize) {
     if len > 0 {
         let next = match state.selected() {
             Some(i) if i + 1 < len => i + 1,
@@ -301,7 +301,7 @@ fn table_select_next(state: &mut TableState, len: usize) {
     }
 }
 
-fn table_select_prev(state: &mut TableState, len: usize) {
+pub(crate) fn table_select_prev(state: &mut TableState, len: usize) {
     if len > 0 {
         let prev = match state.selected() {
             Some(i) if i > 0 => i - 1,
@@ -311,7 +311,7 @@ fn table_select_prev(state: &mut TableState, len: usize) {
     }
 }
 
-fn table_page_down(state: &mut TableState, len: usize, step: usize) {
+pub(crate) fn table_page_down(state: &mut TableState, len: usize, step: usize) {
     if len > 0 {
         let current = state.selected().unwrap_or(0);
         let next = current.saturating_add(step).min(len - 1);
@@ -319,7 +319,7 @@ fn table_page_down(state: &mut TableState, len: usize, step: usize) {
     }
 }
 
-fn table_page_up(state: &mut TableState, len: usize, step: usize) {
+pub(crate) fn table_page_up(state: &mut TableState, len: usize, step: usize) {
     if len > 0 {
         let current = state.selected().unwrap_or(0);
         let prev = current.saturating_sub(step);
@@ -327,13 +327,13 @@ fn table_page_up(state: &mut TableState, len: usize, step: usize) {
     }
 }
 
-fn table_select_first(state: &mut TableState, len: usize) {
+pub(crate) fn table_select_first(state: &mut TableState, len: usize) {
     if len > 0 {
         state.select(Some(0));
     }
 }
 
-fn table_select_last(state: &mut TableState, len: usize) {
+pub(crate) fn table_select_last(state: &mut TableState, len: usize) {
     if len > 0 {
         state.select(Some(len - 1));
     }
@@ -515,6 +515,9 @@ pub enum Screen {
     MeetupsList,
     PersonDetail(Box<DetailState>),
     NewPerson(Box<DetailState>),
+    EventsList,
+    EventDetail(Box<crate::tui_events::EventDetailState>),
+    NewEvent(Box<crate::tui_events::EventDetailState>),
 }
 
 pub struct App {
@@ -530,6 +533,9 @@ pub struct App {
     pub search_active: bool,
     pub table_state: TableState,
     pub meetups_table_state: TableState,
+    pub events: Vec<crate::events::OrganizedEvent>,
+    pub event_tasks_config: crate::events::EventTasksConfig,
+    pub events_table_state: TableState,
     pub screen: Screen,
     pub error_message: Option<String>,
     pub status_message: Option<String>,
@@ -589,6 +595,9 @@ impl App {
             search_active: false,
             table_state: TableState::default(),
             meetups_table_state: TableState::default(),
+            events: Vec::new(),
+            event_tasks_config: crate::events::EventTasksConfig::default(),
+            events_table_state: TableState::default(),
             screen: Screen::TodoList,
             error_message: None,
             status_message: None,
@@ -613,6 +622,17 @@ impl App {
 
     pub fn with_people_config(mut self, people_config: PeopleConfig) -> Self {
         self.people_config = people_config;
+        self
+    }
+
+    pub fn with_events(
+        mut self,
+        events: Vec<crate::events::OrganizedEvent>,
+        tasks_config: crate::events::EventTasksConfig,
+    ) -> Self {
+        self.events = events;
+        self.event_tasks_config = tasks_config;
+        crate::tui_events::normalize_events_selection(&mut self);
         self
     }
 
@@ -755,7 +775,7 @@ impl App {
         todo_rows
     }
 
-    fn normalize_table_selection(&mut self) {
+    pub fn normalize_table_selection(&mut self) {
         let len = self.due_todos().len();
         table_normalize(&mut self.table_state, len);
     }
@@ -766,8 +786,11 @@ impl App {
         }
         match &self.screen {
             Screen::TodoList => self.search_active,
-            Screen::MeetupsList => false,
+            Screen::MeetupsList | Screen::EventsList => false,
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
+            Screen::EventDetail(_) | Screen::NewEvent(_) => {
+                crate::tui_events::is_input_active(&self.screen)
+            }
         }
     }
 
@@ -811,6 +834,10 @@ impl App {
             Screen::TodoList => self.handle_todo_list_key(key),
             Screen::MeetupsList => self.handle_meetups_list_key(key),
             Screen::PersonDetail(_) | Screen::NewPerson(_) => self.handle_detail_key(key),
+            Screen::EventsList => crate::tui_events::handle_events_list_key(self, key),
+            Screen::EventDetail(_) | Screen::NewEvent(_) => {
+                crate::tui_events::handle_event_detail_key(self, key)
+            }
         }
     }
 
@@ -975,7 +1002,12 @@ impl App {
             KeyCode::Char('q') => {
                 self.should_quit = true;
             }
-            KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::Tab | KeyCode::Esc => {
+            KeyCode::Tab => {
+                self.status_message = None;
+                self.screen = Screen::EventsList;
+                crate::tui_events::normalize_events_selection(self);
+            }
+            KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::Esc => {
                 self.status_message = None;
                 self.screen = Screen::TodoList;
                 self.normalize_table_selection();
@@ -1021,7 +1053,8 @@ impl App {
     fn handle_detail_key(&mut self, key: KeyEvent) {
         let is_modal_open = match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
-            Screen::TodoList | Screen::MeetupsList => false,
+            Screen::TodoList | Screen::MeetupsList | Screen::EventsList => false,
+            Screen::EventDetail(_) | Screen::NewEvent(_) => return,
         };
         if is_modal_open {
             self.handle_modal_key(key);
@@ -1037,7 +1070,11 @@ impl App {
         let is_new = matches!(self.screen, Screen::NewPerson(_));
         let focused = match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
-            Screen::TodoList | Screen::MeetupsList => None,
+            Screen::TodoList
+            | Screen::MeetupsList
+            | Screen::EventsList
+            | Screen::EventDetail(_)
+            | Screen::NewEvent(_) => None,
         };
 
         let step = self.tui_config.effective_page_size();
@@ -1159,7 +1196,7 @@ impl App {
         }
     }
 
-    fn show_unknown_key_error(&mut self, key: KeyEvent) {
+    pub(crate) fn show_unknown_key_error(&mut self, key: KeyEvent) {
         if let Some(name) = format_key_code(key.code) {
             self.error_message = Some(format!("Unknown key {name} (press 'h' for help)."));
         }
@@ -2022,7 +2059,11 @@ impl App {
                 self.screen = Screen::TodoList;
                 self.normalize_table_selection();
             }
-            Screen::TodoList | Screen::MeetupsList => {}
+            Screen::TodoList
+            | Screen::MeetupsList
+            | Screen::EventsList
+            | Screen::EventDetail(_)
+            | Screen::NewEvent(_) => {}
         }
     }
 
@@ -2032,6 +2073,11 @@ impl App {
             Screen::MeetupsList => self.draw_meetups_list(frame),
             Screen::PersonDetail(st) => self.draw_detail_view(frame, &st, false),
             Screen::NewPerson(st) => self.draw_detail_view(frame, &st, true),
+            Screen::EventsList => crate::tui_events::draw_events_list(self, frame),
+            Screen::EventDetail(st) => {
+                crate::tui_events::draw_event_detail(self, frame, &st, false)
+            }
+            Screen::NewEvent(st) => crate::tui_events::draw_event_detail(self, frame, &st, true),
         }
         if let Some(postpone) = &self.postpone_modal {
             self.draw_postpone_popup(frame, postpone);
@@ -2304,6 +2350,10 @@ impl App {
                     ("h", "Show / close this help window".to_string()),
                 ],
             ),
+            Screen::EventsList | Screen::EventDetail(_) | Screen::NewEvent(_) => {
+                crate::tui_events::help_entries(&self.screen, self.tui_config.effective_page_size())
+                    .unwrap()
+            }
             Screen::NewPerson(_) => (
                 "New Person Form",
                 vec![
@@ -3032,7 +3082,7 @@ fn draw_edit_modal(
     }
 }
 
-fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
+pub(crate) fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
     let popup_layout = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -3162,7 +3212,7 @@ pub fn highlight_matches(text: &str, query: &str) -> Line<'static> {
     Line::from(spans)
 }
 
-fn insert_char_at(s: &mut String, char_idx: usize, ch: char) {
+pub(crate) fn insert_char_at(s: &mut String, char_idx: usize, ch: char) {
     let byte_idx = s
         .char_indices()
         .nth(char_idx)
@@ -3171,7 +3221,7 @@ fn insert_char_at(s: &mut String, char_idx: usize, ch: char) {
     s.insert(byte_idx, ch);
 }
 
-fn remove_char_at(s: &mut String, char_idx: usize) {
+pub(crate) fn remove_char_at(s: &mut String, char_idx: usize) {
     if let Some((byte_idx, _)) = s.char_indices().nth(char_idx) {
         s.remove(byte_idx);
     }
@@ -3537,6 +3587,8 @@ pub fn run_tui(
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
+    let events = crate::events::read_organized_events(cm_path)?;
+    let event_tasks = crate::events::read_event_tasks_config(cm_path)?;
     let mut app = App::new(
         cm_path,
         people,
@@ -3545,7 +3597,8 @@ pub fn run_tui(
         tui_config,
         locations,
         people_config,
-    );
+    )
+    .with_events(events, event_tasks);
     let result = run_event_loop(&mut terminal, &mut app);
 
     disable_raw_mode()?;

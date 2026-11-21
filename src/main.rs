@@ -74,6 +74,11 @@ fn main() -> anyhow::Result<()> {
     //let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
     let companies = read_companies(config.cm.as_str());
     let people = read_people(config.cm.as_str())?;
+    let event_tasks_config = crm::events::read_event_tasks_config(config.cm.as_str())?;
+    let organized_events = crm::events::read_organized_events(config.cm.as_str())?;
+    for event in &organized_events {
+        crm::events::validate_organized_event(event, &people, &event_tasks_config)?;
+    }
     // for company in companies {
     //     println!("Companies: {company:?}");
     // }

@@ -3,7 +3,10 @@ use std::path::Path;
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
+pub mod events;
 pub mod tui;
+#[path = "tui-events.rs"]
+pub mod tui_events;
 
 pub const DEFAULT_TUI_PAGE_SIZE: usize = 20;
 
