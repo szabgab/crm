@@ -259,9 +259,10 @@ fn get_default_todo() -> Vec<Todo> {
 }
 
 pub fn slugify_person_filename(name: &str) -> String {
+    let ascii_name = deunicode::deunicode(name);
     let mut slug = String::new();
     let mut last_was_dash = true;
-    for ch in name.chars() {
+    for ch in ascii_name.chars() {
         let lower = ch.to_ascii_lowercase();
         if lower.is_ascii_lowercase() {
             slug.push(lower);

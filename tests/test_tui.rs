@@ -112,6 +112,12 @@ fn test_slugify_and_validate_filename() {
         slugify_person_filename("  Jean-Luc   Picard!  "),
         "jean-luc-picard.yaml"
     );
+    assert_eq!(slugify_person_filename("José García"), "jose-garcia.yaml");
+    assert_eq!(slugify_person_filename("Łukasz Żółć"), "lukasz-zolc.yaml");
+    assert_eq!(
+        slugify_person_filename("Jürgen Müller"),
+        "jurgen-muller.yaml"
+    );
     assert_eq!(slugify_person_filename("12345"), "");
 
     assert!(validate_person_filename("alice-smith.yaml").is_ok());

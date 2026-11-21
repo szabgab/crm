@@ -238,7 +238,7 @@ Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML 
 
 ### Filename Auto-Generation Rule
 - While the user edits `name` (unless `filename` has been manually overridden):
-  1. Convert `name` to ASCII lowercase.
+  1. Transliterate `name` to ASCII using `deunicode` and convert to ASCII lowercase.
   2. Replace any sequence of non-`[a-z]` characters with a single `-`.
   3. Trim leading and trailing `-` characters.
   4. Append `.yaml` (e.g., `"Alice Smith"` → `"alice-smith.yaml"`).
