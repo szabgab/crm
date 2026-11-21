@@ -2647,23 +2647,54 @@ fn test_tui_shows_birthdays_among_todo_items() {
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].date, "2026.11.21");
     assert_eq!(rows[0].person_name, "Bob Jones");
-    assert_eq!(rows[0].text, "Birthday");
+    assert_eq!(rows[0].text, "Birthday (turning 41)");
     assert!(rows[0].todo_idx.is_none());
+    assert!(rows[0].is_birthday);
     assert!(!rows[0].is_future);
 
     assert_eq!(rows[1].date, "2026.11.22");
     assert_eq!(rows[1].person_name, "Alice Smith");
-    assert_eq!(rows[1].text, "Birthday");
+    assert_eq!(rows[1].text, "Birthday (turning 36)");
+    assert!(rows[1].is_birthday);
     assert!(!rows[1].is_future);
 
     assert_eq!(rows[2].date, "2026.11.25");
     assert_eq!(rows[2].person_name, "Alice Smith");
     assert_eq!(rows[2].text, "Send follow up");
     assert!(rows[2].todo_idx.is_some());
+    assert!(!rows[2].is_birthday);
     assert!(rows[2].is_future);
 
-    let rendered = render_to_string(&mut app);
-    assert!(rendered.contains("Birthday"));
+    let backend = ratatui::backend::TestBackend::new(120, 40);
+    let mut terminal = ratatui::Terminal::new(backend).expect("create test terminal");
+    terminal.draw(|frame| app.draw(frame)).expect("draw frame");
+    let buffer = terminal.backend().buffer();
+    let mut rendered = String::new();
+    let mut found_magenta_bob = false;
+    for y in 0..buffer.area.height {
+        let mut row_str = String::new();
+        for x in 0..buffer.area.width {
+            let cell = &buffer[(x, y)];
+            row_str.push_str(cell.symbol());
+            if cell.symbol() == "B"
+                && cell.bg == ratatui::style::Color::Magenta
+                && cell.fg == ratatui::style::Color::White
+            {
+                found_magenta_bob = true;
+            }
+        }
+        rendered.push_str(&row_str);
+        rendered.push('\n');
+    }
+    assert!(
+        found_magenta_bob,
+        "expected birthday name with White text on Magenta background"
+    );
+    assert!(rendered.contains("🎂"));
+    assert!(rendered.contains("Bob Jones"));
+    assert!(rendered.contains("Birthday (turning 41)"));
+    assert!(rendered.contains("Alice Smith"));
+    assert!(rendered.contains("Birthday (turning 36)"));
 
     // Filtering by "birthday" shows only the two birthday rows
     app.handle_key_event(key(KeyCode::Char('/')));

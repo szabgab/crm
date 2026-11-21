@@ -164,12 +164,12 @@ fn show_todo(args: Cli, people: Vec<crm::Person>) {
                 todos.push((event, person.name.clone()));
             }
             if let Some(ref birthday) = person.birthday {
-                if let Some(bday_date) = crm::next_birthday_date(birthday, today) {
+                if let Some((bday_date, turning_age)) = crm::next_birthday_info(birthday, today) {
                     todos.push((
                         crm::Todo {
                             date: bday_date,
                             how: None,
-                            text: "Birthday".to_string(),
+                            text: crm::format_birthday_task(turning_age),
                         },
                         person.name.clone(),
                     ));

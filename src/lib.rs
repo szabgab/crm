@@ -489,8 +489,8 @@ pub fn validate_person_birthday(person: &Person) -> anyhow::Result<()> {
 }
 
 /// Returns the next occurrence of `birthday` (`YYYY-MM-DD`) on or after `today`,
-/// formatted as `YYYY.MM.DD` to match `Todo::date`.
-pub fn next_birthday_date(birthday: &str, today: NaiveDate) -> Option<String> {
+/// formatted as `YYYY.MM.DD` to match `Todo::date`, along with the age the person turns.
+pub fn next_birthday_info(birthday: &str, today: NaiveDate) -> Option<(String, i32)> {
     let parsed = NaiveDate::parse_from_str(birthday, "%Y-%m-%d").ok()?;
     let month = parsed.month();
     let day = parsed.day();
@@ -503,7 +503,23 @@ pub fn next_birthday_date(birthday: &str, today: NaiveDate) -> Option<String> {
         NaiveDate::from_ymd_opt(year + 1, month, day)
             .or_else(|| NaiveDate::from_ymd_opt(year + 1, 2, 28))?
     };
-    Some(next.format("%Y.%m.%d").to_string())
+    let turning_age = next.year() - parsed.year();
+    Some((next.format("%Y.%m.%d").to_string(), turning_age))
+}
+
+/// Formats the task label for an upcoming birthday row.
+pub fn format_birthday_task(turning_age: i32) -> String {
+    if turning_age > 0 {
+        format!("Birthday (turning {turning_age})")
+    } else {
+        "Birthday".to_string()
+    }
+}
+
+/// Returns the next occurrence of `birthday` (`YYYY-MM-DD`) on or after `today`,
+/// formatted as `YYYY.MM.DD` to match `Todo::date`.
+pub fn next_birthday_date(birthday: &str, today: NaiveDate) -> Option<String> {
+    next_birthday_info(birthday, today).map(|(date, _)| date)
 }
 
 pub fn validate_person(

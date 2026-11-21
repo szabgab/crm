@@ -18,9 +18,9 @@ use ratatui::widgets::{
 use ratatui::{Frame, Terminal};
 
 use crate::{
-    next_birthday_date, save_person, slugify_person_filename, validate_person,
-    validate_person_filename, Channel, Company, Event, LocationsConfig, PeopleConfig, Person,
-    Relationship, Status, Todo, TuiConfig,
+    format_birthday_task, next_birthday_info, save_person, slugify_person_filename,
+    validate_person, validate_person_filename, Channel, Company, Event, LocationsConfig,
+    PeopleConfig, Person, Relationship, Status, Todo, TuiConfig,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +41,7 @@ pub struct TodoRow {
     pub text: String,
     pub is_overdue: bool,
     pub is_future: bool,
+    pub is_birthday: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -660,19 +661,20 @@ impl App {
                     .is_some_and(|c| search_matches(c, query));
 
             let company_str = person.company.as_deref().unwrap_or("-");
-            let birthday_date = person
+            let birthday_info = person
                 .birthday
                 .as_deref()
-                .and_then(|b| next_birthday_date(b, self.today));
+                .and_then(|b| next_birthday_info(b, self.today));
 
-            if let Some(ref bday_date) = birthday_date {
+            if let Some((ref bday_date, turning_age)) = birthday_info {
+                let bday_text = format_birthday_task(turning_age);
                 let within_days = end_date_str
                     .as_ref()
                     .is_none_or(|end_str| bday_date <= end_str);
                 let matches_bday = query.is_empty()
                     || matches_name
                     || matches_company
-                    || search_matches("Birthday", query);
+                    || search_matches(&bday_text, query);
                 if within_days && matches_bday {
                     let (is_overdue, is_future) = todo_date_status(bday_date, self.today);
                     todo_rows.push(TodoRow {
@@ -682,14 +684,15 @@ impl App {
                         person_name: person.name.clone(),
                         company: company_str.to_string(),
                         how: "-".to_string(),
-                        text: "Birthday".to_string(),
+                        text: bday_text,
                         is_overdue,
                         is_future,
+                        is_birthday: true,
                     });
                 }
             }
 
-            if person.todo.is_empty() && birthday_date.is_none() {
+            if person.todo.is_empty() && birthday_info.is_none() {
                 if query.is_empty() || matches_name || matches_company {
                     people_rows.push(TodoRow {
                         person_idx,
@@ -701,6 +704,7 @@ impl App {
                         text: String::new(),
                         is_overdue: false,
                         is_future: false,
+                        is_birthday: false,
                     });
                 }
                 continue;
@@ -732,6 +736,7 @@ impl App {
                     text: todo.text.clone(),
                     is_overdue,
                     is_future,
+                    is_birthday: false,
                 });
             }
         }
@@ -2407,9 +2412,17 @@ impl App {
                 } else {
                     Cell::from(highlight_matches(&r.company, &self.search_query))
                 };
+                let mut name_line = highlight_matches(&r.person_name, &self.search_query);
+                let name_cell = if r.is_birthday {
+                    name_line.spans.insert(0, Span::raw("🎂 "));
+                    Cell::from(name_line)
+                        .style(Style::default().bg(Color::Magenta).fg(Color::White))
+                } else {
+                    Cell::from(name_line)
+                };
                 let row = Row::new(vec![
                     Cell::from(r.date.clone()).style(date_style),
-                    Cell::from(highlight_matches(&r.person_name, &self.search_query)),
+                    name_cell,
                     company_cell,
                     Cell::from(r.how.clone()),
                     Cell::from(highlight_matches(&r.text, &self.search_query)),
