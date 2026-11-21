@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 pub mod tui;
@@ -486,6 +486,24 @@ pub fn validate_person_birthday(person: &Person) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Returns the next occurrence of `birthday` (`YYYY-MM-DD`) on or after `today`,
+/// formatted as `YYYY.MM.DD` to match `Todo::date`.
+pub fn next_birthday_date(birthday: &str, today: NaiveDate) -> Option<String> {
+    let parsed = NaiveDate::parse_from_str(birthday, "%Y-%m-%d").ok()?;
+    let month = parsed.month();
+    let day = parsed.day();
+    let year = today.year();
+    let this_year = NaiveDate::from_ymd_opt(year, month, day)
+        .or_else(|| NaiveDate::from_ymd_opt(year, 2, 28))?;
+    let next = if this_year >= today {
+        this_year
+    } else {
+        NaiveDate::from_ymd_opt(year + 1, month, day)
+            .or_else(|| NaiveDate::from_ymd_opt(year + 1, 2, 28))?
+    };
+    Some(next.format("%Y.%m.%d").to_string())
 }
 
 pub fn validate_person(

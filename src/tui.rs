@@ -18,8 +18,9 @@ use ratatui::widgets::{
 use ratatui::{Frame, Terminal};
 
 use crate::{
-    save_person, slugify_person_filename, validate_person, validate_person_filename, Channel,
-    Company, Event, LocationsConfig, PeopleConfig, Person, Relationship, Status, Todo, TuiConfig,
+    next_birthday_date, save_person, slugify_person_filename, validate_person,
+    validate_person_filename, Channel, Company, Event, LocationsConfig, PeopleConfig, Person,
+    Relationship, Status, Todo, TuiConfig,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -658,7 +659,37 @@ impl App {
                     .as_deref()
                     .is_some_and(|c| search_matches(c, query));
 
-            if person.todo.is_empty() {
+            let company_str = person.company.as_deref().unwrap_or("-");
+            let birthday_date = person
+                .birthday
+                .as_deref()
+                .and_then(|b| next_birthday_date(b, self.today));
+
+            if let Some(ref bday_date) = birthday_date {
+                let within_days = end_date_str
+                    .as_ref()
+                    .is_none_or(|end_str| bday_date <= end_str);
+                let matches_bday = query.is_empty()
+                    || matches_name
+                    || matches_company
+                    || search_matches("Birthday", query);
+                if within_days && matches_bday {
+                    let (is_overdue, is_future) = todo_date_status(bday_date, self.today);
+                    todo_rows.push(TodoRow {
+                        person_idx,
+                        todo_idx: None,
+                        date: bday_date.clone(),
+                        person_name: person.name.clone(),
+                        company: company_str.to_string(),
+                        how: "-".to_string(),
+                        text: "Birthday".to_string(),
+                        is_overdue,
+                        is_future,
+                    });
+                }
+            }
+
+            if person.todo.is_empty() && birthday_date.is_none() {
                 if query.is_empty() || matches_name || matches_company {
                     people_rows.push(TodoRow {
                         person_idx,
@@ -675,7 +706,6 @@ impl App {
                 continue;
             }
 
-            let company_str = person.company.as_deref().unwrap_or("-");
             for (todo_idx, todo) in person.todo.iter().enumerate() {
                 if let Some(ref end_str) = end_date_str {
                     if todo.date > *end_str {
@@ -2367,7 +2397,7 @@ impl App {
             .enumerate()
             .map(|(idx, r)| {
                 let is_selected = selected_idx == Some(idx);
-                let date_style = if r.todo_idx.is_none() {
+                let date_style = if r.date.is_empty() {
                     Style::default()
                 } else {
                     todo_date_style_from_flags(r.is_overdue, r.is_future)

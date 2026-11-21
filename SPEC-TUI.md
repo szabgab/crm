@@ -79,9 +79,9 @@ stateDiagram-v2
 ## 4. Screen 1: Main TODO List View (`TodoListView`)
 
 ### Data & Filtering
-- By default (`todo_days == None`), the TUI loads and displays **all** TODO items across all loaded `Person` records, followed by all people who do not have any TODO items.
-- TODO rows come first, sorted in ascending chronological order by `todo.date` (overdue items first, then items due soonest).
-- People without any TODO items are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person` and `Company` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
+- By default (`todo_days == None`), the TUI loads and displays **all** TODO items and upcoming person birthdays (next occurrence on or after `today`, shown with `Task` `"Birthday"` and `How` `"-"`) across all loaded `Person` records, followed by all people who do not have any TODO items or a birthday.
+- TODO and birthday rows come first, sorted in ascending chronological order by `date` (overdue items first, then items due soonest).
+- People without any TODO items or birthday are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person` and `Company` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
 - Row color coding relative to today's local date:
   - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
   - **Due today or tomorrow** (`today <= todo.date <= today + 1 day`): `Date` cell highlighted in green.

@@ -2577,3 +2577,99 @@ fn test_tui_search_deunicode_ascii_letters() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_shows_birthdays_among_todo_items() {
+    let tmp = make_temp_cm_dir("birthdays-in-todos");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let people = vec![
+        Person {
+            filename: tmp
+                .join("people/alice-smith.yaml")
+                .to_string_lossy()
+                .to_string(),
+            name: "Alice Smith".to_string(),
+            birthday: Some("1990-11-22".to_string()),
+            title: None,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            company: Some("Acme".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            status: Status::Active,
+            languages: vec![],
+            todo: vec![Todo {
+                date: "2026.11.25".to_string(),
+                how: Some(Channel::Email),
+                text: "Send follow up".to_string(),
+            }],
+            events: vec![],
+            comment: None,
+        },
+        Person {
+            filename: tmp
+                .join("people/bob-jones.yaml")
+                .to_string_lossy()
+                .to_string(),
+            name: "Bob Jones".to_string(),
+            birthday: Some("1985-11-21".to_string()),
+            title: None,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            company: None,
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            status: Status::Active,
+            languages: vec![],
+            todo: vec![],
+            events: vec![],
+            comment: None,
+        },
+    ];
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    let rows = app.due_todos();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0].date, "2026.11.21");
+    assert_eq!(rows[0].person_name, "Bob Jones");
+    assert_eq!(rows[0].text, "Birthday");
+    assert!(rows[0].todo_idx.is_none());
+    assert!(!rows[0].is_future);
+
+    assert_eq!(rows[1].date, "2026.11.22");
+    assert_eq!(rows[1].person_name, "Alice Smith");
+    assert_eq!(rows[1].text, "Birthday");
+    assert!(!rows[1].is_future);
+
+    assert_eq!(rows[2].date, "2026.11.25");
+    assert_eq!(rows[2].person_name, "Alice Smith");
+    assert_eq!(rows[2].text, "Send follow up");
+    assert!(rows[2].todo_idx.is_some());
+    assert!(rows[2].is_future);
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Birthday"));
+
+    // Filtering by "birthday" shows only the two birthday rows
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "birthday");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert_eq!(app.due_todos().len(), 2);
+
+    let _ = fs::remove_dir_all(&tmp);
+}

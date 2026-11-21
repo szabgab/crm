@@ -741,3 +741,31 @@ fn test_validate_person_birthday() {
         );
     }
 }
+
+#[test]
+fn test_next_birthday_date() {
+    use chrono::NaiveDate;
+    use crm::next_birthday_date;
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    // Same day -> this year
+    assert_eq!(
+        next_birthday_date("1990-11-21", today).as_deref(),
+        Some("2026.11.21")
+    );
+    // Later this year -> this year
+    assert_eq!(
+        next_birthday_date("1990-12-05", today).as_deref(),
+        Some("2026.12.05")
+    );
+    // Earlier in the year -> next year
+    assert_eq!(
+        next_birthday_date("1990-01-15", today).as_deref(),
+        Some("2027.01.15")
+    );
+    // Leap-day birthday in non-leap next year -> Feb 28
+    assert_eq!(
+        next_birthday_date("1992-02-29", today).as_deref(),
+        Some("2027.02.28")
+    );
+}

@@ -212,7 +212,7 @@ When `--meetups` is passed:
 ### Behavior of `--todo <N>`
 When `--todo <N>` is passed:
 1. Computes `end_date = Local::now() + Duration::days(N as i64)` (prints `end_date` to stderr via `dbg!`) and formats its date as `YYYY.MM.DD`.
-2. Collects all `(Todo, person.name)` pairs across all loaded people.
+2. Collects all `(Todo, person.name)` pairs across all loaded people, plus each person's next upcoming `birthday` occurrence on or after today (as a `"Birthday"` item).
 3. Sorts the items in ascending order by `todo.date` (lexicographical string comparison).
 4. Prints a header:
    ```text

@@ -158,9 +158,22 @@ fn show_todo(args: Cli, people: Vec<crm::Person>) {
         let mut todos = vec![];
         println!("TODO items due in the next {} days:", todo_days);
         println!("-----------------------------------");
+        let today = now.date_naive();
         for person in people {
             for event in person.todo {
                 todos.push((event, person.name.clone()));
+            }
+            if let Some(ref birthday) = person.birthday {
+                if let Some(bday_date) = crm::next_birthday_date(birthday, today) {
+                    todos.push((
+                        crm::Todo {
+                            date: bday_date,
+                            how: None,
+                            text: "Birthday".to_string(),
+                        },
+                        person.name.clone(),
+                    ));
+                }
             }
         }
         todos.sort_by(|a, b| a.0.date.cmp(&b.0.date));
