@@ -131,7 +131,7 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
 2. **Metadata Fields**:
    - `Title*` (required text input)
    - `Date` (optional `YYYY.MM.DD` text input)
-   - `Speakers` (multi-select checklist popup populated from loaded `Person::name` values; `Space` toggles, `Enter`/`Esc` saves)
+   - `Speakers` (filterable multi-select checklist popup populated from loaded `Person::name` values; type to search with `deunicode`-aware matching, `Up`/`Down` selects, `Space` toggles, `Enter`/`Esc` saves)
    - `URL` (text input)
    - `Permalink` (text input)
    - `Notes` (multi-line text editor; `Enter` inserts newline, `Ctrl+S` saves & closes, `Esc` opens Unsaved confirmation popup)

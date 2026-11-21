@@ -14,8 +14,9 @@ use crate::events::{
     validate_organized_event, OrganizedEvent,
 };
 use crate::tui::{
-    centered_rect, insert_char_at, remove_char_at, table_normalize, table_page_down, table_page_up,
-    table_select_first, table_select_last, table_select_next, table_select_prev, App, Screen,
+    centered_rect, insert_char_at, remove_char_at, search_matches, table_normalize,
+    table_page_down, table_page_up, table_select_first, table_select_last, table_select_next,
+    table_select_prev, App, Screen,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +55,7 @@ pub enum EventEditModal {
     Speakers {
         options: Vec<String>,
         chosen: Vec<bool>,
+        filter: String,
         cursor: usize,
         snapshot: OrganizedEvent,
     },
@@ -528,6 +530,7 @@ fn open_event_edit_modal(
             EventEditModal::Speakers {
                 options,
                 chosen,
+                filter: String::new(),
                 cursor: 0,
                 snapshot,
             }
@@ -634,36 +637,61 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
                 EventEditModal::Speakers {
                     options,
                     chosen,
+                    filter,
                     cursor,
                     snapshot,
-                } => match key.code {
-                    KeyCode::Down | KeyCode::Char('j') => {
-                        if !options.is_empty() && *cursor + 1 < options.len() {
-                            *cursor += 1;
+                } => {
+                    let filtered = filtered_speaker_indices(options, filter);
+                    match key.code {
+                        KeyCode::Down => {
+                            if !filtered.is_empty() && *cursor + 1 < filtered.len() {
+                                *cursor += 1;
+                            }
+                            ModalAction::None
                         }
-                        ModalAction::None
-                    }
-                    KeyCode::Up | KeyCode::Char('k') => {
-                        *cursor = cursor.saturating_sub(1);
-                        ModalAction::None
-                    }
-                    KeyCode::Char(' ') => {
-                        if let Some(val) = chosen.get_mut(*cursor) {
-                            *val = !*val;
+                        KeyCode::Up => {
+                            *cursor = cursor.saturating_sub(1);
+                            ModalAction::None
                         }
-                        ModalAction::None
+                        KeyCode::Home => {
+                            *cursor = 0;
+                            ModalAction::None
+                        }
+                        KeyCode::End => {
+                            *cursor = filtered.len().saturating_sub(1);
+                            ModalAction::None
+                        }
+                        KeyCode::Char(' ') => {
+                            if let Some(&opt_idx) = filtered.get(*cursor) {
+                                if let Some(val) = chosen.get_mut(opt_idx) {
+                                    *val = !*val;
+                                }
+                            }
+                            ModalAction::None
+                        }
+                        KeyCode::Backspace => {
+                            filter.pop();
+                            let new_len = filtered_speaker_indices(options, filter).len();
+                            *cursor = (*cursor).min(new_len.saturating_sub(1));
+                            ModalAction::None
+                        }
+                        KeyCode::Char(c) => {
+                            filter.push(c);
+                            *cursor = 0;
+                            ModalAction::None
+                        }
+                        KeyCode::Enter | KeyCode::Esc => {
+                            let selected: Vec<String> = options
+                                .iter()
+                                .zip(chosen.iter())
+                                .filter(|&(_, &on)| on)
+                                .map(|(name, _)| name.clone())
+                                .collect();
+                            ModalAction::SaveSpeakers(selected, snapshot.clone())
+                        }
+                        _ => ModalAction::None,
                     }
-                    KeyCode::Enter | KeyCode::Esc => {
-                        let selected: Vec<String> = options
-                            .iter()
-                            .zip(chosen.iter())
-                            .filter(|&(_, &on)| on)
-                            .map(|(name, _)| name.clone())
-                            .collect();
-                        ModalAction::SaveSpeakers(selected, snapshot.clone())
-                    }
-                    _ => ModalAction::None,
-                },
+                }
                 EventEditModal::ConfirmClose {
                     selected,
                     resume_notes,
@@ -1195,25 +1223,43 @@ fn draw_event_modal(frame: &mut Frame, modal: &EventEditModal) {
         EventEditModal::Speakers {
             options,
             chosen,
+            filter,
             cursor,
             ..
         } => {
-            let popup = centered_rect(55, 60, area);
+            let popup = centered_rect(55, 65, area);
             frame.render_widget(Clear, popup);
+            let chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Length(3), Constraint::Min(3)])
+                .split(popup);
+
+            let search_box = Paragraph::new(format!("Search: {filter}|")).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Select Speakers (Type to filter, Space: toggle, Enter/Esc: done) ")
+                    .border_style(Style::default().fg(Color::Yellow)),
+            );
+            frame.render_widget(search_box, chunks[0]);
+
+            let filtered = filtered_speaker_indices(options, filter);
             let items: Vec<ListItem> = if options.is_empty() {
                 vec![ListItem::new("(No people loaded)")]
+            } else if filtered.is_empty() {
+                vec![ListItem::new("(No matching people)")]
             } else {
-                options
+                filtered
                     .iter()
                     .enumerate()
-                    .map(|(i, name)| {
-                        let mark = if chosen.get(i).copied().unwrap_or(false) {
+                    .map(|(row_idx, &opt_idx)| {
+                        let name = &options[opt_idx];
+                        let mark = if chosen.get(opt_idx).copied().unwrap_or(false) {
                             "[x]"
                         } else {
                             "[ ]"
                         };
                         let mut li = ListItem::new(format!("{mark} {name}"));
-                        if i == *cursor {
+                        if row_idx == *cursor {
                             li = li.style(
                                 Style::default()
                                     .bg(Color::DarkGray)
@@ -1228,10 +1274,13 @@ fn draw_event_modal(frame: &mut Frame, modal: &EventEditModal) {
             let list = List::new(items).block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(" Select Speakers (Space: toggle, Enter/Esc: done) ")
                     .border_style(Style::default().fg(Color::Yellow)),
             );
-            frame.render_widget(list, popup);
+            let mut ls = ListState::default();
+            if !filtered.is_empty() {
+                ls.select(Some((*cursor).min(filtered.len() - 1)));
+            }
+            frame.render_stateful_widget(list, chunks[1], &mut ls);
         }
         EventEditModal::ConfirmClose {
             title,
@@ -1273,6 +1322,15 @@ fn draw_event_modal(frame: &mut Frame, modal: &EventEditModal) {
             frame.render_widget(p, popup);
         }
     }
+}
+
+fn filtered_speaker_indices(options: &[String], filter: &str) -> Vec<usize> {
+    options
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| filter.is_empty() || search_matches(name, filter))
+        .map(|(i, _)| i)
+        .collect()
 }
 
 fn insert_cursor_marker(s: &str, char_idx: usize) -> String {

@@ -239,3 +239,49 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_events_speaker_search_filter() {
+    let tmp = make_temp_dir("speaker-search");
+    let people = vec![
+        sample_person("Alice Smith"),
+        sample_person("Bob Jones"),
+        sample_person("José García"),
+    ];
+    let cfg = EventTasksConfig::default();
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut app = App::with_today(&tmp, people, None, today).with_events(vec![], cfg);
+
+    // Go to EventsList -> NewEvent -> Speakers (index 3: Title, Filename, Date, Speakers)
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Type "jose" (ASCII) to match "José García"
+    type_str(&mut app, "jose");
+    let modal_view = render_to_string(&mut app);
+    assert!(modal_view.contains("Search: jose|"));
+    assert!(modal_view.contains("José García"));
+    assert!(!modal_view.contains("Alice Smith"));
+
+    // Toggle José García with Space, clear filter with Backspace, then search "bob"
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    for _ in 0..4 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "bob");
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    if let Screen::NewEvent(st) = &app.screen {
+        assert_eq!(st.draft.speakers, vec!["Bob Jones", "José García"]);
+    } else {
+        panic!("Expected NewEvent screen");
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+}
