@@ -11,7 +11,7 @@ The Event Organizer feature helps manage upcoming and past events (e.g., meetups
 
 ## 2. Task Checklist Configuration (`<cm>/events.toml`)
 
-Located in the directory configured by `cm` in `~/.crm.toml`.
+Located in the directory configured by `cm` in `~/.crm.toml` (see `events.toml.example` in the repository root for a skeleton configuration).
 
 ### Format
 ```toml

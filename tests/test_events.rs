@@ -293,3 +293,12 @@ fn test_tui_events_speaker_search_filter() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_events_skeleton_config_parses_and_validates() {
+    let content = std::fs::read_to_string("events.toml.example").expect("read events.toml.example");
+    let config: EventTasksConfig = toml::from_str(&content).expect("parse events.toml.example");
+    assert!(!config.tasks.is_empty());
+    crm::events::validate_event_tasks_config(&config)
+        .expect("events.toml.example should pass validation");
+}

@@ -1,0 +1,12 @@
+# Example Event Organizer task checklist configuration.
+# Copy this file to `<cm>/events.toml` (where `cm` is configured in `~/.crm.toml`)
+# and customize the ordered list of tasks tracked for each event.
+
+tasks = [
+  "Agree upon the date",
+  "Get the title of the talk from the speaker",
+  "Create a registration page",
+  "Announce the event",
+  "Send speaker reminder",
+  "Upload the video recording",
+]
