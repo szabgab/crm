@@ -87,11 +87,11 @@ stateDiagram-v2
   - **Due today or tomorrow** (`today <= todo.date <= today + 1 day`): `Date` cell highlighted in green.
   - **2 or more days in the future** (`todo.date >= today + 2 days`): Entire item row colored **blue**.
   - **Selected row**: Highlighted with a `DarkGray` background so red, green, blue, and yellow search highlights remain readable.
-- When a search query is active (`/`), search runs across both TODO rows and people without TODO items, filtering case-insensitively where the query matches any of:
+- When a search query is active (`/`), search runs across both TODO rows and people without TODO items, filtering case-insensitively (with ASCII letters also matching characters that transliterate to them via `deunicode`) where the query matches any of:
   - `person.name`
   - `person.company` (if present)
   - `todo.text` (for TODO rows)
-- As the user types a search term (and while a filter is active), every case-insensitive match of the search query inside the `Person`, `Company`, and `Task` columns is highlighted (black bold text on yellow background).
+- As the user types a search term (and while a filter is active), every matching span of the search query inside the `Person`, `Company`, and `Task` columns is highlighted (black bold text on yellow background).
 
 ### Layout
 1. **Top Bar (Header)**:

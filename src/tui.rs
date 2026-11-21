@@ -646,17 +646,17 @@ impl App {
                 .format("%Y.%m.%d")
                 .to_string()
         });
-        let query = self.search_query.to_lowercase();
+        let query = self.search_query.as_str();
 
         let mut todo_rows = Vec::new();
         let mut people_rows = Vec::new();
         for (person_idx, person) in self.people.iter().enumerate() {
-            let matches_name = query.is_empty() || person.name.to_lowercase().contains(&query);
+            let matches_name = query.is_empty() || search_matches(&person.name, query);
             let matches_company = !query.is_empty()
                 && person
                     .company
                     .as_deref()
-                    .is_some_and(|c| c.to_lowercase().contains(&query));
+                    .is_some_and(|c| search_matches(c, query));
 
             if person.todo.is_empty() {
                 if query.is_empty() || matches_name || matches_company {
@@ -683,7 +683,7 @@ impl App {
                     }
                 }
                 if !query.is_empty() {
-                    let matches_text = todo.text.to_lowercase().contains(&query);
+                    let matches_text = search_matches(&todo.text, query);
                     if !matches_name && !matches_company && !matches_text {
                         continue;
                     }
@@ -2360,15 +2360,6 @@ impl App {
         frame.render_widget(header, chunks[0]);
 
         // Table
-        let search_re = if self.search_query.is_empty() {
-            None
-        } else {
-            regex::RegexBuilder::new(&regex::escape(&self.search_query))
-                .case_insensitive(true)
-                .build()
-                .ok()
-        };
-
         let selected_idx = self.table_state.selected();
 
         let table_rows: Vec<Row> = rows_data
@@ -2384,14 +2375,14 @@ impl App {
                 let company_cell = if r.company == "-" || r.company.is_empty() {
                     Cell::from(r.company.clone())
                 } else {
-                    Cell::from(highlight_matches(&r.company, search_re.as_ref()))
+                    Cell::from(highlight_matches(&r.company, &self.search_query))
                 };
                 let row = Row::new(vec![
                     Cell::from(r.date.clone()).style(date_style),
-                    Cell::from(highlight_matches(&r.person_name, search_re.as_ref())),
+                    Cell::from(highlight_matches(&r.person_name, &self.search_query)),
                     company_cell,
                     Cell::from(r.how.clone()),
-                    Cell::from(highlight_matches(&r.text, search_re.as_ref())),
+                    Cell::from(highlight_matches(&r.text, &self.search_query)),
                 ]);
                 match (r.is_future, is_selected) {
                     (true, true) => row.style(
@@ -3018,34 +3009,114 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
         .split(popup_layout[1])[1]
 }
 
-pub fn highlight_matches(text: &str, re: Option<&regex::Regex>) -> Line<'static> {
-    let Some(re) = re else {
+fn try_match_from(
+    chars: &[(usize, usize, char)],
+    start_idx: usize,
+    query_chars: &[char],
+) -> Option<usize> {
+    let mut ti = start_idx;
+    let mut qi = 0;
+    let mut last_matched_end = chars[start_idx].0;
+    while qi < query_chars.len() {
+        let &(_, end_byte, ch) = chars.get(ti)?;
+        let q = query_chars[qi];
+        if q.is_ascii_alphabetic() {
+            let deu = deunicode::deunicode_char(ch).unwrap_or("");
+            if deu.is_empty() {
+                return None;
+            }
+            let mut matched_any = false;
+            for d in deu.chars() {
+                if qi >= query_chars.len() {
+                    break;
+                }
+                let q_cur = query_chars[qi];
+                if !q_cur.is_ascii_alphabetic() || d.to_ascii_lowercase() != q_cur {
+                    return None;
+                }
+                qi += 1;
+                matched_any = true;
+            }
+            if !matched_any {
+                return None;
+            }
+            last_matched_end = end_byte;
+            ti += 1;
+        } else {
+            for lc in ch.to_lowercase() {
+                if qi >= query_chars.len() || lc != query_chars[qi] {
+                    return None;
+                }
+                qi += 1;
+            }
+            last_matched_end = end_byte;
+            ti += 1;
+        }
+    }
+    Some(last_matched_end)
+}
+
+fn find_search_match_ranges(text: &str, query: &str) -> Vec<(usize, usize)> {
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let query_chars: Vec<char> = query.to_lowercase().chars().collect();
+    let chars: Vec<(usize, usize, char)> = text
+        .char_indices()
+        .map(|(start, ch)| (start, start + ch.len_utf8(), ch))
+        .collect();
+    let mut ranges = Vec::new();
+    let mut ti = 0;
+    while ti < chars.len() {
+        if let Some(end_byte) = try_match_from(&chars, ti, &query_chars) {
+            ranges.push((chars[ti].0, end_byte));
+            while ti < chars.len() && chars[ti].0 < end_byte {
+                ti += 1;
+            }
+        } else {
+            ti += 1;
+        }
+    }
+    ranges
+}
+
+pub fn search_matches(text: &str, query: &str) -> bool {
+    if query.is_empty() {
+        return true;
+    }
+    let query_chars: Vec<char> = query.to_lowercase().chars().collect();
+    let chars: Vec<(usize, usize, char)> = text
+        .char_indices()
+        .map(|(start, ch)| (start, start + ch.len_utf8(), ch))
+        .collect();
+    (0..chars.len()).any(|ti| try_match_from(&chars, ti, &query_chars).is_some())
+}
+
+pub fn highlight_matches(text: &str, query: &str) -> Line<'static> {
+    if query.is_empty() {
         return Line::from(text.to_string());
-    };
+    }
+    let ranges = find_search_match_ranges(text, query);
+    if ranges.is_empty() {
+        return Line::from(text.to_string());
+    }
     let highlight_style = Style::default()
         .bg(Color::Yellow)
         .fg(Color::Black)
         .add_modifier(Modifier::BOLD);
     let mut spans = Vec::new();
     let mut last = 0;
-    for m in re.find_iter(text) {
-        if m.start() > last {
-            spans.push(Span::raw(text[last..m.start()].to_string()));
+    for (start, end) in ranges {
+        if start > last {
+            spans.push(Span::raw(text[last..start].to_string()));
         }
-        spans.push(Span::styled(
-            text[m.start()..m.end()].to_string(),
-            highlight_style,
-        ));
-        last = m.end();
+        spans.push(Span::styled(text[start..end].to_string(), highlight_style));
+        last = end;
     }
     if last < text.len() {
         spans.push(Span::raw(text[last..].to_string()));
     }
-    if spans.is_empty() {
-        Line::from(text.to_string())
-    } else {
-        Line::from(spans)
-    }
+    Line::from(spans)
 }
 
 fn insert_char_at(s: &mut String, char_idx: usize, ch: char) {
@@ -3205,9 +3276,8 @@ fn filtered_single_enum_options(
     filter: &str,
     locations: &LocationsConfig,
 ) -> Vec<(Option<usize>, String)> {
-    let q = filter.to_lowercase();
     let mut out = Vec::new();
-    if allow_none && (q.is_empty() || "<none>".contains(&q)) {
+    if allow_none && (filter.is_empty() || search_matches("<none>", filter)) {
         out.push((None, "<None>".to_string()));
     }
     let items: Vec<&str> = match target {
@@ -3217,7 +3287,7 @@ fn filtered_single_enum_options(
         SingleEnumTarget::Country => locations.countries.iter().map(String::as_str).collect(),
     };
     for (idx, name) in items.into_iter().enumerate() {
-        if q.is_empty() || name.to_lowercase().contains(&q) {
+        if filter.is_empty() || search_matches(name, filter) {
             out.push((Some(idx), name.to_string()));
         }
     }

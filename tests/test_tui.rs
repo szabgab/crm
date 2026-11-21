@@ -2499,3 +2499,81 @@ fn test_person_birthday_edit_and_validation() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_search_deunicode_ascii_letters() {
+    use crm::tui::{highlight_matches, search_matches};
+    use ratatui::style::Color;
+
+    assert!(search_matches("José García", "jose"));
+    assert!(search_matches("José García", "garcia"));
+    assert!(search_matches("Łukasz Żółć", "lukasz"));
+    assert!(search_matches("Große Straße", "strasse"));
+    assert!(search_matches("José García", "josé"));
+    assert!(!search_matches("Jose Garcia", "josé"));
+
+    let line = highlight_matches("José García", "jose");
+    assert_eq!(line.spans.len(), 2);
+    assert_eq!(line.spans[0].content.as_ref(), "José");
+    assert_eq!(line.spans[0].style.bg, Some(Color::Yellow));
+    assert_eq!(line.spans[1].content.as_ref(), " García");
+    assert_eq!(line.spans[1].style.bg, None);
+
+    let tmp = make_temp_cm_dir("search-deunicode");
+    let people = vec![Person {
+        filename: tmp
+            .join("people/jose-garcia.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "José García".to_string(),
+        birthday: None,
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: Some("Café Müller".to_string()),
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        technologies: vec![],
+        relationships: None,
+        status: Status::Active,
+        languages: vec![],
+        todo: vec![Todo {
+            date: "2026.11.20".to_string(),
+            how: Some(Channel::Email),
+            text: "Send résumé draft".to_string(),
+        }],
+        events: vec![],
+        comment: None,
+    }];
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Search by ASCII name
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "jose");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert_eq!(app.due_todos().len(), 1);
+    assert!(render_to_string(&mut app).contains("José García"));
+
+    // Search by ASCII company
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "muller");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert_eq!(app.due_todos().len(), 1);
+
+    // Search by ASCII todo text
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "resume");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert_eq!(app.due_todos().len(), 1);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
