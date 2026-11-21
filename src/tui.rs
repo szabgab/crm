@@ -2701,13 +2701,7 @@ impl App {
 
 fn todo_date_status(date: &str, today: NaiveDate) -> (bool, bool) {
     let today_str = today.format("%Y.%m.%d").to_string();
-    let future_cutoff_str = (today + chrono::Duration::days(2))
-        .format("%Y.%m.%d")
-        .to_string();
-    (
-        date < today_str.as_str(),
-        date >= future_cutoff_str.as_str(),
-    )
+    (date < today_str.as_str(), date > today_str.as_str())
 }
 
 fn todo_date_style_from_flags(is_overdue: bool, is_future: bool) -> Style {

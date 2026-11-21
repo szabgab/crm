@@ -1013,7 +1013,7 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
     assert_eq!(rows.len(), 5);
     assert!(rows[0].is_overdue && !rows[0].is_future);
     assert!(!rows[1].is_overdue && !rows[1].is_future);
-    assert!(!rows[2].is_overdue && !rows[2].is_future);
+    assert!(!rows[2].is_overdue && rows[2].is_future);
     assert!(!rows[3].is_overdue && rows[3].is_future);
     assert!(!rows[4].is_overdue && rows[4].is_future);
 
@@ -1036,15 +1036,15 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
         panic!("Did not find '{needle}' in rendered buffer");
     };
 
-    // Overdue date is Red, today & tomorrow dates are Green, 2+ days future items are Blue
+    // Overdue date is Red, today date is Green, future (tomorrow+) items are Blue
     assert_eq!(find_cell_fg("2026.11.17"), Color::Red);
     assert_eq!(find_cell_fg("2026.11.18"), Color::Green);
-    assert_eq!(find_cell_fg("2026.11.19"), Color::Green);
+    assert_eq!(find_cell_fg("2026.11.19"), Color::Blue);
     assert_eq!(find_cell_fg("2026.11.20"), Color::Blue);
     assert_eq!(find_cell_fg("Two days future task"), Color::Blue);
     assert_eq!(find_cell_fg("2027.01.15"), Color::Blue);
     assert_eq!(find_cell_fg("Far future task"), Color::Blue);
-    assert_ne!(find_cell_fg("Tomorrow task"), Color::Blue);
+    assert_eq!(find_cell_fg("Tomorrow task"), Color::Blue);
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -2657,7 +2657,7 @@ fn test_tui_shows_birthdays_among_todo_items() {
     assert_eq!(rows[1].person_name, "Alice Smith");
     assert_eq!(rows[1].text, "Birthday (turning 36)");
     assert!(rows[1].is_birthday);
-    assert!(!rows[1].is_future);
+    assert!(rows[1].is_future);
 
     assert_eq!(rows[2].date, "2026.11.25");
     assert_eq!(rows[2].person_name, "Alice Smith");

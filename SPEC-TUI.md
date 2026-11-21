@@ -82,8 +82,8 @@ stateDiagram-v2
 - People without any TODO items or birthday are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person` and `Company` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
 - Row color coding relative to today's local date:
   - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
-  - **Due today or tomorrow** (`today <= todo.date <= today + 1 day`): `Date` cell highlighted in green.
-  - **2 or more days in the future** (`todo.date >= today + 2 days`): Entire item row colored **blue**.
+  - **Due today** (`todo.date == today`): `Date` cell highlighted in green.
+  - **Future** (`todo.date > today`): Entire item row colored **blue**.
   - **Selected row**: Highlighted with a `DarkGray` background so red, green, blue, and yellow search highlights remain readable.
 - When a search query is active (`/`), search runs across both TODO rows and people without TODO items, filtering case-insensitively (with ASCII letters also matching characters that transliterate to them via `deunicode`) where the query matches any of:
   - `person.name`
@@ -98,7 +98,7 @@ stateDiagram-v2
    - Full-width selectable table with columns:
      | Column | Width | Source |
      | :--- | :--- | :--- |
-     | `Date` | 12 chars | `todo.date` (`YYYY.MM.DD`; red if overdue, green if due today/tomorrow, blue if ≥ 2 days in the future) |
+     | `Date` | 12 chars | `todo.date` (`YYYY.MM.DD`; red if overdue, green if due today, blue if in the future) |
      | `Person` | 22 chars | `person.name` |
      | `Company` | 18 chars | `person.company` (or `-`) |
      | `How` | 12 chars | `todo.how` (or `-`) |
@@ -167,7 +167,7 @@ The full-screen view is divided into navigable sections:
    - **Comment**: `comment` (free-form text).
 3. **TODOs & Events Section (`person.todo` and `person.events`)**:
    - Combined chronological list of all `Todo` and `Event` entries (`date`, `how`, `text`), sorted together **oldest first** by `date`.
-   - `Todo` dates are color-coded the same way as the main list (red if overdue, green if due today/tomorrow, blue if ≥ 2 days in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
+   - `Todo` dates are color-coded the same way as the main list (red if overdue, green if due today, blue if in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
 5. **Footer / Status Bar**:
    - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
