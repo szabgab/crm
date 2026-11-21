@@ -278,6 +278,11 @@ pub fn handle_events_list_key(app: &mut App, key: KeyEvent) {
             app.screen = Screen::TodoList;
             app.normalize_table_selection();
         }
+        KeyCode::BackTab => {
+            app.status_message = None;
+            app.screen = Screen::MeetupsList;
+            app.normalize_meetups_selection();
+        }
         KeyCode::Down | KeyCode::Char('j') => {
             table_select_next(&mut app.events_table_state, len);
         }

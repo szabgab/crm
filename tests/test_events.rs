@@ -179,6 +179,14 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::TodoList));
 
+    // Shift+Tab cycles backward TodoList -> EventsList -> MeetupsList -> TodoList
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::EventsList));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::TodoList));
+
     // Move back to EventsList and press 'a' to create a new event
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));

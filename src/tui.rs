@@ -657,7 +657,7 @@ impl App {
         rows
     }
 
-    fn normalize_meetups_selection(&mut self) {
+    pub(crate) fn normalize_meetups_selection(&mut self) {
         let len = self.meetup_rows().len();
         table_normalize(&mut self.meetups_table_state, len);
     }
@@ -979,6 +979,12 @@ impl App {
                 self.screen = Screen::MeetupsList;
                 self.normalize_meetups_selection();
             }
+            KeyCode::BackTab => {
+                self.status_message = None;
+                self.error_message = None;
+                self.screen = Screen::EventsList;
+                crate::tui_events::normalize_events_selection(self);
+            }
             KeyCode::Enter => {
                 let rows = self.due_todos();
                 if let Some(selected) = self.table_state.selected() {
@@ -1007,7 +1013,7 @@ impl App {
                 self.screen = Screen::EventsList;
                 crate::tui_events::normalize_events_selection(self);
             }
-            KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::Esc => {
+            KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::BackTab | KeyCode::Esc => {
                 self.status_message = None;
                 self.screen = Screen::TodoList;
                 self.normalize_table_selection();

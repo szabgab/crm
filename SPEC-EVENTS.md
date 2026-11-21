@@ -86,8 +86,9 @@ When `crm --validate` is run:
 ## 5. TUI Screens & Behavior
 
 ### Top-Level Navigation (`Tab`)
-- Pressing `Tab` cycles between the three top-level list views:
-  `TodoListView` → `MeetupsListView` → `EventsView` → `TodoListView`
+- Pressing `Tab` cycles forward through the three top-level list views, and `Shift+Tab` cycles backward:
+  - `Tab`: `TodoListView` → `MeetupsListView` → `EventsView` → `TodoListView`
+  - `Shift+Tab`: `TodoListView` → `EventsView` → `MeetupsListView` → `TodoListView`
 - From `TodoListView`, `m` still jumps directly to `MeetupsListView`.
 
 ---
@@ -116,7 +117,8 @@ When `crm --validate` is run:
 | `Home` / `End` | Jump to first / last event. |
 | `Enter` | Open `EventDetailView` for the selected event. |
 | `a` | Open `NewEventView` to create a new event in `<cm>/events/`. |
-| `Tab` | Cycle to `TodoListView`. |
+| `Tab` | Cycle forward to `TodoListView`. |
+| `Shift+Tab` | Cycle backward to `MeetupsListView`. |
 | `h` | Open/close the Help popup. |
 | `q` / `Ctrl+C` | Quit the application. |
 
