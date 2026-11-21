@@ -8,13 +8,18 @@
 
 ## Configuration
 
-The application reads its configuration from a TOML file located in the user's home directory at `~/.crm.toml` (resolved via `directories::BaseDirs`). A documented skeleton configuration file is provided in [crm.toml.example](crm.toml.example).
+The application reads its root configuration from `~/.crm.toml` (resolved via `directories::BaseDirs`), which specifies only the `cm` directory path (`RootConfig`). All other application settings (`[tui]`, `[locations]`, `[people]`) are read from `<cm>/config.toml` (`Config`). Skeleton files are provided in [crm.toml.example](crm.toml.example) and [config.toml.example](config.toml.example).
 
-### Configuration Schema (`Config`)
+### Root Configuration (`~/.crm.toml` / `RootConfig`)
 
 | Field | Type | Required | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `cm` | `String` | Yes | — | Path to the base directory holding the CRM data subdirectories (`people/` and `companies/`). |
+| `cm` | `String` | Yes | — | Path to the base directory holding the CRM data subdirectories (`people/`, `companies/`, `events/`) and `<cm>/config.toml`, `<cm>/events.toml`. |
+
+### Data Directory Configuration (`<cm>/config.toml` / `Config`)
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
 | `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [SPEC-TUI.md](SPEC-TUI.md)). |
 | `locations` | `LocationsConfig` (`[locations]` table) | No | Empty lists | Allowed `countries`, `states`, and `cities` used to validate `Person` records and populate TUI location pickers. |
 | `people` | `PeopleConfig` (`[people]` table) | No | Empty lists | Allowed `languages` and `technologies` used to validate `Person` records and populate the corresponding TUI pickers. |
@@ -43,7 +48,10 @@ The application reads its configuration from a TOML file located in the user's h
 Example `~/.crm.toml`:
 ```toml
 cm = "/path/to/notes/cm"
+```
 
+Example `<cm>/config.toml`:
+```toml
 [tui]
 page_size = 20
 
@@ -146,7 +154,7 @@ All enums are deserialized strictly from their variant names unless renamed via 
 - **`Status`**: `Active`, `Bad`, `Dormant`, `Scheduled`, `Waiting`
 - **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Other`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
 
-*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages` and `technologies` values are configured under `[people]` in `~/.crm.toml`.)*
+*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages` and `technologies` values are configured under `[people]` in `<cm>/config.toml`.)*
 
 ---
 
@@ -197,7 +205,7 @@ When `--warn` is passed:
 
 ### Behavior of `--validate`
 When `--validate` is passed:
-1. Loads `~/.crm.toml`, reads all companies and people from `cm`, and validates all event and TODO dates.
+1. Loads `~/.crm.toml` and `<cm>/config.toml`, reads all companies and people from `cm`, and validates all event and TODO dates.
 2. Exits immediately with status `0` (without launching the TUI or printing meetups/TODOs), or exits with a non-zero error/panic if any validation fails.
 
 ### Behavior of `--meetups`

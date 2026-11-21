@@ -27,22 +27,20 @@ Launching the interactive Ratatui TUI (loading **all** TODO items) is the **defa
 
 ### Invocation Examples
 - `cargo run` — Launches the TUI loading **all** TODO items.
-- `cargo run -- --validate` — Validates `~/.crm.toml` and all YAML files, then exits.
+- `cargo run -- --validate` — Validates `~/.crm.toml`, `<cm>/config.toml`, and all YAML files, then exits.
 - `cargo run -- --warn` — Validates files and prints warnings for every `event` and `todo` item missing `how`.
 - `cargo run -- --todo 7` — Runs the non-interactive CLI output for TODO items due within 7 days.
 - `cargo run -- --meetups` — Runs the non-interactive CLI output listing company meetups.
 
-### Configuration (`~/.crm.toml`)
-TUI settings live under an optional `[tui]` TOML table in `~/.crm.toml` (`crm::TuiConfig`):
+### Configuration (`<cm>/config.toml`)
+TUI settings live under an optional `[tui]` TOML table in `<cm>/config.toml` (`crm::TuiConfig`):
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `page_size` | `usize` | `20` | Number of rows moved by `PageUp` / `PageDown` in `TodoListView` (values `< 1` are clamped to `1`). |
 
-Example:
+Example (`<cm>/config.toml`):
 ```toml
-cm = "/path/to/notes/cm"
-
 [tui]
 page_size = 15
 ```

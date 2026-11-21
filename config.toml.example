@@ -1,0 +1,199 @@
+# CRM Data Directory Configuration Skeleton
+#
+# Copy this file to `<cm>/config.toml` (where `cm` is configured in `~/.crm.toml`)
+# and adjust the lists and settings for your setup:
+#   cp config.toml.example /path/to/your/cm/config.toml
+
+# Optional: Interactive TUI settings.
+# If this entire [tui] section is omitted, defaults are used.
+[tui]
+# Number of rows moved when pressing PageUp or PageDown in TUI list views.
+# Default: 20 (values < 1 are clamped to 1).
+page_size = 20
+
+# Allowed location values used to validate `country`, `state`, and `city`
+# fields in `<cm>/people/*.yaml` and to populate the TUI picker popups.
+#
+# - `country` is required on every person file and must appear in `countries`.
+# - `state` and `city` are optional, but if set they must appear in `states`
+#   and `cities` respectively.
+[locations]
+countries = [
+    "Argentina",
+    "Armenia",
+    "Aruba",
+    "Austria",
+    "Australia",
+    "Azerbaijan",
+    "Bangladesh",
+    "Belgium",
+    "Bolivia",
+    "Brazil",
+    "Bulgaria",
+    "Cambodia",
+    "Canada",
+    "China",
+    "Colombia",
+    "Croatia",
+    "Czech Republic",
+    "Cyprus",
+    "Denmark",
+    "Egypt",
+    "Estonia",
+    "Finland",
+    "France",
+    "Georgia",
+    "Germany",
+    "Greece",
+    "Hong Kong",
+    "Hungary",
+    "India",
+    "Indonesia",
+    "Ireland",
+    "Israel",
+    "Italy",
+    "Japan",
+    "Jordan",
+    "Kazakhstan",
+    "Kenya",
+    "Korea",
+    "Laos",
+    "Luxembourg",
+    "Malaysia",
+    "Mexico",
+    "Nepal",
+    "New Zealand",
+    "Nigeria",
+    "North Macedonia",
+    "Norway",
+    "Pakistan",
+    "Philippines",
+    "Poland",
+    "Portugal",
+    "Russia",
+    "Serbia",
+    "Singapore",
+    "Slovenia",
+    "South Africa",
+    "South Korea",
+    "Spain",
+    "Sweden",
+    "Switzerland",
+    "Taiwan",
+    "Thailand",
+    "The Netherlands",
+    "Turkey",
+    "Uruguay",
+    "Ukraine",
+    "UK",
+    "UAE",
+    "USA",
+    "Vietnam",
+]
+
+states = [
+    # Germany
+    "Bavaria",
+    # UK
+    "England",
+    # USA
+    "California",
+    "Colorado",
+    "Florida",
+    "New York",
+    "North Carolina",
+    "Oregon",
+    "Texas",
+    "Washington",
+]
+
+cities = [
+    "Aarhus",
+    "Austin",
+    "Barcelona",
+    "Berlin",
+    "Boston",
+    "Boulder",
+    "Budapest",
+    "Calgary",
+    "Cracow",
+    "Delft",
+    "Dubai",
+    "Haifa",
+    "Herzeliya",
+    "Knightdale",
+    "Lisbon",
+    "London",
+    "Madrid",
+    "Milan",
+    "Modiin",
+    "Munich",
+    "New York",
+    "Nuremberg",
+    "Oranjestad",
+    "Paris",
+    "Portland",
+    "San Francisco",
+    "Seattle",
+    "Split",
+    "Stockholm",
+    "Tel Aviv",
+    "The Hague",
+    "Tokyo",
+    "Vienna",
+    "Zagreb",
+]
+
+# People-related allowed values used to validate `<cm>/people/*.yaml`
+# and populate the TUI picker popups.
+[people]
+# Allowed language names for `Person::languages`.
+languages = [
+    "Arabic",
+    "Chinese",
+    "Dutch",
+    "English",
+    "French",
+    "German",
+    "Hebrew",
+    "Hungarian",
+    "Italian",
+    "Japanese",
+    "Korean",
+    "Ladino",
+    "Persian",
+    "Polish",
+    "Portuguese",
+    "Spanish",
+    "Turkish",
+]
+
+# Allowed technology names for `Person::technologies`.
+technologies = [
+    "AI",
+    "Android",
+    "Clojure",
+    "Cpp",
+    "Dart",
+    "DotNet",
+    "Elixir",
+    "Flutter",
+    "Git",
+    "GitHub",
+    "GitLab",
+    "Golang",
+    "Java",
+    "JavaScript",
+    "NodeJS",
+    "Perl",
+    "PHP",
+    "Postgres",
+    "Python",
+    "Raku",
+    "Ruby",
+    "Rust",
+    "Scala",
+    "TypeScript",
+    "Zig",
+    "Web3",
+]

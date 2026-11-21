@@ -53,14 +53,32 @@ pub struct PeopleConfig {
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
-pub struct Config {
+#[serde(deny_unknown_fields)]
+pub struct RootConfig {
     pub cm: String,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
     #[serde(default)]
     pub tui: TuiConfig,
     #[serde(default)]
     pub locations: LocationsConfig,
     #[serde(default)]
     pub people: PeopleConfig,
+}
+
+/// Loads `<cm>/config.toml`. Returns `Config::default()` if the file does not exist.
+pub fn read_app_config(cm_path: &str) -> anyhow::Result<Config> {
+    let path = Path::new(cm_path).join("config.toml");
+    if !path.exists() {
+        return Ok(Config::default());
+    }
+    let content = std::fs::read_to_string(&path)?;
+    let config: Config = toml::from_str(&content)
+        .map_err(|e| anyhow::anyhow!("Invalid '{}': {e}", path.display()))?;
+    Ok(config)
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]

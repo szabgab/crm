@@ -626,18 +626,16 @@ fn test_tui_list_page_up_and_page_down() {
 #[test]
 fn test_config_tui_page_size_parsing_and_paging() {
     // Missing [tui] section defaults to page_size = 20
-    let cfg_default: Config = toml::from_str(r#"cm = "/tmp/cm""#).expect("parse minimal config");
+    let cfg_default: Config = toml::from_str("").expect("parse minimal config");
     assert_eq!(cfg_default.tui.page_size, 20);
     assert_eq!(cfg_default.tui.effective_page_size(), 20);
 
     // Empty [tui] section defaults to page_size = 20
-    let cfg_empty_tui: Config =
-        toml::from_str("cm = \"/tmp/cm\"\n\n[tui]\n").expect("parse empty tui table");
+    let cfg_empty_tui: Config = toml::from_str("\n[tui]\n").expect("parse empty tui table");
     assert_eq!(cfg_empty_tui.tui.page_size, 20);
 
     // Custom page_size = 7
-    let cfg_custom: Config =
-        toml::from_str("cm = \"/tmp/cm\"\n\n[tui]\npage_size = 7\n").expect("parse custom tui");
+    let cfg_custom: Config = toml::from_str("\n[tui]\npage_size = 7\n").expect("parse custom tui");
     assert_eq!(cfg_custom.tui.page_size, 7);
     assert_eq!(cfg_custom.tui.effective_page_size(), 7);
 

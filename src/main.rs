@@ -6,7 +6,7 @@ use google_contacts_csv::Record;
 
 use crm::{
     collect_missing_how_warnings, read_companies, read_people, validate_person_dates_and_order,
-    validate_person_languages, validate_person_locations, validate_person_technologies, Config,
+    validate_person_languages, validate_person_locations, validate_person_technologies,
 };
 
 #[derive(Parser)]
@@ -62,20 +62,16 @@ fn main() -> anyhow::Result<()> {
     let home_dir = bd.home_dir();
 
     let config_file = home_dir.join(".crm.toml");
-    // println!("config_file: {:?}", config_file);
-    let config_str = std::fs::read_to_string(config_file).unwrap();
-    let config: Config = toml::from_str(&config_str).unwrap();
+    let config_str = std::fs::read_to_string(config_file)?;
+    let root_config: crm::RootConfig = toml::from_str(&config_str)?;
+    let config = crm::read_app_config(root_config.cm.as_str())?;
 
-    //println!("query: {}", args.query);
-    //println!("config: {:?}", config);
     let now = chrono::Local::now();
-    //println!("now: {:?}", now.date_naive());
 
-    //let _contacts = read_google_contatcs_file(&config.google_contacts).unwrap();
-    let companies = read_companies(config.cm.as_str());
-    let people = read_people(config.cm.as_str())?;
-    let event_tasks_config = crm::events::read_event_tasks_config(config.cm.as_str())?;
-    let organized_events = crm::events::read_organized_events(config.cm.as_str())?;
+    let companies = read_companies(root_config.cm.as_str());
+    let people = read_people(root_config.cm.as_str())?;
+    let event_tasks_config = crm::events::read_event_tasks_config(root_config.cm.as_str())?;
+    let organized_events = crm::events::read_organized_events(root_config.cm.as_str())?;
     for event in &organized_events {
         crm::events::validate_organized_event(event, &people, &event_tasks_config)?;
     }
@@ -119,7 +115,7 @@ fn main() -> anyhow::Result<()> {
 
     if !args.meetups && args.todo.is_none() && !args.warn {
         crm::tui::run_tui(
-            config.cm.as_str(),
+            root_config.cm.as_str(),
             people,
             companies,
             None,

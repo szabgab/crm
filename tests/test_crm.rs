@@ -278,7 +278,7 @@ fn test_cli_validate_flag_valid_and_invalid() {
     let valid_cm = manifest_dir.join("tests/data/valid");
     fs::write(
         valid_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n{TEST_LOCATIONS_TOML}", valid_cm.display()),
+        format!("cm = \"{}\"\n", valid_cm.display()),
     )
     .expect("write .crm.toml");
 
@@ -349,12 +349,10 @@ fn test_cli_validate_flag_valid_and_invalid() {
         unsorted_ev_cm.join("people/unsorted-events.yaml"),
     )
     .expect("copy unsorted events person");
+    fs::write(unsorted_ev_cm.join("config.toml"), TEST_LOCATIONS_TOML).expect("write config.toml");
     fs::write(
         unsorted_ev_home.join(".crm.toml"),
-        format!(
-            "cm = \"{}\"\n{TEST_LOCATIONS_TOML}",
-            unsorted_ev_cm.display()
-        ),
+        format!("cm = \"{}\"\n", unsorted_ev_cm.display()),
     )
     .expect("write .crm.toml");
     let unsorted_ev_out = Command::new(bin)
@@ -385,12 +383,11 @@ fn test_cli_validate_flag_valid_and_invalid() {
         unsorted_todo_cm.join("people/unsorted-todo.yaml"),
     )
     .expect("copy unsorted todo person");
+    fs::write(unsorted_todo_cm.join("config.toml"), TEST_LOCATIONS_TOML)
+        .expect("write config.toml");
     fs::write(
         unsorted_todo_home.join(".crm.toml"),
-        format!(
-            "cm = \"{}\"\n{TEST_LOCATIONS_TOML}",
-            unsorted_todo_cm.display()
-        ),
+        format!("cm = \"{}\"\n", unsorted_todo_cm.display()),
     )
     .expect("write .crm.toml");
     let unsorted_todo_out = Command::new(bin)
@@ -442,9 +439,10 @@ todo:
     text: Todo with channel
 "#;
     fs::write(cm_dir.join("people/warn-person.yaml"), person_yaml).expect("write person");
+    fs::write(cm_dir.join("config.toml"), TEST_LOCATIONS_TOML).expect("write config.toml");
     fs::write(
         home.join(".crm.toml"),
-        format!("cm = \"{}\"\n{TEST_LOCATIONS_TOML}", cm_dir.display()),
+        format!("cm = \"{}\"\n", cm_dir.display()),
     )
     .expect("write .crm.toml");
 
@@ -577,8 +575,13 @@ fn test_validate_person_technologies_against_config() {
 
 #[test]
 fn test_skeleton_config_file_parses_and_validates_fixtures() {
-    let content = std::fs::read_to_string("crm.toml.example").expect("read crm.toml.example");
-    let config: crm::Config = toml::from_str(&content).expect("parse crm.toml.example");
+    let root_content = std::fs::read_to_string("crm.toml.example").expect("read crm.toml.example");
+    let root_config: crm::RootConfig =
+        toml::from_str(&root_content).expect("parse crm.toml.example");
+    assert!(!root_config.cm.is_empty());
+
+    let content = std::fs::read_to_string("config.toml.example").expect("read config.toml.example");
+    let config: crm::Config = toml::from_str(&content).expect("parse config.toml.example");
     assert_eq!(config.tui.page_size, 20);
     assert!(!config.locations.countries.is_empty());
     assert!(!config.locations.states.is_empty());
@@ -628,7 +631,7 @@ fn test_enum_as_str_and_validation_errors() {
     let people = read_people("tests/data/valid").expect("read valid people");
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let config: crm::Config =
-        toml::from_str(&std::fs::read_to_string("crm.toml.example").unwrap()).unwrap();
+        toml::from_str(&std::fs::read_to_string("config.toml.example").unwrap()).unwrap();
     let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
     let mut empty_name = alice.clone();
@@ -670,7 +673,7 @@ fn test_cli_meetups_and_todo_flags() {
         .expect("canonicalize tests/data/valid");
     fs::write(
         home.join(".crm.toml"),
-        format!("cm = \"{}\"\n{TEST_LOCATIONS_TOML}", valid_dir.display()),
+        format!("cm = \"{}\"\n", valid_dir.display()),
     )
     .expect("write .crm.toml");
 
