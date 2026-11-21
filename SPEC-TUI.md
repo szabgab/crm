@@ -107,7 +107,7 @@ stateDiagram-v2
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | n: New | h: Help | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | a: New | h: Help | q: Quit`.
 
 ### Keybindings (`TodoListView`)
 
@@ -123,7 +123,7 @@ stateDiagram-v2
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down`, `PageUp`/`PageDown`, and `Home`/`End` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
-| `n` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
+| `a` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
 | `q` | Exit the TUI and restore the terminal. |
 | `Esc` | If a search filter is active, clears the filter and restores the full list (does not quit the application). |
@@ -224,7 +224,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
 
 ## 6. Screen 3: Create New Person View (`NewPersonView`)
 
-Pressing `n` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
+Pressing `a` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
 
 ### Form Fields & Defaults
 | Field | Initial Value | Validation Requirement |

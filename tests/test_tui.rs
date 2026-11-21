@@ -472,8 +472,8 @@ fn test_tui_create_new_person_file() {
     let mut app = App::with_today(&tmp, people, None, today)
         .with_locations(test_locations())
         .with_people_config(test_people_config());
-    // Press 'n' to open NewPersonView
-    app.handle_key_event(key(KeyCode::Char('n')));
+    // Press 'a' to open NewPersonView
+    app.handle_key_event(key(KeyCode::Char('a')));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 
     let rendered = render_to_string(&mut app);
@@ -1587,7 +1587,7 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Char('a')));
     if let Screen::NewPerson(st) = &mut app.screen {
         st.draft.name = "Alice Smith".to_string();
         st.draft_filename = "alice-smith.yaml".to_string();
@@ -1627,7 +1627,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     );
 
     // Open NewPerson form and press 'h' for help popup
-    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Char('a')));
     app.handle_key_event(key(KeyCode::Char('h')));
     assert!(app.show_help);
     let rendered_help = render_to_string(&mut app);
@@ -1965,7 +1965,7 @@ fn test_tui_detail_page_and_home_end_navigation() {
 
     // Also test Home / End / PageUp / PageDown on NewPerson
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Char('a')));
     let new_total = match &app.screen {
         Screen::NewPerson(st) => st.items().len(),
         other => panic!("Expected NewPerson, got {other:?}"),
@@ -2317,7 +2317,7 @@ fn test_tui_new_person_esc_confirm_popup() {
         .with_people_config(test_people_config());
 
     // 1. Open NewPerson -> Esc opens "Unsaved New Person" popup -> "Keep editing" (Down + Enter)
-    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Char('a')));
     app.handle_key_event(key(KeyCode::Esc));
     let popup = render_to_string(&mut app);
     assert!(popup.contains("Unsaved New Person"));
@@ -2337,7 +2337,7 @@ fn test_tui_new_person_esc_confirm_popup() {
     assert!(matches!(app.screen, Screen::TodoList));
 
     // 3. Open NewPerson, fill required fields, press Esc -> "Save before closing" (Enter on option 0)
-    app.handle_key_event(key(KeyCode::Char('n')));
+    app.handle_key_event(key(KeyCode::Char('a')));
     if let Screen::NewPerson(st) = &mut app.screen {
         st.draft.name = "Eve Stone".to_string();
         st.draft_filename = "eve-stone.yaml".to_string();

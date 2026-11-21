@@ -926,7 +926,7 @@ impl App {
             KeyCode::Char('/') => {
                 self.search_active = true;
             }
-            KeyCode::Char('n') => {
+            KeyCode::Char('a') => {
                 self.status_message = None;
                 let state = DetailState::for_new(&self.cm_path);
                 self.screen = Screen::NewPerson(Box::new(state));
@@ -2249,7 +2249,7 @@ impl App {
                     ("Esc", "Clear active search filter".to_string()),
                     ("m / Tab", "Switch to Meetups listing".to_string()),
                     ("p", "Postpone selected TODO".to_string()),
-                    ("n", "Create a new person file in people/".to_string()),
+                    ("a", "Create a new person file in people/".to_string()),
                     ("h", "Show / close this help window".to_string()),
                     ("q / Ctrl+C", "Quit the application".to_string()),
                 ],
@@ -2482,7 +2482,7 @@ impl App {
                 " | Esc: Clear Filter"
             };
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | n: New | h: Help | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | a: New | h: Help | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
