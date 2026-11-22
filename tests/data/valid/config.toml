@@ -1,0 +1,8 @@
+[locations]
+countries = ["Canada", "Israel", "The Netherlands", "USA"]
+states = ["California", "New York"]
+cities = ["New York", "San Francisco", "Tel Aviv"]
+
+[people]
+languages = ["English", "Hebrew", "Hungarian", "Spanish"]
+technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
