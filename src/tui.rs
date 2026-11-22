@@ -1297,7 +1297,7 @@ impl App {
                     filename_snapshot,
                 ),
                 DetailItem::Birthday => EditModal::text(
-                    "Birthday (YYYY-MM-DD)",
+                    "Birthday (YYYY-MM-DD or MM-DD)",
                     TextTarget::Birthday,
                     st.draft.birthday.clone().unwrap_or_default(),
                     snapshot,

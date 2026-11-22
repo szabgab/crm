@@ -2487,12 +2487,24 @@ fn test_person_birthday_edit_and_validation() {
         assert_eq!(st.draft.birthday.as_deref(), Some("1990-05-14"));
     }
 
+    // Valid MM-DD birthday also saves to draft and YAML
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..10 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "05-14");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.birthday.as_deref(), Some("05-14"));
+    }
+
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded
         .iter()
         .find(|p| p.name == "Alice Smith")
         .expect("find Alice Smith");
-    assert_eq!(alice.birthday.as_deref(), Some("1990-05-14"));
+    assert_eq!(alice.birthday.as_deref(), Some("05-14"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

@@ -489,19 +489,37 @@ pub fn validate_person_dates_and_order(person: &Person, today: NaiveDate) -> any
     Ok(())
 }
 
+fn parse_birthday_parts(birthday: &str) -> Option<(Option<i32>, u32, u32)> {
+    let bytes = birthday.as_bytes();
+    if bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
+    {
+        let parsed = NaiveDate::parse_from_str(birthday, "%Y-%m-%d").ok()?;
+        Some((Some(parsed.year()), parsed.month(), parsed.day()))
+    } else if bytes.len() == 5
+        && bytes[2] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| i == 2 || b.is_ascii_digit())
+    {
+        let parsed = NaiveDate::parse_from_str(&format!("2000-{birthday}"), "%Y-%m-%d").ok()?;
+        Some((None, parsed.month(), parsed.day()))
+    } else {
+        None
+    }
+}
+
 pub fn validate_person_birthday(person: &Person) -> anyhow::Result<()> {
     if let Some(birthday) = person.birthday.as_deref() {
-        let bytes = birthday.as_bytes();
-        let valid_format = bytes.len() == 10
-            && bytes[4] == b'-'
-            && bytes[7] == b'-'
-            && bytes
-                .iter()
-                .enumerate()
-                .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
-        if !valid_format || NaiveDate::parse_from_str(birthday, "%Y-%m-%d").is_err() {
+        if parse_birthday_parts(birthday).is_none() {
             return Err(anyhow::anyhow!(
-                "Invalid birthday '{birthday}' in '{}': expected YYYY-MM-DD",
+                "Invalid birthday '{birthday}' in '{}': expected YYYY-MM-DD or MM-DD",
                 person.filename
             ));
         }
@@ -509,12 +527,10 @@ pub fn validate_person_birthday(person: &Person) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Returns the next occurrence of `birthday` (`YYYY-MM-DD`) on or after `today`,
-/// formatted as `YYYY.MM.DD` to match `Todo::date`, along with the age the person turns.
-pub fn next_birthday_info(birthday: &str, today: NaiveDate) -> Option<(String, i32)> {
-    let parsed = NaiveDate::parse_from_str(birthday, "%Y-%m-%d").ok()?;
-    let month = parsed.month();
-    let day = parsed.day();
+/// Returns the next occurrence of `birthday` (`YYYY-MM-DD` or `MM-DD`) on or after `today`,
+/// formatted as `YYYY.MM.DD` to match `Todo::date`, along with the age the person turns if the birth year is known.
+pub fn next_birthday_info(birthday: &str, today: NaiveDate) -> Option<(String, Option<i32>)> {
+    let (birth_year, month, day) = parse_birthday_parts(birthday)?;
     let year = today.year();
     let this_year = NaiveDate::from_ymd_opt(year, month, day)
         .or_else(|| NaiveDate::from_ymd_opt(year, 2, 28))?;
@@ -524,16 +540,15 @@ pub fn next_birthday_info(birthday: &str, today: NaiveDate) -> Option<(String, i
         NaiveDate::from_ymd_opt(year + 1, month, day)
             .or_else(|| NaiveDate::from_ymd_opt(year + 1, 2, 28))?
     };
-    let turning_age = next.year() - parsed.year();
+    let turning_age = birth_year.map(|by| next.year() - by);
     Some((next.format("%Y.%m.%d").to_string(), turning_age))
 }
 
 /// Formats the task label for an upcoming birthday row.
-pub fn format_birthday_task(turning_age: i32) -> String {
-    if turning_age > 0 {
-        format!("Birthday (turning {turning_age})")
-    } else {
-        "Birthday".to_string()
+pub fn format_birthday_task(turning_age: Option<i32>) -> String {
+    match turning_age {
+        Some(age) if age > 0 => format!("Birthday (turning {age})"),
+        _ => "Birthday".to_string(),
     }
 }
 

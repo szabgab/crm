@@ -736,7 +736,21 @@ fn test_validate_person_birthday() {
     person.birthday = Some("1990-05-14".to_string());
     assert!(validate_person_birthday(&person).is_ok());
 
-    for invalid in ["1990.05.14", "1990-5-4", "1990-02-30", "not-a-date"] {
+    person.birthday = Some("05-14".to_string());
+    assert!(validate_person_birthday(&person).is_ok());
+
+    person.birthday = Some("02-29".to_string());
+    assert!(validate_person_birthday(&person).is_ok());
+
+    for invalid in [
+        "1990.05.14",
+        "1990-5-4",
+        "1990-02-30",
+        "02-30",
+        "5-14",
+        "13-01",
+        "not-a-date",
+    ] {
         person.birthday = Some(invalid.to_string());
         assert!(
             validate_person_birthday(&person).is_err(),
@@ -770,5 +784,22 @@ fn test_next_birthday_date() {
     assert_eq!(
         next_birthday_date("1992-02-29", today).as_deref(),
         Some("2027.02.28")
+    );
+    // MM-DD birthdays omit turning_age
+    assert_eq!(
+        crm::next_birthday_info("11-21", today),
+        Some(("2026.11.21".to_string(), None))
+    );
+    assert_eq!(
+        crm::next_birthday_info("01-15", today),
+        Some(("2027.01.15".to_string(), None))
+    );
+    assert_eq!(
+        crm::next_birthday_info("02-29", today),
+        Some(("2027.02.28".to_string(), None))
+    );
+    assert_eq!(
+        crm::next_birthday_info("1990-11-22", today),
+        Some(("2026.11.22".to_string(), Some(36)))
     );
 }
