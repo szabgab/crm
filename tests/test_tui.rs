@@ -1591,9 +1591,8 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
     if let Screen::NewPerson(st) = &mut app.screen {
         st.draft.name = "Alice Smith".to_string();
         st.draft_filename = "alice-smith.yaml".to_string();
-        st.focus_item(DetailItem::SaveNewPerson);
     }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
     assert!(app
         .error_message
         .as_deref()
@@ -1635,7 +1634,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(!app.show_help);
 
-    // Focus DetailItem::Filename and edit it, then test invalid filename error on SaveNewPerson
+    // Focus DetailItem::Filename and edit it, then test invalid filename error on Ctrl+S
     if let Screen::NewPerson(st) = &mut app.screen {
         st.focus_item(DetailItem::Filename);
     }
@@ -1644,10 +1643,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     app.handle_key_event(key(KeyCode::Char('!')));
     app.handle_key_event(key(KeyCode::Enter));
 
-    if let Screen::NewPerson(st) = &mut app.screen {
-        st.focus_item(DetailItem::SaveNewPerson);
-    }
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
 
     // Dismiss error popup -> leave NewPerson via Esc -> 'f' ("Forget about it") -> open Alice Smith

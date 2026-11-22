@@ -46,7 +46,6 @@ pub struct TodoRow {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DetailItem {
-    SaveNewPerson,
     Filename,
     Name,
     Birthday,
@@ -459,9 +458,6 @@ impl DetailState {
         });
         for (_, _, _, item) in timeline {
             items.push(item);
-        }
-        if self.is_new() {
-            items.push(DetailItem::SaveNewPerson);
         }
         items
     }
@@ -1073,7 +1069,6 @@ impl App {
             return;
         }
 
-        let is_new = matches!(self.screen, Screen::NewPerson(_));
         let focused = match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
             Screen::TodoList
@@ -1187,15 +1182,11 @@ impl App {
                     });
                 }
             }
-            KeyCode::Enter | KeyCode::Char('e') => match focused {
-                Some(DetailItem::SaveNewPerson) if is_new => {
-                    self.save_current_screen();
-                }
-                Some(item) => {
+            KeyCode::Enter | KeyCode::Char('e') => {
+                if let Some(item) = focused {
                     self.open_edit_modal(item);
                 }
-                None => {}
-            },
+            }
             _ => {
                 self.show_unknown_key_error(key);
             }
@@ -1482,7 +1473,6 @@ impl App {
                         return;
                     }
                 }
-                DetailItem::SaveNewPerson => return,
             };
             st.edit_modal = Some(modal);
         }
@@ -2808,7 +2798,6 @@ fn build_detail_list_item(
 fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
     let p = &st.draft;
     match item {
-        DetailItem::SaveNewPerson => "[ Save New Person (Ctrl+S or Enter) ]".to_string(),
         DetailItem::Filename => format!("Filename      : {}", st.draft_filename),
         DetailItem::Name => format!("Name*         : {}", p.name),
         DetailItem::Birthday => format!("Birthday      : {}", p.birthday.as_deref().unwrap_or("")),
