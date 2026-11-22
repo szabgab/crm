@@ -151,6 +151,10 @@ pub enum EditModal {
         how: Option<Channel>,
         text: String,
         text_cursor: usize,
+        initial_item_status: ItemKind,
+        initial_date: String,
+        initial_how: Option<Channel>,
+        initial_text: String,
         snapshot: Person,
         had_validation_error: bool,
         is_new: bool,
@@ -239,11 +243,15 @@ impl EditModal {
             index,
             field: ItemField::Text,
             item_status,
-            date,
+            date: date.clone(),
             date_cursor,
             how,
-            text,
+            text: text.clone(),
             text_cursor,
+            initial_item_status: item_status,
+            initial_date: date,
+            initial_how: how,
+            initial_text: text,
             snapshot,
             had_validation_error: false,
             is_new,
@@ -1646,7 +1654,11 @@ impl App {
                         how,
                         text,
                         text_cursor,
-                        snapshot: _,
+                        initial_item_status,
+                        initial_date,
+                        initial_how,
+                        initial_text,
+                        snapshot,
                         had_validation_error,
                         is_new,
                     } => match key.code {
@@ -1689,7 +1701,16 @@ impl App {
                             }
                         }
                         KeyCode::Esc => {
-                            action = ModalAction::PromptCloseItem;
+                            let unchanged = *item_status == *initial_item_status
+                                && date == initial_date
+                                && *how == *initial_how
+                                && text == initial_text;
+                            if unchanged {
+                                action =
+                                    ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
+                            } else {
+                                action = ModalAction::PromptCloseItem;
+                            }
                         }
                         KeyCode::Up
                         | KeyCode::Down

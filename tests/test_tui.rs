@@ -1520,9 +1520,6 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         app.handle_key_event(key(KeyCode::Enter));
         let _ = render_to_string(&mut app);
         app.handle_key_event(key(KeyCode::Esc));
-        if matches!(item, DetailItem::Todo(_) | DetailItem::Event(_)) {
-            app.handle_key_event(key(KeyCode::Char('f')));
-        }
     }
 
     // Status SingleEnum
@@ -1761,13 +1758,15 @@ fn test_tui_edge_navigation_and_search_backspace() {
     assert!(del_ev.contains("Event"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Enter on Todo(0) opens ItemEditor
+    // Enter on Todo(0) opens ItemEditor; Esc with no changes exits without confirmation
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.focus_item(DetailItem::Todo(0));
     }
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('f')));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+    }
 
     // MeetupsList 'q' quits
     app.handle_key_event(key(KeyCode::Esc));
@@ -2407,6 +2406,13 @@ fn test_tui_item_editor_esc_confirm_popup() {
         Screen::PersonDetail(st) => st.draft.todo[0].text.clone(),
         other => panic!("Expected PersonDetail, got {other:?}"),
     };
+    // 0. Esc without any changes closes ItemEditor immediately without confirmation popup
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+    }
+
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, " extra");
 
