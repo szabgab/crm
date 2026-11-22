@@ -217,8 +217,10 @@ The full-screen view is divided into navigable sections:
 
 #### Edit Mode & Input Widgets
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
-- **Text Fields** (`name`, `birthday`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `comment`, `todo.text`, `event.text`, `todo.date`, `event.date`):
+- **Text Fields** (`name`, `birthday`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `todo.text`, `event.text`, `todo.date`, `event.date`):
   - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
+- **Multi-Line Comment Field** (`comment`):
+  - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified).
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
   - Filterable popup picker listing all valid enum variants (or configured `[locations]` entries for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`, `how`).
   - Typing filters options; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.

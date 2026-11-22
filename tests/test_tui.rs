@@ -2748,3 +2748,58 @@ fn test_tui_todo_list_shows_country_column() {
     assert!(rendered.contains("USA"));
     assert!(rendered.contains("Israel"));
 }
+
+#[test]
+fn test_tui_comment_multiline_textarea() {
+    let tmp = make_temp_cm_dir("comment-textarea");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Alice Smith and focus Comment
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Comment);
+    }
+
+    // Open Comment editor and press Esc immediately with no changes -> closes without popup
+    app.handle_key_event(key(KeyCode::Enter));
+    let _ = render_to_string(&mut app);
+    app.handle_key_event(key(KeyCode::Esc));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+    }
+
+    // Open Comment editor, add newline + text, move Up to first line, edit first line, Ctrl+S save
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter)); // newline
+    type_str(&mut app, "Second line");
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::End));
+    type_str(&mut app, " (edited)");
+    app.handle_key_event(ctrl_key('s'));
+
+    assert!(app.error_message.is_none());
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+        let comment = st.draft.comment.as_deref().unwrap_or("");
+        assert!(comment.contains("(edited)\nSecond line"));
+    }
+
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded
+        .iter()
+        .find(|p| p.name == "Alice Smith")
+        .expect("find Alice Smith");
+    assert!(alice
+        .comment
+        .as_deref()
+        .unwrap_or("")
+        .contains("(edited)\nSecond line"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

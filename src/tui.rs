@@ -16,6 +16,7 @@ use ratatui::widgets::{
     Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState, Wrap,
 };
 use ratatui::{Frame, Terminal};
+use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
     format_birthday_task, next_birthday_info, save_person, slugify_person_filename,
@@ -124,6 +125,13 @@ pub enum EditModal {
         filename_snapshot: String,
         had_validation_error: bool,
     },
+    MultiLineText {
+        target: TextTarget,
+        textarea: Box<TextArea<'static>>,
+        initial_text: String,
+        snapshot: Person,
+        filename_snapshot: String,
+    },
     SingleEnum {
         label: &'static str,
         target: SingleEnumTarget,
@@ -188,6 +196,36 @@ impl EditModal {
             snapshot,
             filename_snapshot,
             had_validation_error: false,
+        }
+    }
+
+    fn multiline_text(
+        label: &'static str,
+        target: TextTarget,
+        value: String,
+        snapshot: Person,
+        filename_snapshot: String,
+    ) -> Self {
+        let lines: Vec<String> = if value.is_empty() {
+            vec![String::new()]
+        } else {
+            value.split('\n').map(String::from).collect()
+        };
+        let mut textarea = TextArea::new(lines);
+        textarea.move_cursor(CursorMove::Bottom);
+        textarea.move_cursor(CursorMove::End);
+        textarea.set_block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(format!(" Edit {label} "))
+                .border_style(Style::default().fg(Color::Yellow)),
+        );
+        Self::MultiLineText {
+            target,
+            textarea: Box::new(textarea),
+            initial_text: value,
+            snapshot,
+            filename_snapshot,
         }
     }
 
@@ -1365,7 +1403,7 @@ impl App {
                     snapshot,
                     filename_snapshot,
                 ),
-                DetailItem::Comment => EditModal::text(
+                DetailItem::Comment => EditModal::multiline_text(
                     "Comment",
                     TextTarget::Comment,
                     st.draft.comment.clone().unwrap_or_default(),
@@ -1556,6 +1594,38 @@ impl App {
                             apply_text_edit_key(value, cursor, key.code);
                         }
                         _ => {}
+                    },
+                    EditModal::MultiLineText {
+                        target,
+                        textarea,
+                        initial_text,
+                        snapshot,
+                        filename_snapshot,
+                    } => match key.code {
+                        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            let val = textarea.lines().join("\n");
+                            apply_text_target(
+                                &mut st.draft,
+                                &mut st.draft_filename,
+                                &mut st.filename_manually_edited,
+                                *target,
+                                &val,
+                            );
+                            action = ModalAction::Commit;
+                        }
+                        KeyCode::Esc => {
+                            if textarea.lines().join("\n") == *initial_text {
+                                action = ModalAction::CancelAndRevert(
+                                    Box::new(snapshot.clone()),
+                                    Some(filename_snapshot.clone()),
+                                );
+                            } else {
+                                action = ModalAction::PromptCloseItem;
+                            }
+                        }
+                        _ => {
+                            textarea.input(key);
+                        }
                     },
                     EditModal::SingleEnum {
                         target,
@@ -1885,6 +1955,19 @@ impl App {
                                 *had_validation_error = true;
                             }
                             res
+                        } else if let EditModal::MultiLineText {
+                            target, textarea, ..
+                        } = &*item_modal
+                        {
+                            let val = textarea.lines().join("\n");
+                            apply_text_target(
+                                &mut st.draft,
+                                &mut st.draft_filename,
+                                &mut st.filename_manually_edited,
+                                *target,
+                                &val,
+                            );
+                            Ok(())
                         } else {
                             Ok(())
                         }
@@ -1926,11 +2009,29 @@ impl App {
                     };
 
                 if let Some(item_modal) = resume {
-                    if let EditModal::ItemEditor { snapshot, .. } = *item_modal {
-                        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                            st.draft = snapshot;
-                            st.clamp_focus();
+                    match *item_modal {
+                        EditModal::ItemEditor { snapshot, .. } => {
+                            if let Screen::PersonDetail(st) | Screen::NewPerson(st) =
+                                &mut self.screen
+                            {
+                                st.draft = snapshot;
+                                st.clamp_focus();
+                            }
                         }
+                        EditModal::MultiLineText {
+                            snapshot,
+                            filename_snapshot,
+                            ..
+                        } => {
+                            if let Screen::PersonDetail(st) | Screen::NewPerson(st) =
+                                &mut self.screen
+                            {
+                                st.draft = snapshot;
+                                st.draft_filename = filename_snapshot;
+                                st.clamp_focus();
+                            }
+                        }
+                        _ => {}
                     }
                     self.error_message = None;
                 } else {
@@ -2897,6 +2998,20 @@ fn draw_edit_modal(
             .wrap(Wrap { trim: false });
             frame.render_widget(p, popup);
         }
+        EditModal::MultiLineText { textarea, .. } => {
+            let chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Min(3), Constraint::Length(1)])
+                .split(popup);
+            frame.render_widget(&**textarea, chunks[0]);
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    "Enter: newline | Up/Down: move lines | Ctrl+S: save & close | Esc: close",
+                    Style::default().fg(Color::DarkGray),
+                ))),
+                chunks[1],
+            );
+        }
         EditModal::SingleEnum {
             label,
             target,
@@ -3337,7 +3452,9 @@ fn set_modal_validation_error(modal: &mut EditModal) {
         } => {
             *had_validation_error = true;
         }
-        EditModal::ConfirmDelete { .. } | EditModal::ConfirmClose { .. } => {}
+        EditModal::ConfirmDelete { .. }
+        | EditModal::ConfirmClose { .. }
+        | EditModal::MultiLineText { .. } => {}
     }
 }
 
