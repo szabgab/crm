@@ -2713,3 +2713,16 @@ fn test_tui_shows_birthdays_among_todo_items() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_person_detail_less_than_returns_to_list() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+
+    app.handle_key_event(key(KeyCode::Char('<')));
+    assert!(matches!(app.screen, Screen::TodoList));
+}

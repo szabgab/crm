@@ -1080,7 +1080,7 @@ impl App {
 
         let step = self.tui_config.effective_page_size();
         match key.code {
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('<') => {
                 if let Screen::NewPerson(st) = &mut self.screen {
                     st.edit_modal = Some(EditModal::confirm_close(
                         " Unsaved New Person ",
@@ -2342,7 +2342,7 @@ impl App {
                         "Ctrl+S",
                         "Explicitly validate and save YAML file".to_string(),
                     ),
-                    ("Esc", "Return to TODOs & People listing".to_string()),
+                    ("Esc / <", "Return to TODOs & People listing".to_string()),
                     ("h", "Show / close this help window".to_string()),
                 ],
             ),

@@ -187,7 +187,7 @@ The full-screen view is divided into navigable sections:
 | `d` | Delete the currently focused `Todo` or `Event` item (with `y/n` confirmation) and save the file. |
 | `x` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` keeping its `date`, `how`, and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and saves when leaving Edit Mode. |
 | `p` | Open the **Postpone TODO** popup for the focused `Todo` item, shifting its date to `max(today, todo.date) + N days`, re-sorting, and saving immediately. |
-| `Esc` | Return to `TodoListView` (re-sorting and re-filtering the main list to reflect any changes). |
+| `Esc` / `<` | Return to `TodoListView` (re-sorting and re-filtering the main list to reflect any changes). |
 
 #### Edit Mode & Input Widgets
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
