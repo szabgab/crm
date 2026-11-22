@@ -12,7 +12,8 @@ When refactoring the application code, do NOT change the tests.
 
 ## Update the SPEC
 
-Every time we make changes to the application also update the SPEC files.
+* Every time we make changes to the application also update the SPEC files.
+* Instead of long rows use list items to make it easier to see what changed when the SPEC is updated.
 
 ## Instructions
 
