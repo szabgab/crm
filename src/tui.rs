@@ -37,6 +37,7 @@ pub struct TodoRow {
     pub date: String,
     pub person_name: String,
     pub company: String,
+    pub country: String,
     pub how: String,
     pub text: String,
     pub is_overdue: bool,
@@ -677,6 +678,7 @@ impl App {
                     .is_some_and(|c| search_matches(c, query));
 
             let company_str = person.company.as_deref().unwrap_or("-");
+            let country_str = person.country.as_deref().unwrap_or("-");
             let birthday_info = person
                 .birthday
                 .as_deref()
@@ -699,6 +701,7 @@ impl App {
                         date: bday_date.clone(),
                         person_name: person.name.clone(),
                         company: company_str.to_string(),
+                        country: country_str.to_string(),
                         how: "-".to_string(),
                         text: bday_text,
                         is_overdue,
@@ -716,6 +719,7 @@ impl App {
                         date: String::new(),
                         person_name: person.name.clone(),
                         company: person.company.clone().unwrap_or_default(),
+                        country: person.country.clone().unwrap_or_default(),
                         how: String::new(),
                         text: String::new(),
                         is_overdue: false,
@@ -745,6 +749,7 @@ impl App {
                     date: todo.date.clone(),
                     person_name: person.name.clone(),
                     company: company_str.to_string(),
+                    country: country_str.to_string(),
                     how: todo
                         .how
                         .map(|h| h.as_str().to_string())
@@ -2470,6 +2475,7 @@ impl App {
                     Cell::from(r.date.clone()).style(date_style),
                     name_cell,
                     company_cell,
+                    Cell::from(r.country.clone()),
                     Cell::from(r.how.clone()),
                     Cell::from(highlight_matches(&r.text, &self.search_query)),
                 ]);
@@ -2495,15 +2501,16 @@ impl App {
         let table = Table::new(
             table_rows,
             [
-                Constraint::Length(12),
-                Constraint::Length(22),
-                Constraint::Length(18),
-                Constraint::Length(12),
+                Constraint::Length(11),
+                Constraint::Length(20),
+                Constraint::Length(16),
+                Constraint::Length(14),
+                Constraint::Length(10),
                 Constraint::Min(20),
             ],
         )
         .header(
-            Row::new(vec!["Date", "Person", "Company", "How", "Task"]).style(
+            Row::new(vec!["Date", "Person", "Company", "Country", "How", "Task"]).style(
                 Style::default()
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),

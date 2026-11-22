@@ -2726,3 +2726,19 @@ fn test_tui_person_detail_less_than_returns_to_list() {
     app.handle_key_event(key(KeyCode::Char('<')));
     assert!(matches!(app.screen, Screen::TodoList));
 }
+
+#[test]
+fn test_tui_todo_list_shows_country_column() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+
+    let rows = app.due_todos();
+    assert!(rows.iter().any(|r| r.country == "USA"));
+    assert!(rows.iter().any(|r| r.country == "Israel"));
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Country"));
+    assert!(rendered.contains("USA"));
+    assert!(rendered.contains("Israel"));
+}

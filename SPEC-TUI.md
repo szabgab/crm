@@ -79,7 +79,7 @@ stateDiagram-v2
 ### Data & Filtering
 - By default (`todo_days == None`), the TUI loads and displays **all** TODO items and upcoming person birthdays (next occurrence on or after `today`, shown with `Person` `"🎂 <name>"` with white text on a magenta background, `Task` `"Birthday (turning <age>)"`, and `How` `"-"`) across all loaded `Person` records, followed by all people who do not have any TODO items or a birthday.
 - TODO and birthday rows come first, sorted in ascending chronological order by `date` (overdue items first, then items due soonest).
-- People without any TODO items or birthday are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person` and `Company` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
+- People without any TODO items or birthday are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person`, `Company`, and `Country` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
 - Row color coding relative to today's local date:
   - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
   - **Due today** (`todo.date == today`): `Date` cell highlighted in green.
@@ -98,10 +98,11 @@ stateDiagram-v2
    - Full-width selectable table with columns:
      | Column | Width | Source |
      | :--- | :--- | :--- |
-     | `Date` | 12 chars | `todo.date` (`YYYY.MM.DD`; red if overdue, green if due today, blue if in the future) |
-     | `Person` | 22 chars | `person.name` |
-     | `Company` | 18 chars | `person.company` (or `-`) |
-     | `How` | 12 chars | `todo.how` (or `-`) |
+     | `Date` | 11 chars | `todo.date` (`YYYY.MM.DD`; red if overdue, green if due today, blue if in the future) |
+     | `Person` | 20 chars | `person.name` |
+     | `Company` | 16 chars | `person.company` (or `-`) |
+     | `Country` | 14 chars | `person.country` (or `-`) |
+     | `How` | 10 chars | `todo.how` (or `-`) |
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
