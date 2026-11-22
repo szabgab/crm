@@ -77,9 +77,18 @@ stateDiagram-v2
 ## 4. Screen 1: Main TODO List View (`TodoListView`)
 
 ### Data & Filtering
-- By default (`todo_days == None`), the TUI loads and displays **all** TODO items and upcoming person birthdays (next occurrence on or after `today`, shown with `Person` `"🎂 <name>"` with white text on a magenta background, `Task` `"Birthday (turning <age>)"`, and `How` `"-"`) across all loaded `Person` records, followed by all people who do not have any TODO items or a birthday.
+- By default (`todo_days == None`), the TUI loads and displays:
+  - All TODO items across all loaded `Person` records
+  - Upcoming person birthdays (next occurrence on or after `today`):
+    - `Person` cell: `"🎂 <name>"` with white text on a magenta background
+    - `Task` cell: `"Birthday (turning <age>)"` (or `"Birthday"` if birth year is omitted)
+    - `How` cell: `"-"`
+  - Followed by all people who do not have any TODO items or a birthday
 - TODO and birthday rows come first, sorted in ascending chronological order by `date` (overdue items first, then items due soonest).
-- People without any TODO items or birthday are listed after the TODO rows, sorted alphabetically by `person.name`, showing **only** the `Person`, `Company`, and `Country` columns (`Date`, `How`, and `Task` are left empty). Pressing `Enter` on a person row opens `PersonDetailView` for that person.
+- People without any TODO items or birthday are listed after the TODO rows:
+  - Sorted alphabetically by `person.name`
+  - Showing **only** the `Person`, `Company`, and `Country` columns (`Date`, `How`, and `Task` are left empty)
+  - Pressing `Enter` on a person row opens `PersonDetailView` for that person
 - Row color coding relative to today's local date:
   - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
   - **Due today** (`todo.date == today`): `Date` cell highlighted in green.
@@ -162,9 +171,25 @@ When the user presses `Enter` on a row in `TodoListView`, the screen switches to
 The full-screen view is divided into navigable sections:
 1. **Header**: Shows `person.name`, `person.status`, and the underlying file path (`person.filename`).
 2. **Profile & Metadata Section** (2-column grid of fields):
-   - **Identity & Location**: `name` (required), `birthday` (`YYYY-MM-DD` or `MM-DD`), `title`, `company`, `status` (required, Enum), `city` (from `[locations].cities`), `state` (from `[locations].states`), `country` (required, from `[locations].countries`).
-   - **Links**: `home`, `linkedin`, `github`, `gitlab`, `crates`.
-   - **Tags (Multi-select Lists)**: `technologies` (from `[people].technologies`), `relationships`, `languages` (from `[people].languages`).
+   - **Identity & Location**:
+     - `name` (required)
+     - `birthday` (`YYYY-MM-DD` or `MM-DD`)
+     - `title`
+     - `company`
+     - `status` (required, Enum)
+     - `city` (from `[locations].cities`)
+     - `state` (from `[locations].states`)
+     - `country` (required, from `[locations].countries`)
+   - **Links**:
+     - `home`
+     - `linkedin`
+     - `github`
+     - `gitlab`
+     - `crates`
+   - **Tags (Multi-select Lists)**:
+     - `technologies` (from `[people].technologies`)
+     - `relationships`
+     - `languages` (from `[people].languages`)
    - **Comment**: `comment` (free-form text).
 3. **TODOs & Events Section (`person.todo` and `person.events`)**:
    - Combined chronological list of all `Todo` and `Event` entries (`date`, `how`, `text`), sorted together **oldest first** by `date`.
@@ -201,9 +226,18 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
   - Multi-select checklist popup of all valid variants (or configured `[people].technologies` / `[people].languages` entries).
   - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and saves.
 - **Unified Item Editor (`Edit Item`)** (`Todo` and `Event` items):
-  - Displays `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs), `Date` (`YYYY.MM.DD`), `How` (`Channel`), and `Text` (in `Text`, `Enter` inserts a newline; `Ctrl+S` saves & closes from any field; pressing `Esc` closes immediately if no changes were made, or opens the **Unsaved Item** confirmation popup with **Save before closing**, **Keep editing**, and **Forget about it** if modified; shows a `|` cursor marker on the active `Date` or `Text` field with `Left`/`Right`/`Home`/`End`/`Delete`/`Backspace` editing).
-  - `Tab` / `Shift+Tab` cycles fields (`Status` → `Date` → `How` → `Text`).
-  - On `Status`, `Up`/`Down`/`Left`/`Right`/`Space` (or `t`/`d`) toggles between `TODO` and `DONE`; saving with `DONE` stores the item in `person.events` (moving it from `person.todo` if it was a TODO).
+  - Displays:
+    - `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs)
+    - `Date` (`YYYY.MM.DD`)
+    - `How` (`Channel`)
+    - `Text`
+  - Keybindings & editing:
+    - In `Text`, `Enter` inserts a newline
+    - `Ctrl+S` saves & closes from any field
+    - `Esc` closes immediately if no changes were made, or opens the **Unsaved Item** confirmation popup (**Save before closing**, **Keep editing**, **Forget about it**) if modified
+    - Active `Date` or `Text` field shows a `|` cursor marker with `Left`/`Right`/`Home`/`End`/`Delete`/`Backspace` editing
+    - `Tab` / `Shift+Tab` cycles fields (`Status` → `Date` → `How` → `Text`)
+    - On `Status`, `Up`/`Down`/`Left`/`Right`/`Space` (or `t`/`d`) toggles between `TODO` and `DONE`; saving with `DONE` stores the item in `person.events` (moving it from `person.todo` if it was a TODO)
 
 #### Save on Leaving Edit Mode
 When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`):
@@ -266,6 +300,24 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
    - `None` optional fields are written with an empty value after the colon (e.g., `home:`, `title:`, `how:`) rather than `null`, while empty list fields (`technologies`, `languages`, `events`, `todo`) are written as `[]`.
 4. **Hard-Coded Field Order**:
    - Saved `Person` YAML files emit top-level keys in the following fixed order (matching `Person`'s struct field order in `src/lib.rs`):
-     `name`, `birthday`, `home`, `linkedin`, `title`, `company`, `city`, `state`, `country`, `github`, `gitlab`, `crates`, `comment`, `technologies`, `languages`, `relationships`, `events`, `status`, `todo`.
+     - `name`
+     - `birthday`
+     - `home`
+     - `linkedin`
+     - `title`
+     - `company`
+     - `city`
+     - `state`
+     - `country`
+     - `github`
+     - `gitlab`
+     - `crates`
+     - `comment`
+     - `technologies`
+     - `languages`
+     - `relationships`
+     - `events`
+     - `status`
+     - `todo`
 5. **List Indentation**:
    - YAML sequence items under `technologies`, `languages`, `relationships`, `events`, and `todo` are indented by 2 spaces (e.g., `  - Rust`, `  - date: ...` with nested keys at 4 spaces).

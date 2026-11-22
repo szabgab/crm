@@ -133,10 +133,17 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
 2. **Metadata Fields**:
    - `Title*` (required text input)
    - `Date` (optional `YYYY.MM.DD` text input)
-   - `Speakers` (filterable multi-select checklist popup populated from loaded `Person::name` values; type to search with `deunicode`-aware matching, `Up`/`Down` selects, `Space` toggles, `Enter`/`Esc` saves)
+   - `Speakers` (filterable multi-select checklist popup populated from loaded `Person::name` values):
+     - Type to search with `deunicode`-aware matching
+     - `Up`/`Down` selects
+     - `Space` toggles
+     - `Enter`/`Esc` saves
    - `URL` (text input)
    - `Permalink` (text input)
-   - `Notes` (multi-line text editor; `Enter` inserts newline, `Ctrl+S` saves & closes, `Esc` opens Unsaved confirmation popup)
+   - `Notes` (multi-line text editor):
+     - `Enter` inserts newline
+     - `Ctrl+S` saves & closes
+     - `Esc` opens Unsaved confirmation popup
 3. **Task Checklist Section**:
    - Lists each task from `<cm>/events.toml` in configured order:
      - Completed (`task` in `done_tasks`): `[x] <task>` (styled green/dim).
@@ -163,8 +170,23 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
 Opened by pressing `a` in `EventsView`.
 
 #### Defaults & Behavior
-- Initialized with `title: ""`, `date: None`, `speakers: []`, `url: None`, `permalink: None`, `notes: None`, `done_tasks: []`.
+- Initialized with:
+  - `title: ""`
+  - `date: None`
+  - `speakers: []`
+  - `url: None`
+  - `permalink: None`
+  - `notes: None`
+  - `done_tasks: []`
 - Includes an editable `Filename` field auto-derived from `title` (unless manually edited).
 - Reuses the same field editors and checklist toggling as `EventDetailView`.
-- Saving (`Ctrl+S` or `Save` action) validates `filename` (`^[a-z0-9-]+\.yaml$`, not `skeleton.yaml`, does not already exist in `<cm>/events/`), validates all fields (`title`, `date`, `speakers`, `done_tasks`), creates `<cm>/events/` if needed, writes the YAML file, and transitions to `EventDetailView` (or `EventsView`).
-- Pressing `Esc` opens the **Unsaved New Event** confirmation popup (**Save before closing**, **Keep editing**, **Forget about it**).
+- Saving (`Ctrl+S` or `Save` action):
+  - Validates `filename` (`^[a-z0-9-]+\.yaml$`, not `skeleton.yaml`, does not already exist in `<cm>/events/`)
+  - Validates all fields (`title`, `date`, `speakers`, `done_tasks`)
+  - Creates `<cm>/events/` if needed
+  - Writes the YAML file
+  - Transitions to `EventDetailView` (or `EventsView`)
+- Pressing `Esc` opens the **Unsaved New Event** confirmation popup:
+  - **Save before closing**
+  - **Keep editing**
+  - **Forget about it**

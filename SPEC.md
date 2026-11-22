@@ -2,13 +2,18 @@
 
 ## Overview
 
-`crm` is a command-line Customer Relationship Management (CRM) tool written in Rust. It reads YAML data files for people and companies from a local directory configured via `~/.crm.toml`, validates their structure and dates, and provides CLI options to list upcoming/overdue TODO items and company-hosted meetups.
+`crm` is a command-line Customer Relationship Management (CRM) tool written in Rust:
+- Reads YAML data files for people and companies from a local directory configured via `~/.crm.toml`
+- Validates file schemas, locations, languages, technologies, and dates
+- Provides CLI options to list upcoming/overdue TODO items and company-hosted meetups
 
 ---
 
 ## Configuration
 
-The application reads its root configuration from `~/.crm.toml` (resolved via `directories::BaseDirs`), which specifies only the `cm` directory path (`RootConfig`). All other application settings (`[tui]`, `[locations]`, `[people]`) are read from `<cm>/config.toml` (`Config`). Skeleton files are provided in [crm.toml.example](crm.toml.example) and [config.toml.example](config.toml.example).
+Configuration is split into two TOML files:
+- `~/.crm.toml` (resolved via `directories::BaseDirs`): specifies only the `cm` directory path (`RootConfig`; skeleton in [crm.toml.example](crm.toml.example)).
+- `<cm>/config.toml`: specifies `[tui]`, `[locations]`, and `[people]` (`Config`; skeleton in [config.toml.example](config.toml.example)).
 
 ### Root Configuration (`~/.crm.toml` / `RootConfig`)
 
@@ -150,9 +155,36 @@ Represents an organization or company in the CRM.
 
 All enums are deserialized strictly from their variant names unless renamed via `#[serde(rename = "...")]`.
 
-- **`Relationship`**: `Client`, `Family`, `Friend`, `Hosting`, `Organizer`, `Speaker`, `Sponsor`, `Student`
-- **`Status`**: `Active`, `Bad`, `Dormant`, `Scheduled`, `Waiting`
-- **`Channel`**: `Conference`, `Course`, `Email`, `Facebook`, `LinkedIn`, `Meeting`, `Meetup`, `Other`, `Phone`, `Teams`, `Telegram`, `Twitter`, `Zoom`, `WhatsApp`
+- **`Relationship`**:
+  - `Client`
+  - `Family`
+  - `Friend`
+  - `Hosting`
+  - `Organizer`
+  - `Speaker`
+  - `Sponsor`
+  - `Student`
+- **`Status`**:
+  - `Active`
+  - `Bad`
+  - `Dormant`
+  - `Scheduled`
+  - `Waiting`
+- **`Channel`**:
+  - `Conference`
+  - `Course`
+  - `Email`
+  - `Facebook`
+  - `LinkedIn`
+  - `Meeting`
+  - `Meetup`
+  - `Other`
+  - `Phone`
+  - `Teams`
+  - `Telegram`
+  - `Twitter`
+  - `Zoom`
+  - `WhatsApp`
 
 *(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages` and `technologies` values are configured under `[people]` in `<cm>/config.toml`.)*
 
@@ -220,7 +252,9 @@ When `--meetups` is passed:
 ### Behavior of `--todo <N>`
 When `--todo <N>` is passed:
 1. Computes `end_date = Local::now() + Duration::days(N as i64)` (prints `end_date` to stderr via `dbg!`) and formats its date as `YYYY.MM.DD`.
-2. Collects all `(Todo, person.name)` pairs across all loaded people, plus each person's next upcoming `birthday` occurrence on or after today (as a `"Birthday (turning <age>)"` item).
+2. Collects items across all loaded people:
+   - All `(Todo, person.name)` pairs
+   - Each person's next upcoming `birthday` occurrence on or after today (as `"Birthday (turning <age>)"`, or `"Birthday"` when birth year is omitted)
 3. Sorts the items in ascending order by `todo.date` (lexicographical string comparison).
 4. Prints a header:
    ```text
