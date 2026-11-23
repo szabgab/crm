@@ -232,12 +232,12 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
     - `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs)
     - `Date` (`YYYY.MM.DD`)
     - `How` (`Channel`)
-    - `Text`
+    - `Text` (powered by `tui-textarea::TextArea`)
   - Keybindings & editing:
-    - In `Text`, `Enter` inserts a newline
+    - In `Text`, `Enter` inserts a newline and `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines
     - `Ctrl+S` saves & closes from any field
     - `Esc` closes immediately if no changes were made, or opens the **Unsaved Item** confirmation popup (**Save before closing**, **Keep editing**, **Forget about it**) if modified
-    - Active `Date` or `Text` field shows a `|` cursor marker with `Left`/`Right`/`Home`/`End`/`Delete`/`Backspace` editing
+    - Active `Date` field shows a `|` cursor marker with `Left`/`Right`/`Home`/`End`/`Delete`/`Backspace` editing
     - `Tab` / `Shift+Tab` cycles fields (`Status` → `Date` → `How` → `Text`)
     - On `Status`, `Up`/`Down`/`Left`/`Right`/`Space` (or `t`/`d`) toggles between `TODO` and `DONE`; saving with `DONE` stores the item in `person.events` (moving it from `person.todo` if it was a TODO)
 

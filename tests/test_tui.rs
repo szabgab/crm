@@ -2006,10 +2006,10 @@ fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
 
     type_str(&mut app, "Done via status");
     let modal_text_cursor = render_to_string(&mut app);
-    assert!(modal_text_cursor.contains("Done via status|"));
+    assert!(modal_text_cursor.contains("Done via status"));
     app.handle_key_event(key(KeyCode::Home));
     let modal_text_home = render_to_string(&mut app);
-    assert!(modal_text_home.contains("|Done via status"));
+    assert!(modal_text_home.contains("Done via status"));
     app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Down)); // Select Conference
@@ -2372,7 +2372,12 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("Line one"));
     assert!(rendered.contains("Line two"));
-    assert!(rendered.contains("Line three|"));
+    assert!(rendered.contains("Line three"));
+
+    // Up moves to "Line two" so we can edit it directly
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::End));
+    type_str(&mut app, "!");
 
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Down)); // Select Conference
@@ -2384,7 +2389,7 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
     assert!(alice
         .todo
         .iter()
-        .any(|t| t.text == "Line one\nLine two\nLine three"));
+        .any(|t| t.text == "Line one\nLine two!\nLine three"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

@@ -157,8 +157,7 @@ pub enum EditModal {
         date: String,
         date_cursor: usize,
         how: Option<Channel>,
-        text: String,
-        text_cursor: usize,
+        text_area: Box<TextArea<'static>>,
         initial_item_status: ItemKind,
         initial_date: String,
         initial_how: Option<Channel>,
@@ -275,7 +274,14 @@ impl EditModal {
         is_new: bool,
     ) -> Self {
         let date_cursor = date.chars().count();
-        let text_cursor = text.chars().count();
+        let lines: Vec<String> = if text.is_empty() {
+            vec![String::new()]
+        } else {
+            text.split('\n').map(String::from).collect()
+        };
+        let mut text_area = TextArea::new(lines);
+        text_area.move_cursor(CursorMove::Bottom);
+        text_area.move_cursor(CursorMove::End);
         Self::ItemEditor {
             kind,
             index,
@@ -284,8 +290,7 @@ impl EditModal {
             date: date.clone(),
             date_cursor,
             how,
-            text: text.clone(),
-            text_cursor,
+            text_area: Box::new(text_area),
             initial_item_status: item_status,
             initial_date: date,
             initial_how: how,
@@ -1722,8 +1727,7 @@ impl App {
                         date,
                         date_cursor,
                         how,
-                        text,
-                        text_cursor,
+                        text_area,
                         initial_item_status,
                         initial_date,
                         initial_how,
@@ -1748,11 +1752,8 @@ impl App {
                                 ItemField::Text => ItemField::How,
                             };
                         }
-                        KeyCode::Enter if *field == ItemField::Text => {
-                            insert_char_at(text, *text_cursor, '\n');
-                            *text_cursor += 1;
-                        }
                         KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            let text_val = text_area.lines().join("\n");
                             match validate_and_apply_item_editor(
                                 &mut st.draft,
                                 *kind,
@@ -1760,7 +1761,7 @@ impl App {
                                 *item_status,
                                 date,
                                 *how,
-                                text,
+                                &text_val,
                                 *is_new,
                             ) {
                                 Ok(()) => action = ModalAction::Commit,
@@ -1774,7 +1775,7 @@ impl App {
                             let unchanged = *item_status == *initial_item_status
                                 && date == initial_date
                                 && *how == *initial_how
-                                && text == initial_text;
+                                && text_area.lines().join("\n") == *initial_text;
                             if unchanged {
                                 action =
                                     ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
@@ -1824,17 +1825,20 @@ impl App {
                                 *how = Some(*ch);
                             }
                         }
+                        _ if *field == ItemField::Text => {
+                            text_area.input(key);
+                        }
                         KeyCode::Left
                         | KeyCode::Right
                         | KeyCode::Home
                         | KeyCode::End
                         | KeyCode::Backspace
                         | KeyCode::Delete
-                        | KeyCode::Char(_) => match field {
-                            ItemField::Date => apply_text_edit_key(date, date_cursor, key.code),
-                            ItemField::Text => apply_text_edit_key(text, text_cursor, key.code),
-                            ItemField::Status | ItemField::How => {}
-                        },
+                        | KeyCode::Char(_)
+                            if *field == ItemField::Date =>
+                        {
+                            apply_text_edit_key(date, date_cursor, key.code);
+                        }
                         _ => {}
                     },
                     EditModal::ConfirmDelete { kind, index } => match key.code {
@@ -1935,12 +1939,13 @@ impl App {
                             item_status,
                             date,
                             how,
-                            text,
+                            text_area,
                             had_validation_error,
                             is_new,
                             ..
                         } = &mut *item_modal
                         {
+                            let text_val = text_area.lines().join("\n");
                             let res = validate_and_apply_item_editor(
                                 &mut st.draft,
                                 *kind,
@@ -1948,7 +1953,7 @@ impl App {
                                 *item_status,
                                 date,
                                 *how,
-                                text,
+                                &text_val,
                                 *is_new,
                             );
                             if res.is_err() {
@@ -3093,8 +3098,7 @@ fn draw_edit_modal(
             date,
             date_cursor,
             how,
-            text,
-            text_cursor,
+            text_area,
             ..
         } => {
             let status_prefix = if *field == ItemField::Status {
@@ -3123,40 +3127,51 @@ fn draw_edit_modal(
             } else {
                 date.clone()
             };
-            let text_display = if *field == ItemField::Text {
-                insert_cursor_marker(text, *text_cursor)
-            } else {
-                text.clone()
-            };
 
-            let mut lines = vec![
+            let outer_block = Block::default()
+                .borders(Borders::ALL)
+                .title(" Edit Item ")
+                .border_style(Style::default().fg(Color::Yellow));
+            let inner = outer_block.inner(popup);
+            frame.render_widget(outer_block, popup);
+
+            let chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(3),
+                    Constraint::Min(3),
+                    Constraint::Length(1),
+                ])
+                .split(inner);
+
+            let meta_lines = vec![
                 Line::from(format!("{status_prefix}Status (↑/↓/Space): {status_str}")),
                 Line::from(format!("{date_prefix}Date (YYYY.MM.DD) : {date_display}")),
                 Line::from(format!("{how_prefix}How (↑/↓ or char) : {how_str}")),
             ];
-            for (i, line) in text_display.split('\n').enumerate() {
-                if i == 0 {
-                    lines.push(Line::from(format!(
-                        "{text_prefix}Text              : {line}"
-                    )));
-                } else {
-                    lines.push(Line::from(format!("                      {line}")));
-                }
-            }
-            lines.push(Line::from(""));
-            lines.push(Line::from(Span::styled(
-                "Tab: Next | Enter (Text): Newline | Ctrl+S: Save | Esc: Options",
-                Style::default().fg(Color::DarkGray),
-            )));
-            let p = Paragraph::new(lines)
-                .block(
-                    Block::default()
-                        .borders(Borders::ALL)
-                        .title(" Edit Item ")
-                        .border_style(Style::default().fg(Color::Yellow)),
-                )
-                .wrap(Wrap { trim: false });
-            frame.render_widget(p, popup);
+            frame.render_widget(Paragraph::new(meta_lines), chunks[0]);
+
+            let mut ta = (**text_area).clone();
+            let text_border_style = if *field == ItemField::Text {
+                Style::default().fg(Color::Yellow)
+            } else {
+                Style::default().fg(Color::DarkGray)
+            };
+            ta.set_block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!("{text_prefix}Text"))
+                    .border_style(text_border_style),
+            );
+            frame.render_widget(&ta, chunks[1]);
+
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    "Tab: Next | Enter (Text): Newline | Up/Down (Text): Move lines | Ctrl+S: Save | Esc: Options",
+                    Style::default().fg(Color::DarkGray),
+                ))),
+                chunks[2],
+            );
         }
         EditModal::ConfirmDelete { kind, .. } => {
             let kind_name = match kind {
