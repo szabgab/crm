@@ -2079,7 +2079,6 @@ impl App {
                     st.clamp_focus();
                 }
                 self.error_message = None;
-                self.status_message = Some("Saved changes to YAML.".to_string());
             }
             Err(err) => {
                 self.error_message = Some(format!(
@@ -2142,7 +2141,6 @@ impl App {
                             self.people[idx] = st.draft.clone();
                         }
                         self.error_message = None;
-                        self.status_message = Some("Saved changes to YAML.".to_string());
                     }
                     Err(err) => {
                         self.error_message = Some(format!("Cannot save: {err}"));

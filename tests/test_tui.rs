@@ -1556,18 +1556,16 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
 
     // Ctrl+S valid save
     app.handle_key_event(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
-    assert_eq!(
-        app.status_message.as_deref(),
-        Some("Saved changes to YAML.")
-    );
+    assert!(app.error_message.is_none());
+    assert!(app.status_message.is_none());
     let saved_footer = render_to_string(&mut app);
-    assert!(saved_footer.contains("Saved changes to YAML."));
+    assert!(!saved_footer.contains("Saved changes to YAML."));
+    assert!(saved_footer.contains("↑/↓: Navigate"));
 
-    // Pressing a navigation key clears the status message and restores key hints
+    // Pressing a navigation key keeps key hints visible
     app.handle_key_event(key(KeyCode::Down));
     assert!(app.status_message.is_none());
     let hints_footer = render_to_string(&mut app);
-    assert!(!hints_footer.contains("Saved changes to YAML."));
     assert!(hints_footer.contains("↑/↓: Navigate"));
 
     // Ctrl+S invalid save (empty name)

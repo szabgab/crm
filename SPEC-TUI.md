@@ -196,7 +196,7 @@ The full-screen view is divided into navigable sections:
    - `Todo` dates are color-coded the same way as the main list (red if overdue, green if due today, blue if in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
 5. **Footer / Status Bar**:
-   - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Saved changes to YAML.`, cleared on the next key press), and context-sensitive keybindings.
+   - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Item deleted and saved.`, cleared on the next key press), and context-sensitive keybindings.
    - Errors (including unmapped/invalid key presses in non-input views) are displayed in a centered **Error** popup window in the middle of the screen and dismissed with `Esc`.
 
 ### Navigation & Editing Behavior
