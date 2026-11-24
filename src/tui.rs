@@ -2606,21 +2606,15 @@ impl App {
                     Cell::from(r.how.clone()),
                     Cell::from(highlight_matches(&r.text, &self.search_query)),
                 ]);
-                match (r.is_future, is_selected) {
-                    (true, true) => row.style(
-                        Style::default()
-                            .bg(Color::DarkGray)
-                            .fg(Color::Blue)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                    (true, false) => row.style(Style::default().fg(Color::Blue)),
-                    (false, true) => row.style(
+                if is_selected {
+                    row.style(
                         Style::default()
                             .bg(Color::DarkGray)
                             .fg(Color::White)
                             .add_modifier(Modifier::BOLD),
-                    ),
-                    (false, false) => row,
+                    )
+                } else {
+                    row
                 }
             })
             .collect();

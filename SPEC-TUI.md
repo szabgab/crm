@@ -92,7 +92,7 @@ stateDiagram-v2
 - Row color coding relative to today's local date:
   - **Overdue** (`todo.date < today`): `Date` cell highlighted in bold red.
   - **Due today** (`todo.date == today`): `Date` cell highlighted in green.
-  - **Future** (`todo.date > today`): Entire item row colored **blue**.
+  - **Future** (`todo.date > today`): `Date` cell highlighted in blue.
   - **Selected row**: Highlighted with a `DarkGray` background so red, green, blue, and yellow search highlights remain readable.
 - When a search query is active (`/`), search runs across both TODO rows and people without TODO items, filtering case-insensitively (with ASCII letters also matching characters that transliterate to them via `deunicode`) where the query matches any of:
   - `person.name`
