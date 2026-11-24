@@ -208,7 +208,7 @@ impl Channel {
 #[serde(deny_unknown_fields)]
 pub struct Event {
     pub date: String,
-    pub how: Option<Channel>,
+    pub how: Channel,
     pub text: String,
 }
 
@@ -216,7 +216,7 @@ pub struct Event {
 #[serde(deny_unknown_fields)]
 pub struct Todo {
     pub date: String,
-    pub how: Option<Channel>,
+    pub how: Channel,
     pub text: String,
 }
 
@@ -318,30 +318,8 @@ pub fn validate_person_filename(filename: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn collect_missing_how_warnings(people: &[Person]) -> Vec<String> {
-    let mut sorted_people: Vec<&Person> = people.iter().collect();
-    sorted_people.sort_by(|a, b| a.filename.cmp(&b.filename));
-
-    let mut warnings = Vec::new();
-    for person in sorted_people {
-        for event in &person.events {
-            if event.how.is_none() {
-                warnings.push(format!(
-                    "WARNING: missing 'how' in event ({}) for '{}' ({}): {}",
-                    event.date, person.name, person.filename, event.text
-                ));
-            }
-        }
-        for todo in &person.todo {
-            if todo.how.is_none() {
-                warnings.push(format!(
-                    "WARNING: missing 'how' in todo ({}) for '{}' ({}): {}",
-                    todo.date, person.name, person.filename, todo.text
-                ));
-            }
-        }
-    }
-    warnings
+pub fn collect_missing_how_warnings(_people: &[Person]) -> Vec<String> {
+    Vec::new()
 }
 
 fn validate_in_list(
@@ -629,15 +607,6 @@ pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
 
         if LIST_PERSON_KEYS.contains(&current_top_key) {
             out.push_str("  ");
-        }
-        if matches!(current_top_key, "events" | "todo") {
-            if let Some(prefix) = line.strip_suffix("how: null") {
-                if prefix.chars().all(|c| c == ' ' || c == '-') {
-                    out.push_str(prefix);
-                    out.push_str("how:\n");
-                    continue;
-                }
-            }
         }
         out.push_str(line);
         out.push('\n');

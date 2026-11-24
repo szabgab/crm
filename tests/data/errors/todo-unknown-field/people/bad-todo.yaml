@@ -6,6 +6,7 @@ technologies:
 status: Active
 todo:
   - date: "2026.12.01"
+    how: Email
     text: Follow up
     priority: High
 events: []

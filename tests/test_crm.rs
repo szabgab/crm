@@ -60,17 +60,17 @@ fn test_read_valid_people() {
     assert_eq!(alice.languages, vec!["English", "Spanish"]);
     assert_eq!(alice.todo.len(), 2);
     assert_eq!(alice.todo[0].date, "2026.11.10");
-    assert!(alice.todo[0].how.is_none());
+    assert!(matches!(alice.todo[0].how, Channel::Email));
     assert_eq!(alice.todo[0].text, "Send invoice");
     assert_eq!(alice.todo[1].date, "2026.11.20");
-    assert!(matches!(alice.todo[1].how, Some(Channel::Email)));
+    assert!(matches!(alice.todo[1].how, Channel::Email));
     assert_eq!(alice.todo[1].text, "Follow up on Rust workshop proposal");
     assert_eq!(alice.events.len(), 2);
     assert_eq!(alice.events[0].date, "2026.09.01");
-    assert!(matches!(alice.events[0].how, Some(Channel::Conference)));
+    assert!(matches!(alice.events[0].how, Channel::Conference));
     assert_eq!(alice.events[0].text, "Met at RustConf");
     assert_eq!(alice.events[1].date, "2026.10.15");
-    assert!(matches!(alice.events[1].how, Some(Channel::Zoom)));
+    assert!(matches!(alice.events[1].how, Channel::Zoom));
     assert_eq!(alice.events[1].text, "Discussed Q4 training requirements");
     assert_eq!(
         alice.comment.as_deref(),
@@ -115,9 +115,9 @@ fn test_read_valid_people() {
     assert!(matches!(charlie.status, Status::Scheduled));
     assert_eq!(charlie.languages.len(), 3);
     assert_eq!(charlie.todo.len(), 1);
-    assert!(matches!(charlie.todo[0].how, Some(Channel::LinkedIn)));
+    assert!(matches!(charlie.todo[0].how, Channel::LinkedIn));
     assert_eq!(charlie.events.len(), 1);
-    assert!(matches!(charlie.events[0].how, Some(Channel::Meetup)));
+    assert!(matches!(charlie.events[0].how, Channel::Meetup));
 }
 
 #[test]
@@ -446,18 +446,30 @@ todo:
     )
     .expect("write .crm.toml");
 
-    // Verify collect_missing_how_warnings directly (and `how: Other` parses cleanly)
-    let people = read_people(cm_dir.to_str().unwrap()).expect("read people");
-    assert_eq!(people[0].events[0].how, Some(Channel::Other));
-    assert_eq!(Channel::Other.as_str(), "Other");
-    let warnings = crm::collect_missing_how_warnings(&people);
-    assert_eq!(warnings.len(), 2);
-    assert!(warnings[0].contains("missing 'how' in event (2026.10.10)"));
-    assert!(warnings[0].contains("Event missing channel"));
-    assert!(warnings[1].contains("missing 'how' in todo (2026.11.10)"));
-    assert!(warnings[1].contains("Todo missing channel"));
+    // Missing `how` is now rejected on load
+    assert!(read_people(cm_dir.to_str().unwrap()).is_err());
 
-    // Verify running `crm --warn` exits 0 and prints only the 2 missing-`how` warnings to stderr
+    let valid_yaml = r#"name: Warn Person
+country: USA
+linkedin: https://www.linkedin.com/in/warnperson
+technologies:
+  - Rust
+status: Active
+events:
+  - date: "2026.10.01"
+    how: Other
+    text: Event with channel
+todo:
+  - date: "2026.11.20"
+    how: Zoom
+    text: Todo with channel
+"#;
+    fs::write(cm_dir.join("people/warn-person.yaml"), valid_yaml).expect("write valid person");
+    let people = read_people(cm_dir.to_str().unwrap()).expect("read people");
+    assert_eq!(people[0].events[0].how, Channel::Other);
+    assert_eq!(Channel::Other.as_str(), "Other");
+    assert!(crm::collect_missing_how_warnings(&people).is_empty());
+
     let output = Command::new(bin)
         .env("HOME", &home)
         .arg("--warn")
@@ -468,17 +480,7 @@ todo:
         "Expected success, stderr: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("Event missing channel"), "stderr: {stderr}");
-    assert!(stderr.contains("Todo missing channel"), "stderr: {stderr}");
-    assert!(
-        !stderr.contains("Event with channel"),
-        "unexpected warning for event with `how`: {stderr}"
-    );
-    assert!(
-        !stderr.contains("Todo with channel"),
-        "unexpected warning for todo with `how`: {stderr}"
-    );
+    assert!(String::from_utf8_lossy(&output.stderr).is_empty());
 
     let _ = fs::remove_dir_all(&home);
 }

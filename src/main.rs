@@ -156,33 +156,30 @@ fn show_todo(args: Cli, people: Vec<crm::Person>) {
         let end_date = now + chrono::Duration::days(todo_days as i64);
         dbg!(end_date);
         let end_date_str = &end_date.date_naive().to_string().replace("-", ".");
-        let mut todos = vec![];
+        let mut todos: Vec<(String, String, String)> = vec![];
         println!("TODO items due in the next {} days:", todo_days);
         println!("-----------------------------------");
         let today = now.date_naive();
         for person in people {
             for event in person.todo {
-                todos.push((event, person.name.clone()));
+                todos.push((event.date, person.name.clone(), event.text));
             }
             if let Some(ref birthday) = person.birthday {
                 if let Some((bday_date, turning_age)) = crm::next_birthday_info(birthday, today) {
                     todos.push((
-                        crm::Todo {
-                            date: bday_date,
-                            how: None,
-                            text: crm::format_birthday_task(turning_age),
-                        },
+                        bday_date,
                         person.name.clone(),
+                        crm::format_birthday_task(turning_age),
                     ));
                 }
             }
         }
-        todos.sort_by(|a, b| a.0.date.cmp(&b.0.date));
-        for todo in todos {
-            if todo.0.date.cmp(end_date_str) == std::cmp::Ordering::Greater {
+        todos.sort_by(|a, b| a.0.cmp(&b.0));
+        for (date, name, text) in todos {
+            if date.cmp(end_date_str) == std::cmp::Ordering::Greater {
                 break;
             }
-            println!("{} {:15} {}", todo.0.date, todo.1, todo.0.text);
+            println!("{} {:15} {}", date, name, text);
         }
     }
 }

@@ -249,7 +249,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
-   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and for newly added items `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not saved (`Enter` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
+   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not saved (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
 2. **Error Handling**:
    - If validation or saving fails, the TUI displays a centered **Error** popup window in the middle of the screen; pressing `Esc` dismisses the error popup (and pressing `Esc` again in Edit Mode reverts the invalid edit).
 3. **Persistence**:
@@ -299,7 +299,7 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
 3. **Include Empty & Optional Fields**:
    - All fields are always written to the YAML file so every saved `Person` file has the complete schema.
-   - `None` optional fields are written with an empty value after the colon (e.g., `home:`, `title:`, `how:`) rather than `null`, while empty list fields (`technologies`, `languages`, `events`, `todo`) are written as `[]`.
+   - `None` optional fields are written with an empty value after the colon (e.g., `home:`, `title:`) rather than `null`, while empty list fields (`technologies`, `languages`, `events`, `todo`) are written as `[]`.
 4. **Hard-Coded Field Order**:
    - Saved `Person` YAML files emit top-level keys in the following fixed order (matching `Person`'s struct field order in `src/lib.rs`):
      - `name`

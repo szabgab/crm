@@ -801,10 +801,7 @@ impl App {
                     person_name: person.name.clone(),
                     company: company_str.to_string(),
                     country: country_str.to_string(),
-                    how: todo
-                        .how
-                        .map(|h| h.as_str().to_string())
-                        .unwrap_or_else(|| "-".to_string()),
+                    how: todo.how.as_str().to_string(),
                     text: todo.text.clone(),
                     is_overdue,
                     is_future,
@@ -1264,7 +1261,7 @@ impl App {
                     let index = st.draft.todo.len();
                     st.draft.todo.push(Todo {
                         date: today_str.clone(),
-                        how: None,
+                        how: Channel::Other,
                         text: String::new(),
                     });
                     st.focus_item(DetailItem::Todo(index));
@@ -1283,7 +1280,7 @@ impl App {
                     let index = st.draft.events.len();
                     st.draft.events.push(Event {
                         date: today_str.clone(),
-                        how: None,
+                        how: Channel::Other,
                         text: String::new(),
                     });
                     st.focus_item(DetailItem::Event(index));
@@ -1322,7 +1319,7 @@ impl App {
                 index,
                 ItemKind::Event,
                 todo.date,
-                todo.how,
+                Some(todo.how),
                 todo.text,
                 snapshot,
                 false,
@@ -1504,7 +1501,7 @@ impl App {
                             idx,
                             ItemKind::Todo,
                             todo.date.clone(),
-                            todo.how,
+                            Some(todo.how),
                             todo.text.clone(),
                             snapshot,
                             false,
@@ -1520,7 +1517,7 @@ impl App {
                             idx,
                             ItemKind::Event,
                             ev.date.clone(),
-                            ev.how,
+                            Some(ev.how),
                             ev.text.clone(),
                             snapshot,
                             false,
@@ -2877,7 +2874,7 @@ fn build_detail_list_item(
     match item {
         DetailItem::Todo(idx) => {
             let t = &p.todo[idx];
-            let how = t.how.map(|h| h.as_str()).unwrap_or("-");
+            let how = t.how.as_str();
             let prefix_len = format!("  [TODO] {} ({}) ", t.date, how).chars().count();
             let avail = inner_width.saturating_sub(prefix_len).max(1);
             let wrapped = wrap_text_lines(&t.text, avail);
@@ -2899,7 +2896,7 @@ fn build_detail_list_item(
         }
         DetailItem::Event(idx) => {
             let e = &p.events[idx];
-            let how = e.how.map(|h| h.as_str()).unwrap_or("-");
+            let how = e.how.as_str();
             let prefix = format!("  [EVENT] {} ({}) ", e.date, how);
             let prefix_len = prefix.chars().count();
             let avail = inner_width.saturating_sub(prefix_len).max(1);
@@ -3611,7 +3608,7 @@ fn validate_and_apply_item_editor(
     date: &str,
     how: Option<Channel>,
     text: &str,
-    is_new: bool,
+    _is_new: bool,
 ) -> Result<(), String> {
     const MIN_ITEM_VISIBLE_CHARS: usize = 5;
     let visible = text.chars().filter(|c| !c.is_whitespace()).count();
@@ -3620,10 +3617,10 @@ fn validate_and_apply_item_editor(
             "Text must have at least {MIN_ITEM_VISIBLE_CHARS} visible characters (press Esc to cancel)"
         ));
     }
-    if is_new && how.is_none() {
+    let Some(channel) = how else {
         return Err("Please select a channel for 'How' (press Esc to cancel)".to_string());
-    }
-    apply_item_editor(person, kind, index, target_kind, date, how, text);
+    };
+    apply_item_editor(person, kind, index, target_kind, date, channel, text);
     Ok(())
 }
 
@@ -3633,7 +3630,7 @@ fn apply_item_editor(
     index: usize,
     target_kind: ItemKind,
     date: &str,
-    how: Option<Channel>,
+    how: Channel,
     text: &str,
 ) {
     let trimmed_date = date.trim().to_string();

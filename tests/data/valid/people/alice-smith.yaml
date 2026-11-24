@@ -23,6 +23,7 @@ languages:
   - Spanish
 todo:
   - date: "2026.11.10"
+    how: Email
     text: Send invoice
   - date: "2026.11.20"
     how: Email

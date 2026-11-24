@@ -121,13 +121,13 @@ Represents an individual contact in the CRM.
 #### `Event` Structure
 Represents a past interaction with a person.
 - `date` (`String`, required): Date of the event in `YYYY.MM.DD` format (`%Y.%m.%d`). Must not be in the future relative to the current local date.
-- `how` (`Option<Channel>`, optional): Communication channel used.
+- `how` (`Channel`, required): Communication channel used.
 - `text` (`String`, required): Description of the interaction.
 
 #### `Todo` Structure
 Represents an action item or follow-up associated with a person.
 - `date` (`String`, required): Due date in `YYYY.MM.DD` format (`%Y.%m.%d`). Overdue dates (in the past) are permitted.
-- `how` (`Option<Channel>`, optional): Planned communication channel.
+- `how` (`Channel`, required): Planned communication channel.
 - `text` (`String`, required): Description of the task.
 
 ---

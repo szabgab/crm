@@ -9,5 +9,6 @@ todo:
     how: Email
     text: Later todo first
   - date: "2026.11.10"
+    how: Email
     text: Earlier todo second
 events: []
