@@ -1574,25 +1574,28 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         }
     }
 
-    // Ctrl+S valid save
+    // Ctrl+S valid save -> saves and exits to TodoList
     app.handle_key_event(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
     assert!(app.error_message.is_none());
     assert!(app.status_message.is_none());
+    assert!(matches!(app.screen, Screen::TodoList));
     let saved_footer = render_to_string(&mut app);
     assert!(!saved_footer.contains("Saved changes to YAML."));
-    assert!(saved_footer.contains("↑/↓: Navigate"));
 
-    // Pressing a navigation key keeps key hints visible
+    // Re-open PersonDetail, then test navigation key hints and Ctrl+S invalid save (empty name)
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
     app.handle_key_event(key(KeyCode::Down));
     assert!(app.status_message.is_none());
     let hints_footer = render_to_string(&mut app);
     assert!(hints_footer.contains("↑/↓: Navigate"));
 
-    // Ctrl+S invalid save (empty name)
+    // Ctrl+S invalid save (empty name) -> stays on PersonDetail with error popup
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.draft.name = String::new();
     }
     app.handle_key_event(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
     assert!(app
         .error_message
         .as_deref()

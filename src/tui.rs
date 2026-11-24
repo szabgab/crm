@@ -1999,13 +1999,6 @@ impl App {
                     }
                 } else {
                     self.save_current_screen();
-                    if self.error_message.is_none()
-                        && matches!(self.screen, Screen::PersonDetail(_))
-                    {
-                        self.status_message = None;
-                        self.screen = Screen::TodoList;
-                        self.normalize_table_selection();
-                    }
                 }
             }
             ModalAction::KeepEditing => {
@@ -2141,6 +2134,9 @@ impl App {
                             self.people[idx] = st.draft.clone();
                         }
                         self.error_message = None;
+                        self.status_message = None;
+                        self.screen = Screen::TodoList;
+                        self.normalize_table_selection();
                     }
                     Err(err) => {
                         self.error_message = Some(format!("Cannot save: {err}"));

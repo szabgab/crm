@@ -213,6 +213,7 @@ The full-screen view is divided into navigable sections:
 | `d` | Delete the currently focused `Todo` or `Event` item from the draft (with `y/n` confirmation). |
 | `x` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` keeping its `date`, `how`, and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and updates the draft when leaving Edit Mode. |
 | `p` | Open the **Postpone TODO** popup for the focused `Todo` item, shifting its date to `max(today, todo.date) + N days`, re-sorting, and saving immediately. |
+| `Ctrl+S` | Validate and save changes to the `.yaml` file, then return to `TodoListView` (stays on `PersonDetailView` with an error popup if validation/saving fails). |
 | `Esc` / `<` | If there are unsaved changes, opens an **Unsaved Person** confirmation popup (**Save before closing** (`s`), **Keep editing** (`Esc`), **Forget about it** (`f`)); if unchanged, returns immediately to `TodoListView`. |
 
 #### Edit Mode & Input Widgets
@@ -255,7 +256,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
 3. **Persistence**:
    - Changes to an existing `Person` are **not** auto-saved on each field edit.
    - When leaving `PersonDetailView` (`Esc` or `<`), if the draft differs from the loaded `Person`, the TUI opens the **Unsaved Person** confirmation popup with **Save before closing** (`s`), **Keep editing** (`Esc`), and **Forget about it** (`f`); choosing **Save before closing** validates, serializes to YAML via `serde_yml::to_string`, and writes atomically to `person.filename` before returning to `TodoListView` (if saving fails, an error popup is shown and the user stays on `PersonDetailView`).
-   - Explicit `Ctrl+S` in `PersonDetailView` also saves the current draft to `person.filename` immediately.
+   - Explicit `Ctrl+S` in `PersonDetailView` validates, saves the current draft to `person.filename`, and returns to `TodoListView` (or stays on `PersonDetailView` with an error popup if saving fails).
 
 ---
 
