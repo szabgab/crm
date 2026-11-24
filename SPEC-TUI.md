@@ -8,7 +8,7 @@ The TUI allows users to:
 1. View all TODO items across all people (followed by people without TODO items) in an interactive table.
 2. Navigate through items using the `Up`/`Down` and `PageUp`/`PageDown` keys, and filter items via a live search bar (`/`).
 3. Press `Enter` on any item to open a full-screen **Person Detail & Edit View** with that TODO item focused.
-4. Edit any field of the `Person` record (including profile metadata, enum fields, `todo` items, and `events`), mark TODO items as completed (moving them to `events`), and automatically persist changes to the `.yaml` file when leaving edit mode.
+4. Edit any field of the `Person` record (including profile metadata, enum fields, `todo` items, and `events`), mark TODO items as completed (moving them to `events`), and persist changes to the `.yaml` file when leaving the person page (or via `Ctrl+S`).
 5. Create new person YAML files in `<cm>/people/` via an interactive form with automatic filename slug generation and validation.
 
 ---
@@ -64,9 +64,9 @@ stateDiagram-v2
     MeetupsListView --> TodoListView : t / m / Tab / Esc (return to TODOs)
     MeetupsListView --> [*] : q
     TodoListView --> PersonDetailView : Enter (open selected item's Person)
-    PersonDetailView --> TodoListView : Esc (return to list)
+    PersonDetailView --> TodoListView : Esc / < (if unchanged, or via Save/Forget prompt)
     PersonDetailView --> FieldEditMode : Enter / e (edit focused field or item)
-    FieldEditMode --> PersonDetailView : Enter / Esc (validates & saves to YAML)
+    FieldEditMode --> PersonDetailView : Enter / Esc (validates & updates draft)
     TodoListView --> NewPersonView : n (create new person file)
     NewPersonView --> TodoListView : Save / Cancel (Esc)
     TodoListView --> [*] : q
@@ -196,7 +196,7 @@ The full-screen view is divided into navigable sections:
    - `Todo` dates are color-coded the same way as the main list (red if overdue, green if due today, blue if in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
 5. **Footer / Status Bar**:
-   - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Item deleted and saved.`, cleared on the next key press), and context-sensitive keybindings.
+   - Displays mode indicator (`VIEW` vs `EDIT`), transient status messages (e.g. `Item deleted.`, cleared on the next key press), and context-sensitive keybindings.
    - Errors (including unmapped/invalid key presses in non-input views) are displayed in a centered **Error** popup window in the middle of the screen and dismissed with `Esc`.
 
 ### Navigation & Editing Behavior
@@ -210,10 +210,10 @@ The full-screen view is divided into navigable sections:
 | `Tab` / `Shift+Tab` | Jump between sections (Metadata → TODOs → Events). |
 | `Enter` / `e` | Enter **Edit Mode** for the currently focused field, `Todo`, or `Event`. |
 | `a` | Add a new item to the currently focused list section (`todo` or `events`) and immediately enter **Edit Mode** for it. |
-| `d` | Delete the currently focused `Todo` or `Event` item (with `y/n` confirmation) and save the file. |
-| `x` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` keeping its `date`, `how`, and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and saves when leaving Edit Mode. |
+| `d` | Delete the currently focused `Todo` or `Event` item from the draft (with `y/n` confirmation). |
+| `x` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` keeping its `date`, `how`, and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and updates the draft when leaving Edit Mode. |
 | `p` | Open the **Postpone TODO** popup for the focused `Todo` item, shifting its date to `max(today, todo.date) + N days`, re-sorting, and saving immediately. |
-| `Esc` / `<` | Return to `TodoListView` (re-sorting and re-filtering the main list to reflect any changes). |
+| `Esc` / `<` | If there are unsaved changes, opens an **Unsaved Person** confirmation popup (**Save before closing** (`s`), **Keep editing** (`Esc`), **Forget about it** (`f`)); if unchanged, returns immediately to `TodoListView`. |
 
 #### Edit Mode & Input Widgets
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
@@ -226,7 +226,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
   - Typing filters options; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.
 - **Multi-Value Lists** (`technologies`, `relationships`, `languages`):
   - Multi-select checklist popup of all valid variants (or configured `[people].technologies` / `[people].languages` entries).
-  - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and saves.
+  - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and updates the draft.
 - **Unified Item Editor (`Edit Item`)** (`Todo` and `Event` items):
   - Displays:
     - `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs)
@@ -241,19 +241,21 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
     - `Tab` / `Shift+Tab` cycles fields (`Status` → `Date` → `How` → `Text`)
     - On `Status`, `Up`/`Down`/`Left`/`Right`/`Space` (or `t`/`d`) toggles between `TODO` and `DONE`; saving with `DONE` stores the item in `person.events` (moving it from `person.todo` if it was a TODO)
 
-#### Save on Leaving Edit Mode
-When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`):
+#### Validation in Edit Mode & Saving on Leaving Person Page
+When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a field, `Todo`, or `Event`), the TUI validates and updates the in-memory draft without auto-saving to disk:
 1. **Validation**:
    - Required strings (`name`) must be non-empty.
    - Optional `birthday`, when set, must be a valid calendar date in `YYYY-MM-DD` or `MM-DD` format.
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
-   - When saving a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not saved (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
+   - When committing a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not committed (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
 2. **Error Handling**:
    - If validation or saving fails, the TUI displays a centered **Error** popup window in the middle of the screen; pressing `Esc` dismisses the error popup (and pressing `Esc` again in Edit Mode reverts the invalid edit).
 3. **Persistence**:
-   - If validation succeeds, the updated `Person` struct is immediately serialized to YAML via `serde_yml::to_string` and written atomically to `person.filename`.
+   - Changes to an existing `Person` are **not** auto-saved on each field edit.
+   - When leaving `PersonDetailView` (`Esc` or `<`), if the draft differs from the loaded `Person`, the TUI opens the **Unsaved Person** confirmation popup with **Save before closing** (`s`), **Keep editing** (`Esc`), and **Forget about it** (`f`); choosing **Save before closing** validates, serializes to YAML via `serde_yml::to_string`, and writes atomically to `person.filename` before returning to `TodoListView` (if saving fails, an error popup is shown and the user stays on `PersonDetailView`).
+   - Explicit `Ctrl+S` in `PersonDetailView` also saves the current draft to `person.filename` immediately.
 
 ---
 

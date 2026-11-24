@@ -378,14 +378,16 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     assert!(rendered_modal.contains("Edit Item"));
 
     type_str(&mut app, " ASAP");
-    // Save and close edit mode with Ctrl+S -> should validate and save to YAML
+    // Close edit mode with Ctrl+S -> validates and updates draft, but does NOT auto-save to YAML yet
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
-    // Reload from disk to verify persistence
-    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
-    let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
-    assert_eq!(alice.todo[first_todo_idx].text, "Send invoice ASAP");
+    let reloaded_before_leave = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice_before_leave = reloaded_before_leave
+        .iter()
+        .find(|p| p.name == "Alice Smith")
+        .unwrap();
+    assert_eq!(alice_before_leave.todo[first_todo_idx].text, "Send invoice");
 
     // Also test validation error when entering a bad date, then Esc to revert
     app.handle_key_event(key(KeyCode::Char('e')));
@@ -393,7 +395,7 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     type_str(&mut app, "bad");
-    // Press Ctrl+S to attempt saving -> validation fails
+    // Press Ctrl+S to attempt committing -> validation fails
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
     // Press Esc to dismiss error, then Esc + 'f' ("Forget about it") to revert and close edit mode
@@ -401,12 +403,28 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f')));
-    let reloaded_after_revert = read_people(tmp.to_str().unwrap()).expect("reload people");
-    let alice_after = reloaded_after_revert
-        .iter()
-        .find(|p| p.name == "Alice Smith")
-        .unwrap();
-    assert_eq!(alice_after.todo[first_todo_idx].date, "2026.11.10");
+
+    // Leave PersonDetail with Esc -> opens "Unsaved Person" popup
+    app.handle_key_event(key(KeyCode::Esc));
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Unsaved Person"));
+    assert!(popup.contains("Save before closing"));
+    assert!(popup.contains("Keep editing"));
+    assert!(popup.contains("Forget about it"));
+
+    // "Keep editing" (Down + Enter) returns to PersonDetail without saving
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+
+    // Leave PersonDetail with '<' -> "Save before closing" (s) saves changes to YAML and returns to TodoList
+    app.handle_key_event(key(KeyCode::Char('<')));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::TodoList));
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
+    assert_eq!(alice.todo[first_todo_idx].text, "Send invoice ASAP");
+    assert_eq!(alice.todo[first_todo_idx].date, "2026.11.10");
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -441,8 +459,10 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
-    // Return to TodoListView -> no more due TODOs within 1 day (only Bob Jones without TODO remains)
+    // Return to TodoListView -> prompts to save; press 's' to save and return
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::TodoList));
     assert_eq!(
         app.due_todos()
             .iter()
@@ -1578,9 +1598,12 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         .as_deref()
         .is_some_and(|m| m.contains("Cannot save:")));
 
-    // Dismiss error popup -> leave detail (revert) -> open NewPerson -> test duplicate filename error
+    // Dismiss error popup -> restore valid name -> leave detail -> open NewPerson -> test duplicate filename error
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.error_message.is_none());
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.draft.name = "Alice Smith".to_string();
+    }
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('a')));
     if let Screen::NewPerson(st) = &mut app.screen {
@@ -1766,8 +1789,9 @@ fn test_tui_edge_navigation_and_search_backspace() {
         assert!(st.edit_modal.is_none());
     }
 
-    // MeetupsList 'q' quits
+    // Leave PersonDetail -> prompts to save; press 'f' to discard and return to TodoList
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
     app.handle_key_event(key(KeyCode::Char('m')));
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
@@ -2382,6 +2406,11 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
 
+    // Leave PersonDetail to persist changes to disk (Esc -> 's' Save before closing)
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::TodoList));
+
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
     assert!(alice
@@ -2487,7 +2516,7 @@ fn test_person_birthday_edit_and_validation() {
     app.handle_key_event(key(KeyCode::Esc)); // dismiss error
     app.handle_key_event(key(KeyCode::Esc)); // cancel modal
 
-    // Valid YYYY-MM-DD birthday saves to draft and YAML
+    // Valid YYYY-MM-DD birthday updates draft (does not auto-save to YAML yet)
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "1990-05-14");
     app.handle_key_event(key(KeyCode::Enter));
@@ -2495,8 +2524,14 @@ fn test_person_birthday_edit_and_validation() {
     if let Screen::PersonDetail(st) = &app.screen {
         assert_eq!(st.draft.birthday.as_deref(), Some("1990-05-14"));
     }
+    let reloaded_before_leave = read_people(tmp.to_str().unwrap()).expect("reload people");
+    let alice_before_leave = reloaded_before_leave
+        .iter()
+        .find(|p| p.name == "Alice Smith")
+        .expect("find Alice Smith");
+    assert_eq!(alice_before_leave.birthday, None);
 
-    // Valid MM-DD birthday also saves to draft and YAML
+    // Valid MM-DD birthday also updates draft, and saves to YAML when leaving PersonDetail
     app.handle_key_event(key(KeyCode::Enter));
     for _ in 0..10 {
         app.handle_key_event(key(KeyCode::Backspace));
@@ -2507,6 +2542,13 @@ fn test_person_birthday_edit_and_validation() {
     if let Screen::PersonDetail(st) = &app.screen {
         assert_eq!(st.draft.birthday.as_deref(), Some("05-14"));
     }
+
+    // Leave PersonDetail -> prompts to save -> 's' saves to YAML
+    app.handle_key_event(key(KeyCode::Esc));
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Unsaved Person"));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::TodoList));
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded
@@ -2792,6 +2834,11 @@ fn test_tui_comment_multiline_textarea() {
         let comment = st.draft.comment.as_deref().unwrap_or("");
         assert!(comment.contains("(edited)\nSecond line"));
     }
+
+    // Leave PersonDetail to persist changes to disk (Esc -> 's' Save before closing)
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::TodoList));
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded

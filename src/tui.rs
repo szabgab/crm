@@ -1133,20 +1133,34 @@ impl App {
 
         let step = self.tui_config.effective_page_size();
         match key.code {
-            KeyCode::Esc | KeyCode::Char('<') => {
-                if let Screen::NewPerson(st) = &mut self.screen {
+            KeyCode::Esc | KeyCode::Char('<') => match &mut self.screen {
+                Screen::NewPerson(st) => {
                     st.edit_modal = Some(EditModal::confirm_close(
                         " Unsaved New Person ",
                         "New person has not been saved yet. What would you like to do?",
                         None,
                     ));
-                } else {
-                    self.error_message = None;
-                    self.status_message = None;
-                    self.screen = Screen::TodoList;
-                    self.normalize_table_selection();
                 }
-            }
+                Screen::PersonDetail(st) => {
+                    let has_changes = st
+                        .person_idx
+                        .and_then(|idx| self.people.get(idx))
+                        .is_some_and(|orig| *orig != st.draft);
+                    if has_changes {
+                        st.edit_modal = Some(EditModal::confirm_close(
+                            " Unsaved Person ",
+                            "Person changes have not been saved yet. What would you like to do?",
+                            None,
+                        ));
+                    } else {
+                        self.error_message = None;
+                        self.status_message = None;
+                        self.screen = Screen::TodoList;
+                        self.normalize_table_selection();
+                    }
+                }
+                _ => {}
+            },
             KeyCode::Down | KeyCode::Char('j') => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
                     let len = st.items().len();
@@ -1324,8 +1338,7 @@ impl App {
                 snapshot,
                 false,
             ));
-            self.status_message =
-                Some("Moved TODO to Events. Review and press Enter/Esc to save.".to_string());
+            self.status_message = Some("Moved TODO to Events.".to_string());
         }
     }
 
@@ -1895,7 +1908,7 @@ impl App {
                 self.error_message = None;
             }
             ModalAction::ConfirmDelete(kind, idx) => {
-                self.delete_item_and_save(kind, idx);
+                self.delete_item(kind, idx);
             }
             ModalAction::CancelDelete => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
@@ -1986,6 +1999,13 @@ impl App {
                     }
                 } else {
                     self.save_current_screen();
+                    if self.error_message.is_none()
+                        && matches!(self.screen, Screen::PersonDetail(_))
+                    {
+                        self.status_message = None;
+                        self.screen = Screen::TodoList;
+                        self.normalize_table_selection();
+                    }
                 }
             }
             ModalAction::KeepEditing => {
@@ -2061,20 +2081,17 @@ impl App {
             return;
         }
 
-        // Existing person: keep events/todo sorted ascending by valid date, then validate & save
-        let save_result = if let Screen::PersonDetail(st) = &mut self.screen {
+        // Existing person: keep events/todo sorted ascending by valid date, then validate (save happens when leaving the person page)
+        let validate_result = if let Screen::PersonDetail(st) = &mut self.screen {
             sort_person_items_if_valid(&mut st.draft);
-            save_person(&st.draft, self.today, &self.locations, &self.people_config)
+            validate_person(&st.draft, self.today, &self.locations, &self.people_config)
         } else {
             Ok(())
         };
 
-        match save_result {
+        match validate_result {
             Ok(()) => {
                 if let Screen::PersonDetail(st) = &mut self.screen {
-                    if let Some(idx) = st.person_idx {
-                        self.people[idx] = st.draft.clone();
-                    }
                     st.edit_modal = None;
                     st.clamp_focus();
                 }
@@ -2082,7 +2099,7 @@ impl App {
             }
             Err(err) => {
                 self.error_message = Some(format!(
-                    "Validation/save error: {err} (fix or press Esc to revert)"
+                    "Validation error: {err} (fix or press Esc to revert)"
                 ));
                 if let Screen::PersonDetail(st) = &mut self.screen {
                     if let Some(modal) = &mut st.edit_modal {
@@ -2093,10 +2110,8 @@ impl App {
         }
     }
 
-    fn delete_item_and_save(&mut self, kind: ItemKind, idx: usize) {
-        let is_existing = matches!(self.screen, Screen::PersonDetail(_));
+    fn delete_item(&mut self, kind: ItemKind, idx: usize) {
         if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            let snapshot = st.draft.clone();
             match kind {
                 ItemKind::Todo => {
                     if idx < st.draft.todo.len() {
@@ -2111,23 +2126,8 @@ impl App {
             }
             st.edit_modal = None;
             st.clamp_focus();
-
-            if is_existing {
-                match save_person(&st.draft, self.today, &self.locations, &self.people_config) {
-                    Ok(()) => {
-                        if let Some(pidx) = st.person_idx {
-                            self.people[pidx] = st.draft.clone();
-                        }
-                        self.error_message = None;
-                        self.status_message = Some("Item deleted and saved.".to_string());
-                    }
-                    Err(err) => {
-                        st.draft = snapshot;
-                        st.clamp_focus();
-                        self.error_message = Some(format!("Failed to save after delete: {err}"));
-                    }
-                }
-            }
+            self.error_message = None;
+            self.status_message = Some("Item deleted.".to_string());
         }
     }
 
