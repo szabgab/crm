@@ -2856,3 +2856,57 @@ fn test_tui_comment_multiline_textarea() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_delete_person_requires_explicit_confirmation() {
+    let tmp = make_temp_cm_dir("delete-person");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let initial_count = people.len();
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    let first_row_name = app.due_todos()[0].person_name.clone();
+    let first_row_file = app.people[app.due_todos()[0].person_idx].filename.clone();
+
+    // Pressing 'd' opens Confirm Delete Person popup
+    app.handle_key_event(key(KeyCode::Char('d')));
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Confirm Delete Person"));
+    assert!(popup.contains(&first_row_name));
+    assert!(app.delete_person_modal.is_some());
+
+    // Pressing Enter or Space has no default action (keeps popup open and does not delete)
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.delete_person_modal.is_some());
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    assert!(app.delete_person_modal.is_some());
+    assert!(std::path::Path::new(&first_row_file).exists());
+
+    // Pressing 'n' cancels without deleting
+    app.handle_key_event(key(KeyCode::Char('n')));
+    assert!(app.delete_person_modal.is_none());
+    assert_eq!(app.people.len(), initial_count);
+    assert!(std::path::Path::new(&first_row_file).exists());
+
+    // Pressing 'd' then 'y' deletes the person from memory and removes the YAML file
+    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Char('y')));
+    assert!(app.delete_person_modal.is_none());
+    assert!(app.error_message.is_none());
+    assert_eq!(app.people.len(), initial_count - 1);
+    assert!(!std::path::Path::new(&first_row_file).exists());
+    assert_eq!(
+        app.status_message.as_deref(),
+        Some(format!("Deleted {first_row_name}.").as_str())
+    );
+
+    let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
+    assert_eq!(reloaded.len(), initial_count - 1);
+    assert!(!reloaded.iter().any(|p| p.name == first_row_name));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

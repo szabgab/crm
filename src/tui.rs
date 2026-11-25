@@ -558,6 +558,12 @@ pub struct PostponeState {
 }
 
 #[derive(Debug, Clone)]
+pub struct DeletePersonState {
+    pub person_idx: usize,
+    pub person_name: String,
+}
+
+#[derive(Debug, Clone)]
 pub enum Screen {
     TodoList,
     MeetupsList,
@@ -589,6 +595,7 @@ pub struct App {
     pub status_message: Option<String>,
     pub show_help: bool,
     pub postpone_modal: Option<PostponeState>,
+    pub delete_person_modal: Option<DeletePersonState>,
     pub should_quit: bool,
 }
 
@@ -651,6 +658,7 @@ impl App {
             status_message: None,
             show_help: false,
             postpone_modal: None,
+            delete_person_modal: None,
             should_quit: false,
         };
         app.normalize_table_selection();
@@ -830,7 +838,7 @@ impl App {
     }
 
     fn is_input_active(&self) -> bool {
-        if self.postpone_modal.is_some() {
+        if self.postpone_modal.is_some() || self.delete_person_modal.is_some() {
             return true;
         }
         match &self.screen {
@@ -873,6 +881,10 @@ impl App {
         }
         if self.postpone_modal.is_some() {
             self.handle_postpone_key(key);
+            return;
+        }
+        if self.delete_person_modal.is_some() {
+            self.handle_delete_person_key(key);
             return;
         }
         if !self.is_input_active() && key.code == KeyCode::Char('h') {
@@ -1006,6 +1018,19 @@ impl App {
                 self.status_message = None;
                 let state = DetailState::for_new(&self.cm_path);
                 self.screen = Screen::NewPerson(Box::new(state));
+            }
+            KeyCode::Char('d') => {
+                let rows = self.due_todos();
+                if let Some(selected) = self.table_state.selected() {
+                    if let Some(row) = rows.get(selected) {
+                        if let Some(person) = self.people.get(row.person_idx) {
+                            self.delete_person_modal = Some(DeletePersonState {
+                                person_idx: row.person_idx,
+                                person_name: person.name.clone(),
+                            });
+                        }
+                    }
+                }
             }
             KeyCode::Char('p') => {
                 let rows = self.due_todos();
@@ -2201,6 +2226,9 @@ impl App {
         if let Some(postpone) = &self.postpone_modal {
             self.draw_postpone_popup(frame, postpone);
         }
+        if let Some(del) = &self.delete_person_modal {
+            self.draw_delete_person_popup(frame, del);
+        }
         if self.show_help {
             self.draw_help_popup(frame);
         }
@@ -2370,6 +2398,58 @@ impl App {
         frame.render_widget(p, popup);
     }
 
+    fn handle_delete_person_key(&mut self, key: KeyEvent) {
+        let Some(state) = self.delete_person_modal.take() else {
+            return;
+        };
+
+        match key.code {
+            KeyCode::Char('y') | KeyCode::Char('Y') => {
+                let Some(person) = self.people.get(state.person_idx) else {
+                    return;
+                };
+                let filename = person.filename.clone();
+                match std::fs::remove_file(&filename) {
+                    Ok(()) => {
+                        self.people.remove(state.person_idx);
+                        self.normalize_table_selection();
+                        self.error_message = None;
+                        self.status_message = Some(format!("Deleted {}.", state.person_name));
+                    }
+                    Err(err) => {
+                        self.error_message = Some(format!("Failed to delete person: {err}"));
+                    }
+                }
+            }
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
+                // Cancelled
+            }
+            _ => {
+                // No default action: keep modal open until explicit y/n/Esc
+                self.delete_person_modal = Some(state);
+            }
+        }
+    }
+
+    fn draw_delete_person_popup(&self, frame: &mut Frame, state: &DeletePersonState) {
+        let area = frame.area();
+        let popup = centered_rect(54, 30, area);
+        frame.render_widget(Clear, popup);
+
+        let p = Paragraph::new(format!(
+            "Delete {}?\n\nThis will permanently remove the person file.\n\nPress 'y' to confirm or 'n' / Esc to cancel.",
+            state.person_name
+        ))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Confirm Delete Person ")
+                .border_style(Style::default().fg(Color::Red)),
+        )
+        .wrap(Wrap { trim: true });
+        frame.render_widget(p, popup);
+    }
+
     fn draw_error_popup(&self, frame: &mut Frame, err: &str) {
         let area = frame.area();
         let popup = centered_rect(64, 30, area);
@@ -2415,6 +2495,10 @@ impl App {
                     ("m / Tab", "Switch to Meetups listing".to_string()),
                     ("p", "Postpone selected TODO".to_string()),
                     ("a", "Create a new person file in people/".to_string()),
+                    (
+                        "d",
+                        "Delete selected person (with confirmation)".to_string(),
+                    ),
                     ("h", "Show / close this help window".to_string()),
                     ("q / Ctrl+C", "Quit the application".to_string()),
                 ],
@@ -2647,7 +2731,7 @@ impl App {
                 " | Esc: Clear Filter"
             };
             Line::from(format!(
-                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | a: New | h: Help | q: Quit"
+                "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | a: New | d: Delete | h: Help | q: Quit"
             ))
         };
         let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
