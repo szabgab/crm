@@ -2630,6 +2630,21 @@ impl App {
         let rows_data = self.due_todos();
 
         // Header
+        let mut overdue_count = 0usize;
+        let mut today_count = 0usize;
+        let mut later_count = 0usize;
+        for r in &rows_data {
+            if r.date.is_empty() {
+                continue;
+            }
+            if r.is_overdue {
+                overdue_count += 1;
+            } else if r.is_future {
+                later_count += 1;
+            } else {
+                today_count += 1;
+            }
+        }
         let search_display = if self.search_active {
             format!(" | Search: {}_", self.search_query)
         } else if !self.search_query.is_empty() {
@@ -2637,8 +2652,25 @@ impl App {
         } else {
             String::new()
         };
-        let header_text = format!("CRM TODOs | Showing: {}{}", rows_data.len(), search_display);
-        let header = Paragraph::new(header_text)
+        let header_line = Line::from(vec![
+            Span::raw(format!("CRM TODOs | Showing: {} | ", rows_data.len())),
+            Span::styled(
+                format!("Overdue: {overdue_count}"),
+                todo_date_style_from_flags(true, false),
+            ),
+            Span::raw(" | "),
+            Span::styled(
+                format!("Today: {today_count}"),
+                todo_date_style_from_flags(false, false).add_modifier(Modifier::BOLD),
+            ),
+            Span::raw(" | "),
+            Span::styled(
+                format!("Later: {later_count}"),
+                todo_date_style_from_flags(false, true).add_modifier(Modifier::BOLD),
+            ),
+            Span::raw(search_display),
+        ]);
+        let header = Paragraph::new(header_line)
             .style(
                 Style::default()
                     .fg(Color::Cyan)

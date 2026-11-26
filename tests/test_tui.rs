@@ -2910,3 +2910,126 @@ fn test_tui_delete_person_requires_explicit_confirmation() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let people = vec![
+        Person {
+            filename: "alice.yaml".to_string(),
+            name: "Alice".to_string(),
+            birthday: None,
+            title: None,
+            company: None,
+            status: Status::Active,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            languages: vec![],
+            comment: None,
+            todo: vec![
+                Todo {
+                    date: "2026.11.10".to_string(),
+                    how: Channel::Email,
+                    text: "Overdue task 1".to_string(),
+                },
+                Todo {
+                    date: "2026.11.17".to_string(),
+                    how: Channel::Email,
+                    text: "Overdue task 2".to_string(),
+                },
+                Todo {
+                    date: "2026.11.18".to_string(),
+                    how: Channel::Email,
+                    text: "Today task".to_string(),
+                },
+            ],
+            events: vec![],
+        },
+        Person {
+            filename: "bob.yaml".to_string(),
+            name: "Bob".to_string(),
+            birthday: None,
+            title: None,
+            company: None,
+            status: Status::Active,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            languages: vec![],
+            comment: None,
+            todo: vec![
+                Todo {
+                    date: "2026.11.19".to_string(),
+                    how: Channel::Email,
+                    text: "Later task 1".to_string(),
+                },
+                Todo {
+                    date: "2026.11.25".to_string(),
+                    how: Channel::Email,
+                    text: "Later task 2".to_string(),
+                },
+                Todo {
+                    date: "2026.12.01".to_string(),
+                    how: Channel::Email,
+                    text: "Later task 3".to_string(),
+                },
+            ],
+            events: vec![],
+        },
+        Person {
+            filename: "charlie.yaml".to_string(),
+            name: "Charlie".to_string(),
+            birthday: None,
+            title: None,
+            company: None,
+            status: Status::Active,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            languages: vec![],
+            comment: None,
+            todo: vec![],
+            events: vec![],
+        },
+    ];
+
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+    let rendered = render_to_string(&mut app);
+    assert!(
+        rendered.contains("CRM TODOs | Showing: 7 | Overdue: 2 | Today: 1 | Later: 3"),
+        "unexpected header in:\n{rendered}"
+    );
+
+    // Search filter updates the counts to match the filtered rows
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "Bob");
+    app.handle_key_event(key(KeyCode::Enter));
+    let filtered = render_to_string(&mut app);
+    assert!(
+        filtered
+            .contains("CRM TODOs | Showing: 3 | Overdue: 0 | Today: 0 | Later: 3 | Filter: 'Bob'"),
+        "unexpected filtered header in:\n{filtered}"
+    );
+}
