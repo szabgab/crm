@@ -194,6 +194,7 @@ The full-screen view is divided into navigable sections:
    - **Comment**: `comment` (free-form text).
 3. **TODOs & Events Section (`person.todo` and `person.events`)**:
    - Combined chronological list of all `Todo` and `Event` entries (`date`, `how`, `text`), sorted together **oldest first** by `date`.
+   - Entries are prefixed with `[TODO] ` or `[EVENT]` using the same tag width so the date and subsequent values align vertically.
    - `Todo` dates are color-coded the same way as the main list (red if overdue, green if due today, blue if in the future), and multi-line or wrapped items indent the 2nd and subsequent lines to align with the start of `text` on the first line.
    - Initially focused on the `Todo` item that was selected in `TodoListView`.
 5. **Footer / Status Bar**:

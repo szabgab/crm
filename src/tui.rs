@@ -2985,7 +2985,7 @@ fn build_detail_list_item(
         DetailItem::Todo(idx) => {
             let t = &p.todo[idx];
             let how = t.how.as_str();
-            let prefix_len = format!("  [TODO] {} ({}) ", t.date, how).chars().count();
+            let prefix_len = format!("  [TODO]  {} ({}) ", t.date, how).chars().count();
             let avail = inner_width.saturating_sub(prefix_len).max(1);
             let wrapped = wrap_text_lines(&t.text, avail);
             let indent = " ".repeat(prefix_len);
@@ -2994,7 +2994,7 @@ fn build_detail_list_item(
             for (i, line) in wrapped.into_iter().enumerate() {
                 if i == 0 {
                     lines.push(Line::from(vec![
-                        Span::raw("  [TODO] "),
+                        Span::raw("  [TODO]  "),
                         Span::styled(t.date.clone(), date_style),
                         Span::raw(format!(" ({how}) {line}")),
                     ]));

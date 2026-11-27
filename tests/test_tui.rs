@@ -2109,6 +2109,11 @@ fn test_tui_detail_multiline_and_wrapped_items_align_indent() {
         .find(|c: char| !c.is_whitespace() && c != '│')
         .expect("wrapped text on second Event row");
     assert_eq!(event_first_col, first_non_space);
+
+    // Date after [TODO] and [EVENT] must start at the exact same column
+    let todo_date_col = lines[todo_first].find("2026.").expect("date on TODO row");
+    let event_date_col = lines[event_first].find("2026.").expect("date on EVENT row");
+    assert_eq!(todo_date_col, event_date_col);
 }
 
 #[test]
