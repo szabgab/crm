@@ -567,6 +567,7 @@ pub struct DeletePersonState {
 pub enum Screen {
     TodoList,
     MeetupsList,
+    PeopleList,
     PersonDetail(Box<DetailState>),
     NewPerson(Box<DetailState>),
     EventsList,
@@ -587,6 +588,9 @@ pub struct App {
     pub search_active: bool,
     pub table_state: TableState,
     pub meetups_table_state: TableState,
+    pub people_table_state: TableState,
+    pub people_country_filter: String,
+    pub people_filter_active: bool,
     pub events: Vec<crate::events::OrganizedEvent>,
     pub event_tasks_config: crate::events::EventTasksConfig,
     pub events_table_state: TableState,
@@ -650,6 +654,9 @@ impl App {
             search_active: false,
             table_state: TableState::default(),
             meetups_table_state: TableState::default(),
+            people_table_state: TableState::default(),
+            people_country_filter: String::new(),
+            people_filter_active: false,
             events: Vec::new(),
             event_tasks_config: crate::events::EventTasksConfig::default(),
             events_table_state: TableState::default(),
@@ -843,6 +850,7 @@ impl App {
         }
         match &self.screen {
             Screen::TodoList => self.search_active,
+            Screen::PeopleList => self.people_filter_active,
             Screen::MeetupsList | Screen::EventsList => false,
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
             Screen::EventDetail(_) | Screen::NewEvent(_) => {
@@ -894,6 +902,7 @@ impl App {
         match &self.screen {
             Screen::TodoList => self.handle_todo_list_key(key),
             Screen::MeetupsList => self.handle_meetups_list_key(key),
+            Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
             Screen::PersonDetail(_) | Screen::NewPerson(_) => self.handle_detail_key(key),
             Screen::EventsList => crate::tui_events::handle_events_list_key(self, key),
             Screen::EventDetail(_) | Screen::NewEvent(_) => {
@@ -1056,8 +1065,8 @@ impl App {
             KeyCode::BackTab => {
                 self.status_message = None;
                 self.error_message = None;
-                self.screen = Screen::EventsList;
-                crate::tui_events::normalize_events_selection(self);
+                self.screen = Screen::PeopleList;
+                crate::tui_people::normalize_people_selection(self);
             }
             KeyCode::Enter => {
                 let rows = self.due_todos();
@@ -1133,7 +1142,9 @@ impl App {
     fn handle_detail_key(&mut self, key: KeyEvent) {
         let is_modal_open = match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
-            Screen::TodoList | Screen::MeetupsList | Screen::EventsList => false,
+            Screen::TodoList | Screen::MeetupsList | Screen::PeopleList | Screen::EventsList => {
+                false
+            }
             Screen::EventDetail(_) | Screen::NewEvent(_) => return,
         };
         if is_modal_open {
@@ -1151,6 +1162,7 @@ impl App {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
             Screen::TodoList
             | Screen::MeetupsList
+            | Screen::PeopleList
             | Screen::EventsList
             | Screen::EventDetail(_)
             | Screen::NewEvent(_) => None,
@@ -2205,6 +2217,7 @@ impl App {
             }
             Screen::TodoList
             | Screen::MeetupsList
+            | Screen::PeopleList
             | Screen::EventsList
             | Screen::EventDetail(_)
             | Screen::NewEvent(_) => {}
@@ -2215,6 +2228,7 @@ impl App {
         match self.screen.clone() {
             Screen::TodoList => self.draw_todo_list(frame),
             Screen::MeetupsList => self.draw_meetups_list(frame),
+            Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
             Screen::PersonDetail(st) => self.draw_detail_view(frame, &st, false),
             Screen::NewPerson(st) => self.draw_detail_view(frame, &st, true),
             Screen::EventsList => crate::tui_events::draw_events_list(self, frame),
@@ -2553,6 +2567,9 @@ impl App {
                     ("h", "Show / close this help window".to_string()),
                 ],
             ),
+            Screen::PeopleList => {
+                crate::tui_people::help_entries(self.tui_config.effective_page_size())
+            }
             Screen::EventsList | Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::help_entries(&self.screen, self.tui_config.effective_page_size())
                     .unwrap()

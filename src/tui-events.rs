@@ -273,7 +273,12 @@ pub fn handle_events_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::Char('q') => {
             app.should_quit = true;
         }
-        KeyCode::Tab | KeyCode::Esc => {
+        KeyCode::Tab => {
+            app.status_message = None;
+            app.screen = Screen::PeopleList;
+            crate::tui_people::normalize_people_selection(app);
+        }
+        KeyCode::Esc => {
             app.status_message = None;
             app.screen = Screen::TodoList;
             app.normalize_table_selection();

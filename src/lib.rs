@@ -7,6 +7,8 @@ pub mod events;
 pub mod tui;
 #[path = "tui-events.rs"]
 pub mod tui_events;
+#[path = "tui-people.rs"]
+pub mod tui_people;
 
 pub const DEFAULT_TUI_PAGE_SIZE: usize = 20;
 

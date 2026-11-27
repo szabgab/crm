@@ -1114,11 +1114,13 @@ fn test_tui_meetups_view_and_switching() {
     app.handle_key_event(key(KeyCode::Char('t')));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Cycle with Tab (TodoList -> MeetupsList -> EventsList -> TodoList), and back with Esc
+    // Cycle with Tab (TodoList -> MeetupsList -> EventsList -> PeopleList -> TodoList), and back with Esc
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::MeetupsList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::EventsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::PeopleList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(key(KeyCode::Char('m')));
@@ -3037,4 +3039,173 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
             .contains("CRM TODOs | Showing: 3 | Overdue: 0 | Today: 0 | Later: 3 | Filter: 'Bob'"),
         "unexpected filtered header in:\n{filtered}"
     );
+}
+
+#[test]
+fn test_tui_people_list_columns_how_and_country_filter() {
+    use crm::tui_people::people_rows;
+    use crm::Event;
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 27).unwrap();
+    let people = vec![
+        // Has multiple todos and an event -> `how` should be from the earliest todo ("2026.11.20" -> Call)
+        Person {
+            filename: "alice.yaml".to_string(),
+            name: "Alice".to_string(),
+            birthday: None,
+            title: None,
+            company: Some("Acme Corp".to_string()),
+            status: Status::Active,
+            city: None,
+            state: None,
+            country: Some("Germany".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            languages: vec![],
+            comment: None,
+            todo: vec![
+                Todo {
+                    date: "2026.12.01".to_string(),
+                    how: Channel::Email,
+                    text: "Later todo".to_string(),
+                },
+                Todo {
+                    date: "2026.11.20".to_string(),
+                    how: Channel::Phone,
+                    text: "Next todo".to_string(),
+                },
+            ],
+            events: vec![Event {
+                date: "2026.10.01".to_string(),
+                how: Channel::Email,
+                text: "Old event".to_string(),
+            }],
+        },
+        // Has no todos, multiple events -> `how` should be from the latest event ("2026.11.15" -> LinkedIn)
+        Person {
+            filename: "bob.yaml".to_string(),
+            name: "Bob".to_string(),
+            birthday: None,
+            title: None,
+            company: Some("Beta LLC".to_string()),
+            status: Status::Active,
+            city: None,
+            state: None,
+            country: Some("France".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            languages: vec![],
+            comment: None,
+            todo: vec![],
+            events: vec![
+                Event {
+                    date: "2026.09.01".to_string(),
+                    how: Channel::Email,
+                    text: "Earlier event".to_string(),
+                },
+                Event {
+                    date: "2026.11.15".to_string(),
+                    how: Channel::LinkedIn,
+                    text: "Latest event".to_string(),
+                },
+            ],
+        },
+        // Neither todos nor events -> `how` should be empty ""
+        Person {
+            filename: "charlie.yaml".to_string(),
+            name: "Charlie".to_string(),
+            birthday: None,
+            title: None,
+            company: None,
+            status: Status::Active,
+            city: None,
+            state: None,
+            country: Some("Germany".to_string()),
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            technologies: vec![],
+            relationships: None,
+            languages: vec![],
+            comment: None,
+            todo: vec![],
+            events: vec![],
+        },
+    ];
+
+    let mut app = App::with_today("tests/data/valid", people, None, today);
+
+    // Shift+Tab from TodoList opens PeopleList
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    let rows = people_rows(&app);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0].name, "Alice");
+    assert_eq!(rows[0].company, "Acme Corp");
+    assert_eq!(rows[0].country, "Germany");
+    assert_eq!(rows[0].how, "Phone");
+
+    assert_eq!(rows[1].name, "Bob");
+    assert_eq!(rows[1].company, "Beta LLC");
+    assert_eq!(rows[1].country, "France");
+    assert_eq!(rows[1].how, "LinkedIn");
+
+    assert_eq!(rows[2].name, "Charlie");
+    assert_eq!(rows[2].company, "-");
+    assert_eq!(rows[2].country, "Germany");
+    assert_eq!(rows[2].how, "");
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("CRM People | Showing: 3"));
+    assert!(rendered.contains("Acme Corp"));
+    assert!(rendered.contains("Germany"));
+    assert!(rendered.contains("Phone"));
+    assert!(rendered.contains("LinkedIn"));
+
+    // Filter by country using '/'
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "germ");
+    let typing = render_to_string(&mut app);
+    assert!(typing.contains("CRM People | Showing: 2 | Country Search: germ_"));
+    assert_eq!(people_rows(&app).len(), 2);
+
+    // Enter applies filter and exits typing mode
+    app.handle_key_event(key(KeyCode::Enter));
+    let applied = render_to_string(&mut app);
+    assert!(applied.contains("CRM People | Showing: 2 | Country: 'germ'"));
+
+    // Help popup works on PeopleList
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help = render_to_string(&mut app);
+    assert!(help.contains("People Listing"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Esc clears active country filter first
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(people_rows(&app).len(), 3);
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    // Enter opens PersonDetail for selected person
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+
+    // Back to TodoList -> PeopleList -> Esc with no filter returns to TodoList
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::TodoList));
 }
