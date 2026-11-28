@@ -61,6 +61,7 @@ pub enum DetailItem {
     Github,
     Gitlab,
     Crates,
+    Facebook,
     Technologies,
     Relationships,
     Languages,
@@ -81,6 +82,7 @@ pub enum TextTarget {
     Github,
     Gitlab,
     Crates,
+    Facebook,
     Comment,
 }
 
@@ -444,6 +446,7 @@ impl DetailState {
             github: None,
             gitlab: None,
             crates: None,
+            facebook: None,
             technologies: vec![],
             relationships: None,
             status: Status::Active,
@@ -490,6 +493,7 @@ impl DetailState {
             DetailItem::Github,
             DetailItem::Gitlab,
             DetailItem::Crates,
+            DetailItem::Facebook,
             DetailItem::Technologies,
             DetailItem::Relationships,
             DetailItem::Languages,
@@ -1166,6 +1170,13 @@ impl App {
                     "Crates.io",
                     TextTarget::Crates,
                     st.draft.crates.clone().unwrap_or_default(),
+                    snapshot,
+                    filename_snapshot,
+                ),
+                DetailItem::Facebook => EditModal::text(
+                    "Facebook",
+                    TextTarget::Facebook,
+                    st.draft.facebook.clone().unwrap_or_default(),
                     snapshot,
                     filename_snapshot,
                 ),
@@ -2603,6 +2614,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
         DetailItem::Github => format!("GitHub        : {}", p.github.as_deref().unwrap_or("")),
         DetailItem::Gitlab => format!("GitLab        : {}", p.gitlab.as_deref().unwrap_or("")),
         DetailItem::Crates => format!("Crates        : {}", p.crates.as_deref().unwrap_or("")),
+        DetailItem::Facebook => format!("Facebook      : {}", p.facebook.as_deref().unwrap_or("")),
         DetailItem::Technologies => {
             format!("Technologies  : [{}]", p.technologies.join(", "))
         }
@@ -3162,6 +3174,7 @@ fn apply_text_target(
         TextTarget::Github => person.github = opt_string(value),
         TextTarget::Gitlab => person.gitlab = opt_string(value),
         TextTarget::Crates => person.crates = opt_string(value),
+        TextTarget::Facebook => person.facebook = opt_string(value),
         TextTarget::Comment => person.comment = opt_string(value),
     }
 }

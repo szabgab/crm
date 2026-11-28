@@ -724,6 +724,7 @@ fn test_validate_person_birthday() {
         github: None,
         gitlab: None,
         crates: None,
+        facebook: None,
         technologies: vec![],
         relationships: None,
         status: Status::Active,
@@ -757,6 +758,36 @@ fn test_validate_person_birthday() {
         assert!(
             validate_person_birthday(&person).is_err(),
             "expected birthday '{invalid}' to be rejected"
+        );
+    }
+
+    person.birthday = None;
+    assert!(crm::validate_person_facebook(&person).is_ok());
+
+    for valid in [
+        "https://www.facebook.com/janedoe",
+        "https://www.facebook.com/jane.doe.123",
+        "https://www.facebook.com/JaneDoe99",
+    ] {
+        person.facebook = Some(valid.to_string());
+        assert!(
+            crm::validate_person_facebook(&person).is_ok(),
+            "expected facebook '{valid}' to be valid"
+        );
+    }
+
+    for invalid in [
+        "http://www.facebook.com/janedoe",
+        "https://facebook.com/janedoe",
+        "https://www.facebook.com/",
+        "https://www.facebook.com/jane-doe",
+        "https://www.facebook.com/jane/doe",
+        "janedoe",
+    ] {
+        person.facebook = Some(invalid.to_string());
+        assert!(
+            crm::validate_person_facebook(&person).is_err(),
+            "expected facebook '{invalid}' to be rejected"
         );
     }
 }

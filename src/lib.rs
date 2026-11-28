@@ -241,6 +241,8 @@ pub struct Person {
     pub github: Option<String>,
     pub gitlab: Option<String>,
     pub crates: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facebook: Option<String>,
     pub comment: Option<String>,
     pub technologies: Vec<String>,
     #[serde(default = "get_default_languages")]
@@ -509,6 +511,20 @@ pub fn validate_person_birthday(person: &Person) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn validate_person_facebook(person: &Person) -> anyhow::Result<()> {
+    if let Some(facebook) = person.facebook.as_deref() {
+        let re = regex::Regex::new(r"^https://www\.facebook\.com/[a-zA-Z0-9.]+$")
+            .expect("valid facebook regex");
+        if !re.is_match(facebook) {
+            return Err(anyhow::anyhow!(
+                "Invalid facebook URL '{facebook}' in '{}': expected https://www.facebook.com/<username>",
+                person.filename
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Returns the next occurrence of `birthday` (`YYYY-MM-DD` or `MM-DD`) on or after `today`,
 /// formatted as `YYYY.MM.DD` to match `Todo::date`, along with the age the person turns if the birth year is known.
 pub fn next_birthday_info(birthday: &str, today: NaiveDate) -> Option<(String, Option<i32>)> {
@@ -553,6 +569,7 @@ pub fn validate_person(
         return Err(anyhow::anyhow!("Country is required"));
     }
     validate_person_birthday(person)?;
+    validate_person_facebook(person)?;
     validate_person_locations(person, locations)?;
     validate_person_languages(person, people_config)?;
     validate_person_technologies(person, people_config)?;

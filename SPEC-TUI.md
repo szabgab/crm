@@ -131,6 +131,7 @@ The full-screen view is divided into navigable sections:
      - `github`
      - `gitlab`
      - `crates`
+     - `facebook`
    - **Tags (Multi-select Lists)**:
      - `technologies` (from `[people].technologies`)
      - `relationships`
@@ -164,7 +165,7 @@ The full-screen view is divided into navigable sections:
 
 #### Edit Mode & Input Widgets
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
-- **Text Fields** (`name`, `birthday`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `todo.text`, `event.text`, `todo.date`, `event.date`):
+- **Text Fields** (`name`, `birthday`, `title`, `company`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `facebook`, `todo.text`, `event.text`, `todo.date`, `event.date`):
   - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
 - **Multi-Line Comment Field** (`comment`):
   - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified).
@@ -263,6 +264,7 @@ To ensure files created or modified by the TUI remain 100% compatible with `read
      - `github`
      - `gitlab`
      - `crates`
+     - `facebook`
      - `comment`
      - `technologies`
      - `languages`

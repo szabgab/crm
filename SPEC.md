@@ -110,6 +110,7 @@ Represents an individual contact in the CRM.
 | `github` | `String` | No | `None` | GitHub username or URL. |
 | `gitlab` | `String` | No | `None` | GitLab username or URL. |
 | `crates` | `String` | No | `None` | crates.io profile/username. |
+| `facebook` | `String` | No | `None` | Optional Facebook URL matching `^https://www.facebook.com/[a-zA-Z0-9.]+$`. Omitted from YAML when `None`. |
 | `technologies` | `Vec<String>` | Yes | — | List of technologies associated with the person (validated against `[people].technologies`). |
 | `relationships` | `Vec<Relationship>` | No | `None` | List of relationship types with the user. |
 | `status` | `Status` (Enum) | Yes | — | Current contact status. |

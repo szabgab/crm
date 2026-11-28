@@ -63,6 +63,7 @@ fn sample_person(name: &str) -> Person {
         github: None,
         gitlab: None,
         crates: None,
+        facebook: None,
         technologies: vec![],
         relationships: None,
         status: Status::Active,
