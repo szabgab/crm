@@ -8,7 +8,7 @@ use ratatui::Frame;
 use crate::tui::{
     highlight_matches, search_matches, table_normalize, table_page_down, table_page_up,
     table_select_first, table_select_last, table_select_next, table_select_prev, App, DetailState,
-    Screen,
+    PersonReturnTarget, Screen,
 };
 use crate::Person;
 
@@ -213,7 +213,8 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
             if let Some(selected) = app.people_table_state.selected() {
                 if let Some(row) = rows.get(selected) {
                     let person = app.people[row.person_idx].clone();
-                    let state = DetailState::for_existing(row.person_idx, person, None);
+                    let mut state = DetailState::for_existing(row.person_idx, person, None);
+                    state.return_to = PersonReturnTarget::PeopleList;
                     app.status_message = None;
                     app.screen = Screen::PersonDetail(Box::new(state));
                 }

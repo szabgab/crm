@@ -398,6 +398,13 @@ pub(crate) fn table_select_last(state: &mut TableState, len: usize) {
 }
 
 #[derive(Debug, Clone)]
+pub enum PersonReturnTarget {
+    TodoList,
+    PeopleList,
+    NewPerson(Box<DetailState>),
+}
+
+#[derive(Debug, Clone)]
 pub struct DetailState {
     pub person_idx: Option<usize>,
     pub draft: Person,
@@ -406,6 +413,7 @@ pub struct DetailState {
     pub focus_idx: usize,
     pub list_state: ListState,
     pub edit_modal: Option<EditModal>,
+    pub return_to: PersonReturnTarget,
 }
 
 impl DetailState {
@@ -423,6 +431,7 @@ impl DetailState {
             focus_idx: 0,
             list_state: ListState::default(),
             edit_modal: None,
+            return_to: PersonReturnTarget::TodoList,
         };
         let items = state.items();
         if let Some(todo_idx) = focused_todo {
@@ -471,6 +480,7 @@ impl DetailState {
             focus_idx: 0,
             list_state,
             edit_modal: None,
+            return_to: PersonReturnTarget::TodoList,
         }
     }
 
@@ -914,10 +924,8 @@ impl App {
                             None,
                         ));
                     } else {
-                        self.error_message = None;
-                        self.status_message = None;
-                        self.screen = Screen::TodoList;
-                        self.normalize_table_selection();
+                        let return_to = st.return_to.clone();
+                        self.leave_person_detail(return_to);
                     }
                 }
                 _ => {}
@@ -1858,20 +1866,25 @@ impl App {
                     }
                     self.error_message = None;
                 } else {
-                    self.error_message = None;
-                    self.status_message = None;
-                    self.screen = Screen::TodoList;
-                    self.normalize_table_selection();
+                    let return_to = match &self.screen {
+                        Screen::PersonDetail(st) => st.return_to.clone(),
+                        _ => PersonReturnTarget::TodoList,
+                    };
+                    self.leave_person_detail(return_to);
                 }
             }
             ModalAction::ViewExistingPerson(existing_idx, filename) => {
-                if let Some(idx) = existing_idx {
-                    if let Some(person) = self.people.get(idx).cloned() {
-                        let state = DetailState::for_existing(idx, person, None);
-                        self.error_message = None;
-                        self.status_message = None;
-                        self.screen = Screen::PersonDetail(Box::new(state));
+                let prev_new_person = match &mut self.screen {
+                    Screen::NewPerson(st) => {
+                        let mut cloned = st.clone();
+                        cloned.edit_modal = None;
+                        cloned.clamp_focus();
+                        Some(cloned)
                     }
+                    _ => None,
+                };
+                let existing_person = if let Some(idx) = existing_idx {
+                    self.people.get(idx).cloned().map(|p| (idx, p))
                 } else {
                     let path = self.cm_path.join("people").join(&filename);
                     match std::fs::read_to_string(&path)
@@ -1883,16 +1896,23 @@ impl App {
                             person.filename = path.to_string_lossy().to_string();
                             let idx = self.people.len();
                             self.people.push(person.clone());
-                            let state = DetailState::for_existing(idx, person, None);
-                            self.error_message = None;
-                            self.status_message = None;
-                            self.screen = Screen::PersonDetail(Box::new(state));
+                            Some((idx, person))
                         }
                         Err(err) => {
                             self.error_message =
                                 Some(format!("Failed to load '{filename}': {err}"));
+                            None
                         }
                     }
+                };
+                if let Some((idx, person)) = existing_person {
+                    let mut state = DetailState::for_existing(idx, person, None);
+                    if let Some(prev) = prev_new_person {
+                        state.return_to = PersonReturnTarget::NewPerson(prev);
+                    }
+                    self.error_message = None;
+                    self.status_message = None;
+                    self.screen = Screen::PersonDetail(Box::new(state));
                 }
             }
             ModalAction::DiscardNewPerson => {
@@ -1992,6 +2012,24 @@ impl App {
         }
     }
 
+    fn leave_person_detail(&mut self, return_to: PersonReturnTarget) {
+        self.error_message = None;
+        self.status_message = None;
+        match return_to {
+            PersonReturnTarget::TodoList => {
+                self.screen = Screen::TodoList;
+                self.normalize_table_selection();
+            }
+            PersonReturnTarget::PeopleList => {
+                self.screen = Screen::PeopleList;
+                crate::tui_people::normalize_people_selection(self);
+            }
+            PersonReturnTarget::NewPerson(st) => {
+                self.screen = Screen::NewPerson(st);
+            }
+        }
+    }
+
     fn save_current_screen(&mut self) {
         match &mut self.screen {
             Screen::PersonDetail(st) => {
@@ -2001,10 +2039,8 @@ impl App {
                         if let Some(idx) = st.person_idx {
                             self.people[idx] = st.draft.clone();
                         }
-                        self.error_message = None;
-                        self.status_message = None;
-                        self.screen = Screen::TodoList;
-                        self.normalize_table_selection();
+                        let return_to = st.return_to.clone();
+                        self.leave_person_detail(return_to);
                     }
                     Err(err) => {
                         self.error_message = Some(format!("Cannot save: {err}"));

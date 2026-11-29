@@ -1757,6 +1757,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::PageUp));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
 
     // PersonDetail: Tab from Fields -> Todos, BackTab from Events -> Todos -> Fields
     app.handle_key_event(key(KeyCode::Enter));
@@ -3216,13 +3217,10 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(people_rows(&app).len(), 3);
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // Enter opens PersonDetail for selected person
+    // Enter opens PersonDetail for selected person; Esc returns to PeopleList; Esc again returns to TodoList
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::PersonDetail(_)));
-
-    // Back to TodoList -> PeopleList -> Esc with no filter returns to TodoList
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::PeopleList));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::TodoList));
@@ -3271,6 +3269,10 @@ fn test_tui_new_person_checks_existing_filename_and_allows_viewing() {
         }
         other => panic!("Expected PersonDetail for existing person, got {other:?}"),
     }
+
+    // Leaving PersonDetail returns back to NewPerson
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
 
     let _ = fs::remove_dir_all(&tmp);
 }

@@ -229,7 +229,7 @@ Pressing `a` in `TodoListView` opens a full-screen form for creating a new YAML 
   4. Append `.yaml` (e.g., `"Alice Smith"` → `"alice-smith.yaml"`).
 - The user can also focus and edit the `filename` field directly.
 - Immediately after committing `name` or `filename` in `NewPersonView`, if `<cm>/people/<filename>` already exists, a **Person Already Exists** popup is shown with three choices:
-  - **View existing person** (`v` or `Enter` on option 1): opens `PersonDetailView` for the existing person so the user can inspect their details.
+  - **View existing person** (`v` or `Enter` on option 1): opens `PersonDetailView` for the existing person so the user can inspect their details (leaving `PersonDetailView` returns to `NewPersonView`).
   - **Keep editing new person** (`Esc` or `Enter` on option 2): closes the popup and stays in `NewPersonView`.
   - **Forget about it** (`f` or `Enter` on option 3): discards the new person draft and returns to `TodoListView`.
 
