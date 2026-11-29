@@ -177,6 +177,12 @@ pub enum EditModal {
         prompt: &'static str,
         resume_modal: Option<Box<EditModal>>,
     },
+    ConfirmExistingPerson {
+        selected: usize,
+        filename: String,
+        existing_person_idx: Option<usize>,
+        existing_name: Option<String>,
+    },
 }
 
 impl EditModal {
@@ -1317,6 +1323,8 @@ impl App {
             SaveConfirmedClose,
             KeepEditing,
             DiscardConfirmedClose,
+            ViewExistingPerson(Option<usize>, String),
+            DiscardNewPerson,
             ValidationError(String),
         }
 
@@ -1649,6 +1657,44 @@ impl App {
                         }
                         _ => {}
                     },
+                    EditModal::ConfirmExistingPerson {
+                        selected,
+                        filename,
+                        existing_person_idx,
+                        ..
+                    } => match key.code {
+                        KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
+                            *selected = selected.saturating_sub(1);
+                        }
+                        KeyCode::Down | KeyCode::Char('j') | KeyCode::Right => {
+                            if *selected < 2 {
+                                *selected += 1;
+                            }
+                        }
+                        KeyCode::Char('v') | KeyCode::Char('V') => {
+                            action = ModalAction::ViewExistingPerson(
+                                *existing_person_idx,
+                                filename.clone(),
+                            );
+                        }
+                        KeyCode::Char('f') | KeyCode::Char('F') => {
+                            action = ModalAction::DiscardNewPerson;
+                        }
+                        KeyCode::Esc => {
+                            action = ModalAction::CancelDelete;
+                        }
+                        KeyCode::Enter => {
+                            action = match *selected {
+                                0 => ModalAction::ViewExistingPerson(
+                                    *existing_person_idx,
+                                    filename.clone(),
+                                ),
+                                1 => ModalAction::CancelDelete,
+                                _ => ModalAction::DiscardNewPerson,
+                            };
+                        }
+                        _ => {}
+                    },
                 }
             }
         }
@@ -1818,6 +1864,43 @@ impl App {
                     self.normalize_table_selection();
                 }
             }
+            ModalAction::ViewExistingPerson(existing_idx, filename) => {
+                if let Some(idx) = existing_idx {
+                    if let Some(person) = self.people.get(idx).cloned() {
+                        let state = DetailState::for_existing(idx, person, None);
+                        self.error_message = None;
+                        self.status_message = None;
+                        self.screen = Screen::PersonDetail(Box::new(state));
+                    }
+                } else {
+                    let path = self.cm_path.join("people").join(&filename);
+                    match std::fs::read_to_string(&path)
+                        .map_err(anyhow::Error::from)
+                        .and_then(|s| {
+                            serde_yml::from_str::<Person>(&s).map_err(anyhow::Error::from)
+                        }) {
+                        Ok(mut person) => {
+                            person.filename = path.to_string_lossy().to_string();
+                            let idx = self.people.len();
+                            self.people.push(person.clone());
+                            let state = DetailState::for_existing(idx, person, None);
+                            self.error_message = None;
+                            self.status_message = None;
+                            self.screen = Screen::PersonDetail(Box::new(state));
+                        }
+                        Err(err) => {
+                            self.error_message =
+                                Some(format!("Failed to load '{filename}': {err}"));
+                        }
+                    }
+                }
+            }
+            ModalAction::DiscardNewPerson => {
+                self.error_message = None;
+                self.status_message = Some("New person discarded.".to_string());
+                self.screen = Screen::TodoList;
+                self.normalize_table_selection();
+            }
             ModalAction::ValidationError(msg) => {
                 self.error_message = Some(msg);
             }
@@ -1827,8 +1910,31 @@ impl App {
     fn finish_edit_modal(&mut self) {
         let is_existing = matches!(self.screen, Screen::PersonDetail(_));
         if !is_existing {
-            // In NewPerson mode, simply close the field modal so the user can keep filling out fields
+            // In NewPerson mode, check if the computed/edited filename already exists
             if let Screen::NewPerson(st) = &mut self.screen {
+                let checked_name_or_file = matches!(
+                    st.edit_modal,
+                    Some(EditModal::Text {
+                        target: TextTarget::Name | TextTarget::Filename,
+                        ..
+                    })
+                );
+                let existing_path = self.cm_path.join("people").join(&st.draft_filename);
+                if checked_name_or_file && !st.draft_filename.is_empty() && existing_path.exists() {
+                    let existing_idx = self.people.iter().position(|p| {
+                        Path::new(&p.filename).file_name()
+                            == Some(std::ffi::OsStr::new(&st.draft_filename))
+                    });
+                    let existing_name = existing_idx.map(|i| self.people[i].name.clone());
+                    st.edit_modal = Some(EditModal::ConfirmExistingPerson {
+                        selected: 0,
+                        filename: st.draft_filename.clone(),
+                        existing_person_idx: existing_idx,
+                        existing_name,
+                    });
+                    self.error_message = None;
+                    return;
+                }
                 st.edit_modal = None;
                 st.clamp_focus();
             }
@@ -2892,6 +2998,50 @@ fn draw_edit_modal(
                 .wrap(Wrap { trim: true });
             frame.render_widget(p, popup);
         }
+        EditModal::ConfirmExistingPerson {
+            selected,
+            filename,
+            existing_name,
+            ..
+        } => {
+            const OPTIONS: &[(&str, &str)] = &[
+                ("v", "View existing person"),
+                ("Esc", "Keep editing new person"),
+                ("f", "Forget about it"),
+            ];
+            let prompt = match existing_name {
+                Some(name) => format!(
+                    "File 'people/{filename}' already exists ({name}). What would you like to do?"
+                ),
+                None => {
+                    format!("File 'people/{filename}' already exists. What would you like to do?")
+                }
+            };
+            let mut lines = vec![Line::from(prompt), Line::from("")];
+            for (idx, (shortcut, label)) in OPTIONS.iter().enumerate() {
+                let marker = if *selected == idx { "> " } else { "  " };
+                let style = if *selected == idx {
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default()
+                };
+                lines.push(Line::from(Span::styled(
+                    format!("{marker}{label} ({shortcut})"),
+                    style,
+                )));
+            }
+            let p = Paragraph::new(lines)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(" Person Already Exists ")
+                        .border_style(Style::default().fg(Color::Yellow)),
+                )
+                .wrap(Wrap { trim: true });
+            frame.render_widget(p, popup);
+        }
     }
 }
 
@@ -3135,6 +3285,7 @@ fn set_modal_validation_error(modal: &mut EditModal) {
         }
         EditModal::ConfirmDelete { .. }
         | EditModal::ConfirmClose { .. }
+        | EditModal::ConfirmExistingPerson { .. }
         | EditModal::MultiLineText { .. } => {}
     }
 }

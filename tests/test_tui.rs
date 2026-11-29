@@ -3227,3 +3227,50 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::TodoList));
 }
+
+#[test]
+fn test_tui_new_person_checks_existing_filename_and_allows_viewing() {
+    let tmp = make_temp_cm_dir("new-person-existing");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read temp people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 29).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open NewPerson form and enter an existing person's name ("Alice Smith" -> alice-smith.yaml)
+    app.handle_key_event(key(KeyCode::Char('a')));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
+
+    app.handle_key_event(key(KeyCode::Enter)); // edit Name
+    type_str(&mut app, "Alice Smith");
+    app.handle_key_event(key(KeyCode::Enter)); // commits Name, computes filename, detects existing file
+
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Person Already Exists"));
+    assert!(popup.contains("people/alice-smith.yaml"));
+    assert!(popup.contains("View existing person"));
+
+    // Pressing Esc keeps editing the new person
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
+    if let Screen::NewPerson(st) = &app.screen {
+        assert!(st.edit_modal.is_none());
+    }
+
+    // Re-trigger via Filename field and choose "View existing person" (Enter on default option 0)
+    app.handle_key_event(key(KeyCode::Down)); // focus Filename
+    app.handle_key_event(key(KeyCode::Enter)); // open Filename modal (already alice-smith.yaml)
+    app.handle_key_event(key(KeyCode::Enter)); // commits Filename -> triggers popup again
+    app.handle_key_event(key(KeyCode::Enter)); // selects "View existing person"
+
+    match &app.screen {
+        Screen::PersonDetail(st) => {
+            assert_eq!(st.draft.name, "Alice Smith");
+        }
+        other => panic!("Expected PersonDetail for existing person, got {other:?}"),
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+}
