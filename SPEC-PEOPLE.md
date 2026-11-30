@@ -10,6 +10,7 @@
 
 - Displays one row per loaded `Person`, sorted alphabetically by `person.name` (with `company` and `country` as tiebreakers).
 - Columns displayed for each person:
+  - `🎂`: `🎂` when `person.birthday` is set (including partial `MM-DD` birthdays), empty otherwise
   - `Name`: `person.name`
   - `Company`: `person.company` (or `-` if unset)
   - `Country`: `person.country` (or `-` if unset)
@@ -30,6 +31,7 @@
    - Displays `CRM People | Showing: <N>` along with the active/applied country filter when present.
 2. **Center Area (Table)**:
    - Full-width selectable table titled `People` with columns:
+     - `🎂` (2 chars)
      - `Name` (24 chars)
      - `Company` (22 chars)
      - `Country` (18 chars)

@@ -3068,7 +3068,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
         Person {
             filename: "alice.yaml".to_string(),
             name: "Alice".to_string(),
-            birthday: None,
+            birthday: Some("1990-05-14".to_string()),
             title: None,
             company: Some("Acme Corp".to_string()),
             status: Status::Active,
@@ -3107,7 +3107,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
         Person {
             filename: "bob.yaml".to_string(),
             name: "Bob".to_string(),
-            birthday: None,
+            birthday: Some("03-21".to_string()),
             title: None,
             company: Some("Beta LLC".to_string()),
             status: Status::Active,
@@ -3176,19 +3176,44 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[0].company, "Acme Corp");
     assert_eq!(rows[0].country, "Germany");
     assert_eq!(rows[0].how, "Phone");
+    assert!(rows[0].has_birthday);
 
     assert_eq!(rows[1].name, "Bob");
     assert_eq!(rows[1].company, "Beta LLC");
     assert_eq!(rows[1].country, "France");
     assert_eq!(rows[1].how, "LinkedIn");
+    assert!(rows[1].has_birthday);
 
     assert_eq!(rows[2].name, "Charlie");
     assert_eq!(rows[2].company, "-");
     assert_eq!(rows[2].country, "Germany");
     assert_eq!(rows[2].how, "");
+    assert!(!rows[2].has_birthday);
 
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("CRM People | Showing: 3"));
+    let alice_line = rendered
+        .lines()
+        .find(|l| l.contains("Alice"))
+        .expect("Alice row");
+    assert!(alice_line.contains("🎂"));
+    let bob_line = rendered
+        .lines()
+        .find(|l| l.contains("Bob"))
+        .expect("Bob row");
+    assert!(bob_line.contains("🎂"));
+    let charlie_line = rendered
+        .lines()
+        .find(|l| l.contains("Charlie"))
+        .expect("Charlie row");
+    assert!(!charlie_line.contains("🎂"));
+    // Names are vertically aligned in their own column regardless of birthday emoji
+    let char_col = |line: &str, needle: &str| line[..line.find(needle).unwrap()].chars().count();
+    assert_eq!(char_col(alice_line, "Alice"), char_col(bob_line, "Bob"));
+    assert_eq!(
+        char_col(alice_line, "Alice"),
+        char_col(charlie_line, "Charlie")
+    );
     assert!(rendered.contains("Acme Corp"));
     assert!(rendered.contains("Germany"));
     assert!(rendered.contains("Phone"));

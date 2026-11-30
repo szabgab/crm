@@ -19,6 +19,7 @@ pub struct PeopleRow {
     pub company: String,
     pub country: String,
     pub how: String,
+    pub has_birthday: bool,
 }
 
 /// Returns the `how` field of the next TODO item (earliest `date`), or if there
@@ -55,6 +56,10 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
             company: person.company.as_deref().unwrap_or("-").to_string(),
             country: person.country.as_deref().unwrap_or("-").to_string(),
             how: person_next_or_last_how(person),
+            has_birthday: person
+                .birthday
+                .as_deref()
+                .is_some_and(|b| !b.trim().is_empty()),
         })
         .collect();
 
@@ -270,7 +275,13 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
             } else {
                 Cell::from(highlight_matches(&r.country, &app.people_country_filter))
             };
+            let bday_cell = if r.has_birthday {
+                Cell::from("🎂")
+            } else {
+                Cell::from("")
+            };
             let row = Row::new(vec![
+                bday_cell,
                 Cell::from(r.name.clone()),
                 Cell::from(r.company.clone()),
                 country_cell,
@@ -292,6 +303,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
     let table = Table::new(
         table_rows,
         [
+            Constraint::Length(2),
             Constraint::Length(24),
             Constraint::Length(22),
             Constraint::Length(18),
@@ -299,7 +311,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
         ],
     )
     .header(
-        Row::new(vec!["Name", "Company", "Country", "How"]).style(
+        Row::new(vec!["🎂", "Name", "Company", "Country", "How"]).style(
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
