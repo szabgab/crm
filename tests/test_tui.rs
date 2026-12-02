@@ -3115,7 +3115,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             state: None,
             country: Some("France".to_string()),
             home: None,
-            linkedin: None,
+            linkedin: Some("https://www.linkedin.com/in/bob".to_string()),
             github: None,
             gitlab: None,
             crates: None,
@@ -3178,6 +3178,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[0].how, "Phone");
     assert!(rows[0].has_birthday);
     assert!(rows[0].has_facebook);
+    assert!(!rows[0].has_linkedin);
 
     assert_eq!(rows[1].name, "Bob");
     assert_eq!(rows[1].company, "Beta LLC");
@@ -3185,6 +3186,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[1].how, "LinkedIn");
     assert!(rows[1].has_birthday);
     assert!(!rows[1].has_facebook);
+    assert!(rows[1].has_linkedin);
 
     assert_eq!(rows[2].name, "Charlie");
     assert_eq!(rows[2].company, "-");
@@ -3192,9 +3194,12 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[2].how, "");
     assert!(!rows[2].has_birthday);
     assert!(!rows[2].has_facebook);
+    assert!(!rows[2].has_linkedin);
 
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("CRM People | Showing: 3"));
+    assert!(rendered.contains("FB"));
+    assert!(rendered.contains("LI"));
     let alice_line = rendered
         .lines()
         .find(|l| l.contains("Alice"))
@@ -3206,14 +3211,17 @@ fn test_tui_people_list_columns_how_and_country_filter() {
         .find(|l| l.contains("Bob"))
         .expect("Bob row");
     assert!(bob_line.contains("🎂"));
-    assert!(!bob_line.contains("✓"));
+    assert!(bob_line.contains("✓"));
     let charlie_line = rendered
         .lines()
         .find(|l| l.contains("Charlie"))
         .expect("Charlie row");
     assert!(!charlie_line.contains("🎂"));
-    // Names are vertically aligned in their own column regardless of birthday emoji
+    assert!(!charlie_line.contains("✓"));
+    // Names are vertically aligned in their own column regardless of birthday emoji,
+    // and FB checkmark appears before LI checkmark
     let char_col = |line: &str, needle: &str| line[..line.find(needle).unwrap()].chars().count();
+    assert!(char_col(alice_line, "✓") < char_col(bob_line, "✓"));
     assert_eq!(char_col(alice_line, "Alice"), char_col(bob_line, "Bob"));
     assert_eq!(
         char_col(alice_line, "Alice"),

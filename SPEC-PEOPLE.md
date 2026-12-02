@@ -12,6 +12,7 @@
 - Columns displayed for each person:
   - `🎂`: `🎂` when `person.birthday` is set (including partial `MM-DD` birthdays), empty otherwise
   - `FB`: `✓` when `person.facebook` is set, empty otherwise
+  - `LI`: `✓` when `person.linkedin` is set, empty otherwise
   - `Name`: `person.name`
   - `Company`: `person.company` (or `-` if unset)
   - `Country`: `person.country` (or `-` if unset)
@@ -34,6 +35,7 @@
    - Full-width selectable table titled `People` with columns:
      - `🎂` (2 chars)
      - `FB` (2 chars)
+     - `LI` (2 chars)
      - `Name` (24 chars)
      - `Company` (22 chars)
      - `Country` (18 chars)
