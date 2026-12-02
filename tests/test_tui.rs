@@ -3255,11 +3255,20 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(people_rows(&app).len(), 3);
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // Enter opens PersonDetail for selected person; Esc returns to PeopleList; Esc again returns to TodoList
+    // Enter opens PersonDetail for selected person; Esc returns to PeopleList
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::PersonDetail(_)));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::PeopleList));
+
+    // 'a' opens NewPerson; discarding returns to PeopleList
+    app.handle_key_event(key(KeyCode::Char('a')));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    // Esc again returns to TodoList
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::TodoList));
 }

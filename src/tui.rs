@@ -1238,7 +1238,7 @@ impl App {
                     self.error_message = None;
                 } else {
                     let return_to = match &self.screen {
-                        Screen::PersonDetail(st) => st.return_to.clone(),
+                        Screen::PersonDetail(st) | Screen::NewPerson(st) => st.return_to.clone(),
                         _ => PersonReturnTarget::TodoList,
                     };
                     crate::tui_person::leave_person_detail(self, return_to);
@@ -1287,10 +1287,12 @@ impl App {
                 }
             }
             ModalAction::DiscardNewPerson => {
-                self.error_message = None;
+                let return_to = match &self.screen {
+                    Screen::NewPerson(st) => st.return_to.clone(),
+                    _ => PersonReturnTarget::TodoList,
+                };
+                crate::tui_person::leave_person_detail(self, return_to);
                 self.status_message = Some("New person discarded.".to_string());
-                self.screen = Screen::TodoList;
-                self.normalize_table_selection();
             }
             ModalAction::ValidationError(msg) => {
                 self.error_message = Some(msg);

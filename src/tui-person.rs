@@ -855,11 +855,10 @@ pub(crate) fn save_current_screen(app: &mut App) {
             }
             let created_name = st.draft.name.clone();
             let created_file = st.draft_filename.clone();
+            let return_to = st.return_to.clone();
             app.people.push(st.draft.clone());
-            app.error_message = None;
+            leave_person_detail(app, return_to);
             app.status_message = Some(format!("Created {created_file} ({created_name})."));
-            app.screen = Screen::TodoList;
-            app.normalize_table_selection();
         }
         Screen::TodoList
         | Screen::MeetupsList

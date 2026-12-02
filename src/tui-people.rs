@@ -99,6 +99,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ),
             ("Home / End", "Jump to first / last row".to_string()),
             ("Enter", "Open Person Detail & Edit view".to_string()),
+            ("a", "Add a new person".to_string()),
             (
                 "/",
                 "Filter by country (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
@@ -173,6 +174,12 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('q') => {
             app.should_quit = true;
+        }
+        KeyCode::Char('a') => {
+            app.status_message = None;
+            let mut state = DetailState::for_new(&app.cm_path);
+            state.return_to = PersonReturnTarget::PeopleList;
+            app.screen = Screen::NewPerson(Box::new(state));
         }
         KeyCode::Char('/') => {
             app.people_filter_active = true;
@@ -358,7 +365,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
             " | Esc: Clear Filter"
         };
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Filter Country{esc_hint} | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: Add | /: Filter Country{esc_hint} | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

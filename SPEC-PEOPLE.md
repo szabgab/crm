@@ -57,6 +57,7 @@
 | `PageUp` / `PageDown` | Jump `tui.page_size` rows up/down (clamped to bounds). |
 | `Home` / `End` | Jump to the first / last row. |
 | `Enter` | Open `PersonDetailView` for the selected person (leaving `PersonDetailView` returns to `PeopleListView`). |
+| `a` | Open `NewPersonView` to add a new person (leaving `NewPersonView` returns to `PeopleListView`). |
 | `/` | Activate country filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears). |
 | `Esc` | Clear an active country filter, or return to `TodoListView` if no filter is active. |
 | `Tab` | Switch to `TodoListView`. |
