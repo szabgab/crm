@@ -110,7 +110,7 @@ Lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the 
 
 ## 5. Screen 2: Person Detail & Edit View (`PersonDetailView`)
 
-When the user presses `Enter` on a row in `TodoListView`, the screen switches to `PersonDetailView`, displaying the entire `Person` record and focusing the selected `Todo` entry.
+Implemented in `src/tui-person.rs`. When the user presses `Enter` on a row in `TodoListView`, the screen switches to `PersonDetailView`, displaying the entire `Person` record and focusing the selected `Todo` entry.
 
 ### Layout
 The full-screen view is divided into navigable sections:
@@ -209,7 +209,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
 
 ## 6. Screen 3: Create New Person View (`NewPersonView`)
 
-Pressing `a` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
+Implemented in `src/tui-person.rs`. Pressing `a` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
 
 ### Form Fields & Defaults
 | Field | Initial Value | Validation Requirement |

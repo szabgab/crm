@@ -9,6 +9,8 @@ pub mod tui;
 pub mod tui_events;
 #[path = "tui-people.rs"]
 pub mod tui_people;
+#[path = "tui-person.rs"]
+pub mod tui_person;
 #[path = "tui-todo.rs"]
 pub mod tui_todo;
 

@@ -1,5 +1,5 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use chrono::{Local, NaiveDate};
@@ -19,8 +19,8 @@ use ratatui::{Frame, Terminal};
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
-    save_person, slugify_person_filename, validate_person, validate_person_filename, Channel,
-    Company, Event, LocationsConfig, PeopleConfig, Person, Relationship, Status, Todo, TuiConfig,
+    save_person, slugify_person_filename, Channel, Company, Event, LocationsConfig, PeopleConfig,
+    Person, Relationship, Status, Todo, TuiConfig,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,30 +45,7 @@ pub struct TodoRow {
     pub is_birthday: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DetailItem {
-    Filename,
-    Name,
-    Birthday,
-    Title,
-    Company,
-    Status,
-    City,
-    State,
-    Country,
-    Home,
-    Linkedin,
-    Github,
-    Gitlab,
-    Crates,
-    Facebook,
-    Technologies,
-    Relationships,
-    Languages,
-    Comment,
-    Todo(usize),
-    Event(usize),
-}
+pub use crate::tui_person::{DetailItem, DetailState, PersonReturnTarget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextTarget {
@@ -186,7 +163,7 @@ pub enum EditModal {
 }
 
 impl EditModal {
-    fn text(
+    pub(crate) fn text(
         label: &'static str,
         target: TextTarget,
         value: String,
@@ -205,7 +182,7 @@ impl EditModal {
         }
     }
 
-    fn multiline_text(
+    pub(crate) fn multiline_text(
         label: &'static str,
         target: TextTarget,
         value: String,
@@ -235,7 +212,7 @@ impl EditModal {
         }
     }
 
-    fn single_enum(
+    pub(crate) fn single_enum(
         label: &'static str,
         target: SingleEnumTarget,
         selected: usize,
@@ -253,7 +230,7 @@ impl EditModal {
         }
     }
 
-    fn multi_enum(
+    pub(crate) fn multi_enum(
         label: &'static str,
         target: MultiEnumTarget,
         chosen: Vec<usize>,
@@ -270,7 +247,7 @@ impl EditModal {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn item_editor(
+    pub(crate) fn item_editor(
         kind: ItemKind,
         index: usize,
         item_status: ItemKind,
@@ -308,7 +285,7 @@ impl EditModal {
         }
     }
 
-    fn confirm_close(
+    pub(crate) fn confirm_close(
         title: &'static str,
         prompt: &'static str,
         resume_modal: Option<Box<EditModal>>,
@@ -322,7 +299,11 @@ impl EditModal {
     }
 }
 
-fn optional_list_index(current: Option<&str>, options: &[String], allow_none: bool) -> usize {
+pub(crate) fn optional_list_index(
+    current: Option<&str>,
+    options: &[String],
+    allow_none: bool,
+) -> usize {
     let offset = usize::from(allow_none);
     current
         .and_then(|val| options.iter().position(|x| x == val))
@@ -330,7 +311,7 @@ fn optional_list_index(current: Option<&str>, options: &[String], allow_none: bo
         .unwrap_or(0)
 }
 
-fn selected_indices<T>(items: &[T], mut pred: impl FnMut(&T) -> bool) -> Vec<usize> {
+pub(crate) fn selected_indices<T>(items: &[T], mut pred: impl FnMut(&T) -> bool) -> Vec<usize> {
     items
         .iter()
         .enumerate()
@@ -394,177 +375,6 @@ pub(crate) fn table_select_first(state: &mut TableState, len: usize) {
 pub(crate) fn table_select_last(state: &mut TableState, len: usize) {
     if len > 0 {
         state.select(Some(len - 1));
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum PersonReturnTarget {
-    TodoList,
-    PeopleList,
-    NewPerson(Box<DetailState>),
-}
-
-#[derive(Debug, Clone)]
-pub struct DetailState {
-    pub person_idx: Option<usize>,
-    pub draft: Person,
-    pub draft_filename: String,
-    pub filename_manually_edited: bool,
-    pub focus_idx: usize,
-    pub list_state: ListState,
-    pub edit_modal: Option<EditModal>,
-    pub return_to: PersonReturnTarget,
-}
-
-impl DetailState {
-    pub fn for_existing(person_idx: usize, person: Person, focused_todo: Option<usize>) -> Self {
-        let filename = Path::new(&person.filename)
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_string();
-        let mut state = Self {
-            person_idx: Some(person_idx),
-            draft: person,
-            draft_filename: filename,
-            filename_manually_edited: true,
-            focus_idx: 0,
-            list_state: ListState::default(),
-            edit_modal: None,
-            return_to: PersonReturnTarget::TodoList,
-        };
-        let items = state.items();
-        if let Some(todo_idx) = focused_todo {
-            if let Some(pos) = items
-                .iter()
-                .position(|it| *it == DetailItem::Todo(todo_idx))
-            {
-                state.focus_idx = pos;
-            }
-        }
-        state.list_state.select(Some(state.focus_idx));
-        state
-    }
-
-    pub fn for_new(cm_path: &Path) -> Self {
-        let person = Person {
-            filename: cm_path.join("people").to_string_lossy().to_string(),
-            name: String::new(),
-            birthday: None,
-            title: None,
-            city: None,
-            state: None,
-            country: None,
-            company: None,
-            home: None,
-            linkedin: None,
-            github: None,
-            gitlab: None,
-            crates: None,
-            facebook: None,
-            technologies: vec![],
-            relationships: None,
-            status: Status::Active,
-            languages: vec![],
-            todo: vec![],
-            events: vec![],
-            comment: None,
-        };
-        let mut list_state = ListState::default();
-        list_state.select(Some(0));
-        Self {
-            person_idx: None,
-            draft: person,
-            draft_filename: String::new(),
-            filename_manually_edited: false,
-            focus_idx: 0,
-            list_state,
-            edit_modal: None,
-            return_to: PersonReturnTarget::TodoList,
-        }
-    }
-
-    pub fn is_new(&self) -> bool {
-        self.person_idx.is_none()
-    }
-
-    pub fn items(&self) -> Vec<DetailItem> {
-        let mut items = Vec::new();
-        if self.is_new() {
-            items.push(DetailItem::Name);
-            items.push(DetailItem::Filename);
-        } else {
-            items.push(DetailItem::Name);
-        }
-        items.extend_from_slice(&[
-            DetailItem::Birthday,
-            DetailItem::Title,
-            DetailItem::Company,
-            DetailItem::Status,
-            DetailItem::City,
-            DetailItem::State,
-            DetailItem::Country,
-            DetailItem::Home,
-            DetailItem::Linkedin,
-            DetailItem::Github,
-            DetailItem::Gitlab,
-            DetailItem::Crates,
-            DetailItem::Facebook,
-            DetailItem::Technologies,
-            DetailItem::Relationships,
-            DetailItem::Languages,
-            DetailItem::Comment,
-        ]);
-        let mut timeline: Vec<(&str, u8, usize, DetailItem)> = Vec::new();
-        for (idx, e) in self.draft.events.iter().enumerate() {
-            timeline.push((&e.date, 0, idx, DetailItem::Event(idx)));
-        }
-        for (idx, t) in self.draft.todo.iter().enumerate() {
-            timeline.push((&t.date, 1, idx, DetailItem::Todo(idx)));
-        }
-        timeline.sort_by(|a, b| {
-            a.0.cmp(b.0)
-                .then_with(|| a.1.cmp(&b.1))
-                .then_with(|| a.2.cmp(&b.2))
-        });
-        for (_, _, _, item) in timeline {
-            items.push(item);
-        }
-        items
-    }
-
-    pub fn focused_item(&self) -> Option<DetailItem> {
-        let items = self.items();
-        items.get(self.focus_idx).copied()
-    }
-
-    pub fn clamp_focus(&mut self) {
-        let len = self.items().len();
-        if len == 0 {
-            self.focus_idx = 0;
-            self.list_state.select(None);
-        } else {
-            if self.focus_idx >= len {
-                self.focus_idx = len - 1;
-            }
-            self.list_state.select(Some(self.focus_idx));
-        }
-    }
-
-    pub fn focus_item(&mut self, target: DetailItem) {
-        if let Some(pos) = self.items().iter().position(|it| *it == target) {
-            self.focus_idx = pos;
-            self.list_state.select(Some(pos));
-        }
-    }
-
-    fn section_start_indices(&self) -> [usize; 2] {
-        let items = self.items();
-        let items_start = items
-            .iter()
-            .position(|it| matches!(it, DetailItem::Todo(_) | DetailItem::Event(_)))
-            .unwrap_or(0);
-        [0, items_start]
     }
 }
 
@@ -811,7 +621,9 @@ impl App {
             Screen::TodoList => crate::tui_todo::handle_todo_list_key(self, key),
             Screen::MeetupsList => self.handle_meetups_list_key(key),
             Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
-            Screen::PersonDetail(_) | Screen::NewPerson(_) => self.handle_detail_key(key),
+            Screen::PersonDetail(_) | Screen::NewPerson(_) => {
+                crate::tui_person::handle_detail_key(self, key)
+            }
             Screen::EventsList => crate::tui_events::handle_events_list_key(self, key),
             Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::handle_event_detail_key(self, key)
@@ -873,454 +685,13 @@ impl App {
         }
     }
 
-    fn handle_detail_key(&mut self, key: KeyEvent) {
-        let is_modal_open = match &self.screen {
-            Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
-            Screen::TodoList | Screen::MeetupsList | Screen::PeopleList | Screen::EventsList => {
-                false
-            }
-            Screen::EventDetail(_) | Screen::NewEvent(_) => return,
-        };
-        if is_modal_open {
-            self.handle_modal_key(key);
-            return;
-        }
-
-        // Ctrl+S explicitly saves NewPerson (or existing Person)
-        if key.code == KeyCode::Char('s') && key.modifiers.contains(KeyModifiers::CONTROL) {
-            self.save_current_screen();
-            return;
-        }
-
-        let focused = match &self.screen {
-            Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
-            Screen::TodoList
-            | Screen::MeetupsList
-            | Screen::PeopleList
-            | Screen::EventsList
-            | Screen::EventDetail(_)
-            | Screen::NewEvent(_) => None,
-        };
-
-        let step = self.tui_config.effective_page_size();
-        match key.code {
-            KeyCode::Esc | KeyCode::Char('<') => match &mut self.screen {
-                Screen::NewPerson(st) => {
-                    st.edit_modal = Some(EditModal::confirm_close(
-                        " Unsaved New Person ",
-                        "New person has not been saved yet. What would you like to do?",
-                        None,
-                    ));
-                }
-                Screen::PersonDetail(st) => {
-                    let has_changes = st
-                        .person_idx
-                        .and_then(|idx| self.people.get(idx))
-                        .is_some_and(|orig| *orig != st.draft);
-                    if has_changes {
-                        st.edit_modal = Some(EditModal::confirm_close(
-                            " Unsaved Person ",
-                            "Person changes have not been saved yet. What would you like to do?",
-                            None,
-                        ));
-                    } else {
-                        let return_to = st.return_to.clone();
-                        self.leave_person_detail(return_to);
-                    }
-                }
-                _ => {}
-            },
-            KeyCode::Down | KeyCode::Char('j') => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    let len = st.items().len();
-                    if st.focus_idx + 1 < len {
-                        st.focus_idx += 1;
-                    }
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    st.focus_idx = st.focus_idx.saturating_sub(1);
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::PageDown => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    st.focus_idx = st.focus_idx.saturating_add(step);
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::PageUp => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    st.focus_idx = st.focus_idx.saturating_sub(step);
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::Home => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    st.focus_idx = 0;
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::End => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    st.focus_idx = st.items().len().saturating_sub(1);
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::Tab | KeyCode::BackTab => {
-                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                    let [meta_start, items_start] = st.section_start_indices();
-                    st.focus_idx = if st.focus_idx < items_start {
-                        items_start
-                    } else {
-                        meta_start
-                    };
-                    st.clamp_focus();
-                }
-            }
-            KeyCode::Char('a') => {
-                let kind = match focused {
-                    Some(DetailItem::Event(_)) => ItemKind::Event,
-                    _ => ItemKind::Todo,
-                };
-                self.add_and_edit_item(kind);
-            }
-            KeyCode::Char('d') => {
-                let target = match focused {
-                    Some(DetailItem::Todo(idx)) => Some((ItemKind::Todo, idx)),
-                    Some(DetailItem::Event(idx)) => Some((ItemKind::Event, idx)),
-                    _ => None,
-                };
-                if let Some((kind, index)) = target {
-                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                        st.edit_modal = Some(EditModal::ConfirmDelete { kind, index });
-                    }
-                }
-            }
-            KeyCode::Char('x') => {
-                if let Some(DetailItem::Todo(idx)) = focused {
-                    self.complete_todo_item(idx);
-                }
-            }
-            KeyCode::Char('p') => {
-                if let Some(DetailItem::Todo(todo_idx)) = focused {
-                    let person_idx = match &self.screen {
-                        Screen::PersonDetail(st) => st.person_idx,
-                        _ => None,
-                    };
-                    self.postpone_modal = Some(PostponeState {
-                        person_idx,
-                        todo_idx,
-                        selected: 0,
-                        custom_days: String::new(),
-                    });
-                }
-            }
-            KeyCode::Enter | KeyCode::Char('e') => {
-                if let Some(item) = focused {
-                    self.open_edit_modal(item);
-                }
-            }
-            _ => {
-                self.show_unknown_key_error(key);
-            }
-        }
-    }
-
     pub(crate) fn show_unknown_key_error(&mut self, key: KeyEvent) {
         if let Some(name) = format_key_code(key.code) {
             self.error_message = Some(format!("Unknown key {name} (press 'h' for help)."));
         }
     }
 
-    fn add_and_edit_item(&mut self, kind: ItemKind) {
-        let today_str = self.today.format("%Y.%m.%d").to_string();
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            let snapshot = st.draft.clone();
-            match kind {
-                ItemKind::Todo => {
-                    let index = st.draft.todo.len();
-                    st.draft.todo.push(Todo {
-                        date: today_str.clone(),
-                        how: Channel::Other,
-                        text: String::new(),
-                    });
-                    st.focus_item(DetailItem::Todo(index));
-                    st.edit_modal = Some(EditModal::item_editor(
-                        ItemKind::Todo,
-                        index,
-                        ItemKind::Todo,
-                        today_str,
-                        None,
-                        String::new(),
-                        snapshot,
-                        true,
-                    ));
-                }
-                ItemKind::Event => {
-                    let index = st.draft.events.len();
-                    st.draft.events.push(Event {
-                        date: today_str.clone(),
-                        how: Channel::Other,
-                        text: String::new(),
-                    });
-                    st.focus_item(DetailItem::Event(index));
-                    st.edit_modal = Some(EditModal::item_editor(
-                        ItemKind::Event,
-                        index,
-                        ItemKind::Event,
-                        today_str,
-                        None,
-                        String::new(),
-                        snapshot,
-                        true,
-                    ));
-                }
-            }
-        }
-    }
-
-    fn complete_todo_item(&mut self, todo_idx: usize) {
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            if todo_idx >= st.draft.todo.len() {
-                return;
-            }
-            let snapshot = st.draft.clone();
-            let todo = st.draft.todo.remove(todo_idx);
-            let event = Event {
-                date: todo.date.clone(),
-                how: todo.how,
-                text: todo.text.clone(),
-            };
-            let index = st.draft.events.len();
-            st.draft.events.push(event);
-            st.focus_item(DetailItem::Event(index));
-            st.edit_modal = Some(EditModal::item_editor(
-                ItemKind::Event,
-                index,
-                ItemKind::Event,
-                todo.date,
-                Some(todo.how),
-                todo.text,
-                snapshot,
-                false,
-            ));
-            self.status_message = Some("Moved TODO to Events.".to_string());
-        }
-    }
-
-    fn open_edit_modal(&mut self, item: DetailItem) {
-        self.error_message = None;
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            let snapshot = st.draft.clone();
-            let filename_snapshot = st.draft_filename.clone();
-            let modal = match item {
-                DetailItem::Filename => EditModal::text(
-                    "Filename (^[a-z-]+\\.yaml$)",
-                    TextTarget::Filename,
-                    st.draft_filename.clone(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Name => EditModal::text(
-                    "Name (required)",
-                    TextTarget::Name,
-                    st.draft.name.clone(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Birthday => EditModal::text(
-                    "Birthday (YYYY-MM-DD or MM-DD)",
-                    TextTarget::Birthday,
-                    st.draft.birthday.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Title => EditModal::text(
-                    "Title",
-                    TextTarget::Title,
-                    st.draft.title.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Company => EditModal::text(
-                    "Company",
-                    TextTarget::Company,
-                    st.draft.company.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Home => EditModal::text(
-                    "Home URL",
-                    TextTarget::Home,
-                    st.draft.home.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Linkedin => EditModal::text(
-                    "LinkedIn",
-                    TextTarget::Linkedin,
-                    st.draft.linkedin.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Github => EditModal::text(
-                    "GitHub",
-                    TextTarget::Github,
-                    st.draft.github.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Gitlab => EditModal::text(
-                    "GitLab",
-                    TextTarget::Gitlab,
-                    st.draft.gitlab.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Crates => EditModal::text(
-                    "Crates.io",
-                    TextTarget::Crates,
-                    st.draft.crates.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Facebook => EditModal::text(
-                    "Facebook",
-                    TextTarget::Facebook,
-                    st.draft.facebook.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Comment => EditModal::multiline_text(
-                    "Comment",
-                    TextTarget::Comment,
-                    st.draft.comment.clone().unwrap_or_default(),
-                    snapshot,
-                    filename_snapshot,
-                ),
-                DetailItem::Status => {
-                    let selected = Status::ALL
-                        .iter()
-                        .position(|s| *s == st.draft.status)
-                        .unwrap_or(0);
-                    EditModal::single_enum(
-                        "Status (required)",
-                        SingleEnumTarget::Status,
-                        selected,
-                        false,
-                        snapshot,
-                    )
-                }
-                DetailItem::City => {
-                    let selected =
-                        optional_list_index(st.draft.city.as_deref(), &self.locations.cities, true);
-                    EditModal::single_enum("City", SingleEnumTarget::City, selected, true, snapshot)
-                }
-                DetailItem::State => {
-                    let selected = optional_list_index(
-                        st.draft.state.as_deref(),
-                        &self.locations.states,
-                        true,
-                    );
-                    EditModal::single_enum(
-                        "State",
-                        SingleEnumTarget::State,
-                        selected,
-                        true,
-                        snapshot,
-                    )
-                }
-                DetailItem::Country => {
-                    let selected = optional_list_index(
-                        st.draft.country.as_deref(),
-                        &self.locations.countries,
-                        false,
-                    );
-                    EditModal::single_enum(
-                        "Country (required)",
-                        SingleEnumTarget::Country,
-                        selected,
-                        false,
-                        snapshot,
-                    )
-                }
-                DetailItem::Technologies => {
-                    let chosen = selected_indices(&self.people_config.technologies, |t| {
-                        st.draft.technologies.contains(t)
-                    });
-                    EditModal::multi_enum(
-                        "Technologies (Space to toggle)",
-                        MultiEnumTarget::Technologies,
-                        chosen,
-                        snapshot,
-                    )
-                }
-                DetailItem::Relationships => {
-                    let chosen = selected_indices(Relationship::ALL, |r| {
-                        st.draft
-                            .relationships
-                            .as_ref()
-                            .is_some_and(|list| list.contains(r))
-                    });
-                    EditModal::multi_enum(
-                        "Relationships (Space to toggle)",
-                        MultiEnumTarget::Relationships,
-                        chosen,
-                        snapshot,
-                    )
-                }
-                DetailItem::Languages => {
-                    let chosen = selected_indices(&self.people_config.languages, |l| {
-                        st.draft.languages.contains(l)
-                    });
-                    EditModal::multi_enum(
-                        "Languages (Space to toggle)",
-                        MultiEnumTarget::Languages,
-                        chosen,
-                        snapshot,
-                    )
-                }
-                DetailItem::Todo(idx) => {
-                    if let Some(todo) = st.draft.todo.get(idx) {
-                        EditModal::item_editor(
-                            ItemKind::Todo,
-                            idx,
-                            ItemKind::Todo,
-                            todo.date.clone(),
-                            Some(todo.how),
-                            todo.text.clone(),
-                            snapshot,
-                            false,
-                        )
-                    } else {
-                        return;
-                    }
-                }
-                DetailItem::Event(idx) => {
-                    if let Some(ev) = st.draft.events.get(idx) {
-                        EditModal::item_editor(
-                            ItemKind::Event,
-                            idx,
-                            ItemKind::Event,
-                            ev.date.clone(),
-                            Some(ev.how),
-                            ev.text.clone(),
-                            snapshot,
-                            false,
-                        )
-                    } else {
-                        return;
-                    }
-                }
-            };
-            st.edit_modal = Some(modal);
-        }
-    }
-
-    fn handle_modal_key(&mut self, key: KeyEvent) {
+    pub(crate) fn handle_modal_key(&mut self, key: KeyEvent) {
         enum ModalAction {
             None,
             Commit,
@@ -1710,7 +1081,7 @@ impl App {
         match action {
             ModalAction::None => {}
             ModalAction::Commit => {
-                self.finish_edit_modal();
+                crate::tui_person::finish_edit_modal(self);
             }
             ModalAction::CancelAndRevert(snapshot, maybe_fname) => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
@@ -1724,7 +1095,7 @@ impl App {
                 self.error_message = None;
             }
             ModalAction::ConfirmDelete(kind, idx) => {
-                self.delete_item(kind, idx);
+                crate::tui_person::delete_item(self, kind, idx);
             }
             ModalAction::CancelDelete => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
@@ -1810,11 +1181,11 @@ impl App {
                         st.edit_modal = Some(*item_modal);
                     }
                     match commit_res {
-                        Ok(()) => self.finish_edit_modal(),
+                        Ok(()) => crate::tui_person::finish_edit_modal(self),
                         Err(msg) => self.error_message = Some(msg),
                     }
                 } else {
-                    self.save_current_screen();
+                    crate::tui_person::save_current_screen(self);
                 }
             }
             ModalAction::KeepEditing => {
@@ -1870,7 +1241,7 @@ impl App {
                         Screen::PersonDetail(st) => st.return_to.clone(),
                         _ => PersonReturnTarget::TodoList,
                     };
-                    self.leave_person_detail(return_to);
+                    crate::tui_person::leave_person_detail(self, return_to);
                 }
             }
             ModalAction::ViewExistingPerson(existing_idx, filename) => {
@@ -1927,177 +1298,15 @@ impl App {
         }
     }
 
-    fn finish_edit_modal(&mut self) {
-        let is_existing = matches!(self.screen, Screen::PersonDetail(_));
-        if !is_existing {
-            // In NewPerson mode, check if the computed/edited filename already exists
-            if let Screen::NewPerson(st) = &mut self.screen {
-                let checked_name_or_file = matches!(
-                    st.edit_modal,
-                    Some(EditModal::Text {
-                        target: TextTarget::Name | TextTarget::Filename,
-                        ..
-                    })
-                );
-                let existing_path = self.cm_path.join("people").join(&st.draft_filename);
-                if checked_name_or_file && !st.draft_filename.is_empty() && existing_path.exists() {
-                    let existing_idx = self.people.iter().position(|p| {
-                        Path::new(&p.filename).file_name()
-                            == Some(std::ffi::OsStr::new(&st.draft_filename))
-                    });
-                    let existing_name = existing_idx.map(|i| self.people[i].name.clone());
-                    st.edit_modal = Some(EditModal::ConfirmExistingPerson {
-                        selected: 0,
-                        filename: st.draft_filename.clone(),
-                        existing_person_idx: existing_idx,
-                        existing_name,
-                    });
-                    self.error_message = None;
-                    return;
-                }
-                st.edit_modal = None;
-                st.clamp_focus();
-            }
-            self.error_message = None;
-            return;
-        }
-
-        // Existing person: keep events/todo sorted ascending by valid date, then validate (save happens when leaving the person page)
-        let validate_result = if let Screen::PersonDetail(st) = &mut self.screen {
-            sort_person_items_if_valid(&mut st.draft);
-            validate_person(&st.draft, self.today, &self.locations, &self.people_config)
-        } else {
-            Ok(())
-        };
-
-        match validate_result {
-            Ok(()) => {
-                if let Screen::PersonDetail(st) = &mut self.screen {
-                    st.edit_modal = None;
-                    st.clamp_focus();
-                }
-                self.error_message = None;
-            }
-            Err(err) => {
-                self.error_message = Some(format!(
-                    "Validation error: {err} (fix or press Esc to revert)"
-                ));
-                if let Screen::PersonDetail(st) = &mut self.screen {
-                    if let Some(modal) = &mut st.edit_modal {
-                        set_modal_validation_error(modal);
-                    }
-                }
-            }
-        }
-    }
-
-    fn delete_item(&mut self, kind: ItemKind, idx: usize) {
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            match kind {
-                ItemKind::Todo => {
-                    if idx < st.draft.todo.len() {
-                        st.draft.todo.remove(idx);
-                    }
-                }
-                ItemKind::Event => {
-                    if idx < st.draft.events.len() {
-                        st.draft.events.remove(idx);
-                    }
-                }
-            }
-            st.edit_modal = None;
-            st.clamp_focus();
-            self.error_message = None;
-            self.status_message = Some("Item deleted.".to_string());
-        }
-    }
-
-    fn leave_person_detail(&mut self, return_to: PersonReturnTarget) {
-        self.error_message = None;
-        self.status_message = None;
-        match return_to {
-            PersonReturnTarget::TodoList => {
-                self.screen = Screen::TodoList;
-                self.normalize_table_selection();
-            }
-            PersonReturnTarget::PeopleList => {
-                self.screen = Screen::PeopleList;
-                crate::tui_people::normalize_people_selection(self);
-            }
-            PersonReturnTarget::NewPerson(st) => {
-                self.screen = Screen::NewPerson(st);
-            }
-        }
-    }
-
-    fn save_current_screen(&mut self) {
-        match &mut self.screen {
-            Screen::PersonDetail(st) => {
-                sort_person_items_if_valid(&mut st.draft);
-                match save_person(&st.draft, self.today, &self.locations, &self.people_config) {
-                    Ok(()) => {
-                        if let Some(idx) = st.person_idx {
-                            self.people[idx] = st.draft.clone();
-                        }
-                        let return_to = st.return_to.clone();
-                        self.leave_person_detail(return_to);
-                    }
-                    Err(err) => {
-                        self.error_message = Some(format!("Cannot save: {err}"));
-                    }
-                }
-            }
-            Screen::NewPerson(st) => {
-                if let Err(err) = validate_person_filename(&st.draft_filename) {
-                    self.error_message = Some(format!("{err}"));
-                    return;
-                }
-                let full_path = self.cm_path.join("people").join(&st.draft_filename);
-                if full_path.exists() {
-                    self.error_message = Some(format!(
-                        "File '{}' already exists in people/",
-                        st.draft_filename
-                    ));
-                    return;
-                }
-                st.draft.filename = full_path.to_string_lossy().to_string();
-                sort_person_items_if_valid(&mut st.draft);
-                if let Err(err) =
-                    validate_person(&st.draft, self.today, &self.locations, &self.people_config)
-                {
-                    self.error_message = Some(format!("{err}"));
-                    return;
-                }
-                if let Err(err) =
-                    save_person(&st.draft, self.today, &self.locations, &self.people_config)
-                {
-                    self.error_message = Some(format!("Failed to write file: {err}"));
-                    return;
-                }
-                let created_name = st.draft.name.clone();
-                let created_file = st.draft_filename.clone();
-                self.people.push(st.draft.clone());
-                self.error_message = None;
-                self.status_message = Some(format!("Created {created_file} ({created_name})."));
-                self.screen = Screen::TodoList;
-                self.normalize_table_selection();
-            }
-            Screen::TodoList
-            | Screen::MeetupsList
-            | Screen::PeopleList
-            | Screen::EventsList
-            | Screen::EventDetail(_)
-            | Screen::NewEvent(_) => {}
-        }
-    }
-
     pub fn draw(&mut self, frame: &mut Frame) {
         match self.screen.clone() {
             Screen::TodoList => crate::tui_todo::draw_todo_list(self, frame),
             Screen::MeetupsList => self.draw_meetups_list(frame),
             Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
-            Screen::PersonDetail(st) => self.draw_detail_view(frame, &st, false),
-            Screen::NewPerson(st) => self.draw_detail_view(frame, &st, true),
+            Screen::PersonDetail(st) => {
+                crate::tui_person::draw_detail_view(self, frame, &st, false)
+            }
+            Screen::NewPerson(st) => crate::tui_person::draw_detail_view(self, frame, &st, true),
             Screen::EventsList => crate::tui_events::draw_events_list(self, frame),
             Screen::EventDetail(st) => {
                 crate::tui_events::draw_event_detail(self, frame, &st, false)
@@ -2375,41 +1584,10 @@ impl App {
                     ("q / Ctrl+C", "Quit the application".to_string()),
                 ],
             ),
-            Screen::PersonDetail(_) => (
-                "Person Detail & Edit View",
-                vec![
-                    (
-                        "Up / k, Down / j",
-                        "Move focus between fields and items".to_string(),
-                    ),
-                    ("PageUp / PageDown", page_desc.clone()),
-                    ("Home / End", "Jump to first / last item".to_string()),
-                    (
-                        "Tab / Shift+Tab",
-                        "Jump between Metadata, TODOs, and Events sections".to_string(),
-                    ),
-                    (
-                        "Enter / e",
-                        "Edit focused field, TODO, or Event (auto-saves on exit)".to_string(),
-                    ),
-                    ("a", "Add a new TODO or Event item".to_string()),
-                    (
-                        "d",
-                        "Delete focused TODO or Event (with confirmation)".to_string(),
-                    ),
-                    (
-                        "x",
-                        "Complete focused TODO (moves it to Events)".to_string(),
-                    ),
-                    ("p", "Postpone focused TODO".to_string()),
-                    (
-                        "Ctrl+S",
-                        "Explicitly validate and save YAML file".to_string(),
-                    ),
-                    ("Esc / <", "Return to TODOs & People listing".to_string()),
-                    ("h", "Show / close this help window".to_string()),
-                ],
-            ),
+            Screen::PersonDetail(_) | Screen::NewPerson(_) => {
+                crate::tui_person::help_entries(&self.screen, self.tui_config.effective_page_size())
+                    .unwrap()
+            }
             Screen::PeopleList => {
                 crate::tui_people::help_entries(self.tui_config.effective_page_size())
             }
@@ -2417,24 +1595,6 @@ impl App {
                 crate::tui_events::help_entries(&self.screen, self.tui_config.effective_page_size())
                     .unwrap()
             }
-            Screen::NewPerson(_) => (
-                "New Person Form",
-                vec![
-                    ("Up / k, Down / j", "Move focus between fields".to_string()),
-                    ("PageUp / PageDown", page_desc),
-                    ("Home / End", "Jump to first / last item".to_string()),
-                    ("Tab / Shift+Tab", "Jump between sections".to_string()),
-                    ("Enter / e", "Edit focused field".to_string()),
-                    ("a", "Add a TODO or Event item".to_string()),
-                    ("d", "Delete focused TODO or Event".to_string()),
-                    (
-                        "Ctrl+S",
-                        "Validate and save the new person YAML file".to_string(),
-                    ),
-                    ("Esc", "Cancel and return to listing".to_string()),
-                    ("h", "Show / close this help window".to_string()),
-                ],
-            ),
         };
 
         let mut lines = vec![
@@ -2549,85 +1709,6 @@ impl App {
             chunks[2],
         );
     }
-
-    fn draw_detail_view(&self, frame: &mut Frame, st: &DetailState, is_new: bool) {
-        let area = frame.area();
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3),
-                Constraint::Min(6),
-                Constraint::Length(2),
-            ])
-            .split(area);
-
-        let title = if is_new {
-            format!(" New Person — people/{} ", st.draft_filename)
-        } else {
-            format!(
-                " {} [{}] — {} ",
-                st.draft.name,
-                st.draft.status.as_str(),
-                st.draft.filename
-            )
-        };
-        let mode_label = if st.edit_modal.is_some() {
-            "EDIT"
-        } else {
-            "VIEW"
-        };
-        let header = Paragraph::new(format!("Mode: {mode_label}"))
-            .style(
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            )
-            .block(Block::default().borders(Borders::ALL).title(title));
-        frame.render_widget(header, chunks[0]);
-
-        let items = st.items();
-        let inner_width = chunks[1].width.saturating_sub(2) as usize;
-        let list_items: Vec<ListItem> = items
-            .iter()
-            .map(|item| build_detail_list_item(st, *item, inner_width, self.today))
-            .collect();
-
-        let list = List::new(list_items)
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(" Person Details, TODOs & Events "),
-            )
-            .highlight_style(
-                Style::default()
-                    .bg(Color::Blue)
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
-            );
-
-        let mut list_state = st.list_state.clone();
-        frame.render_stateful_widget(list, chunks[1], &mut list_state);
-
-        let footer_line = if let Some(msg) = &self.status_message {
-            Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
-        } else if is_new {
-            Line::from(
-                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add Todo/Event | Ctrl+S: Save New | h: Help | Esc: Cancel",
-            )
-        } else {
-            Line::from(
-                "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add | d: Delete | x: Complete TODO | h: Help | Esc: Back",
-            )
-        };
-        frame.render_widget(
-            Paragraph::new(footer_line).wrap(Wrap { trim: true }),
-            chunks[2],
-        );
-
-        if let Some(modal) = &st.edit_modal {
-            draw_edit_modal(frame, modal, area, &self.locations, &self.people_config);
-        }
-    }
 }
 
 pub(crate) fn todo_date_status(date: &str, today: NaiveDate) -> (bool, bool) {
@@ -2645,138 +1726,7 @@ pub(crate) fn todo_date_style_from_flags(is_overdue: bool, is_future: bool) -> S
     }
 }
 
-fn todo_date_style(date: &str, today: NaiveDate) -> Style {
-    let (is_overdue, is_future) = todo_date_status(date, today);
-    todo_date_style_from_flags(is_overdue, is_future)
-}
-
-fn wrap_text_lines(text: &str, avail: usize) -> Vec<String> {
-    let mut out_lines: Vec<String> = Vec::new();
-    for raw_line in text.split('\n') {
-        let mut current = String::new();
-        for word in raw_line.split_whitespace() {
-            let word_len = word.chars().count();
-            if !current.is_empty() {
-                if current.chars().count() + 1 + word_len <= avail {
-                    current.push(' ');
-                    current.push_str(word);
-                    continue;
-                }
-                out_lines.push(std::mem::take(&mut current));
-            }
-            if word_len <= avail {
-                current.push_str(word);
-            } else {
-                for ch in word.chars() {
-                    if current.chars().count() >= avail {
-                        out_lines.push(std::mem::take(&mut current));
-                    }
-                    current.push(ch);
-                }
-            }
-        }
-        out_lines.push(current);
-    }
-    out_lines
-}
-
-fn build_detail_list_item(
-    st: &DetailState,
-    item: DetailItem,
-    inner_width: usize,
-    today: NaiveDate,
-) -> ListItem<'static> {
-    let p = &st.draft;
-    match item {
-        DetailItem::Todo(idx) => {
-            let t = &p.todo[idx];
-            let how = t.how.as_str();
-            let prefix_len = format!("  [TODO]  {} ({}) ", t.date, how).chars().count();
-            let avail = inner_width.saturating_sub(prefix_len).max(1);
-            let wrapped = wrap_text_lines(&t.text, avail);
-            let indent = " ".repeat(prefix_len);
-            let date_style = todo_date_style(&t.date, today);
-            let mut lines = Vec::with_capacity(wrapped.len());
-            for (i, line) in wrapped.into_iter().enumerate() {
-                if i == 0 {
-                    lines.push(Line::from(vec![
-                        Span::raw("  [TODO]  "),
-                        Span::styled(t.date.clone(), date_style),
-                        Span::raw(format!(" ({how}) {line}")),
-                    ]));
-                } else {
-                    lines.push(Line::from(format!("{indent}{line}")));
-                }
-            }
-            ListItem::new(lines)
-        }
-        DetailItem::Event(idx) => {
-            let e = &p.events[idx];
-            let how = e.how.as_str();
-            let prefix = format!("  [EVENT] {} ({}) ", e.date, how);
-            let prefix_len = prefix.chars().count();
-            let avail = inner_width.saturating_sub(prefix_len).max(1);
-            let wrapped = wrap_text_lines(&e.text, avail);
-            let indent = " ".repeat(prefix_len);
-            let lines: Vec<Line<'static>> = wrapped
-                .into_iter()
-                .enumerate()
-                .map(|(i, line)| {
-                    let pfx = if i == 0 {
-                        prefix.as_str()
-                    } else {
-                        indent.as_str()
-                    };
-                    Line::from(format!("{pfx}{line}"))
-                })
-                .collect();
-            ListItem::new(lines)
-        }
-        _ => ListItem::new(format_detail_item(st, item)),
-    }
-}
-
-fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
-    let p = &st.draft;
-    match item {
-        DetailItem::Filename => format!("Filename      : {}", st.draft_filename),
-        DetailItem::Name => format!("Name*         : {}", p.name),
-        DetailItem::Birthday => format!("Birthday      : {}", p.birthday.as_deref().unwrap_or("")),
-        DetailItem::Title => format!("Title         : {}", p.title.as_deref().unwrap_or("")),
-        DetailItem::Company => format!("Company       : {}", p.company.as_deref().unwrap_or("")),
-        DetailItem::Status => format!("Status*       : {}", p.status.as_str()),
-        DetailItem::City => format!("City          : {}", p.city.as_deref().unwrap_or("")),
-        DetailItem::State => format!("State         : {}", p.state.as_deref().unwrap_or("")),
-        DetailItem::Country => format!(
-            "Country*      : {}",
-            p.country.as_deref().unwrap_or("<Missing>")
-        ),
-        DetailItem::Home => format!("Home          : {}", p.home.as_deref().unwrap_or("")),
-        DetailItem::Linkedin => format!("LinkedIn      : {}", p.linkedin.as_deref().unwrap_or("")),
-        DetailItem::Github => format!("GitHub        : {}", p.github.as_deref().unwrap_or("")),
-        DetailItem::Gitlab => format!("GitLab        : {}", p.gitlab.as_deref().unwrap_or("")),
-        DetailItem::Crates => format!("Crates        : {}", p.crates.as_deref().unwrap_or("")),
-        DetailItem::Facebook => format!("Facebook      : {}", p.facebook.as_deref().unwrap_or("")),
-        DetailItem::Technologies => {
-            format!("Technologies  : [{}]", p.technologies.join(", "))
-        }
-        DetailItem::Relationships => {
-            let list: Vec<&str> = p
-                .relationships
-                .as_ref()
-                .map(|r| r.iter().map(Relationship::as_str).collect())
-                .unwrap_or_default();
-            format!("Relationships : [{}]", list.join(", "))
-        }
-        DetailItem::Languages => {
-            format!("Languages     : [{}]", p.languages.join(", "))
-        }
-        DetailItem::Comment => format!("Comment       : {}", p.comment.as_deref().unwrap_or("")),
-        DetailItem::Todo(_) | DetailItem::Event(_) => String::new(),
-    }
-}
-
-fn draw_edit_modal(
+pub(crate) fn draw_edit_modal(
     frame: &mut Frame,
     modal: &EditModal,
     area: Rect,
@@ -3299,7 +2249,7 @@ fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
     out
 }
 
-fn set_modal_validation_error(modal: &mut EditModal) {
+pub(crate) fn set_modal_validation_error(modal: &mut EditModal) {
     match modal {
         EditModal::Text {
             had_validation_error,
@@ -3540,7 +2490,7 @@ fn apply_item_editor(
     }
 }
 
-fn sort_person_items_if_valid(person: &mut Person) {
+pub(crate) fn sort_person_items_if_valid(person: &mut Person) {
     if person
         .events
         .iter()
