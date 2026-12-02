@@ -3080,7 +3080,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             github: None,
             gitlab: None,
             crates: None,
-            facebook: None,
+            facebook: Some("https://www.facebook.com/alice".to_string()),
             technologies: vec![],
             relationships: None,
             languages: vec![],
@@ -3177,18 +3177,21 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[0].country, "Germany");
     assert_eq!(rows[0].how, "Phone");
     assert!(rows[0].has_birthday);
+    assert!(rows[0].has_facebook);
 
     assert_eq!(rows[1].name, "Bob");
     assert_eq!(rows[1].company, "Beta LLC");
     assert_eq!(rows[1].country, "France");
     assert_eq!(rows[1].how, "LinkedIn");
     assert!(rows[1].has_birthday);
+    assert!(!rows[1].has_facebook);
 
     assert_eq!(rows[2].name, "Charlie");
     assert_eq!(rows[2].company, "-");
     assert_eq!(rows[2].country, "Germany");
     assert_eq!(rows[2].how, "");
     assert!(!rows[2].has_birthday);
+    assert!(!rows[2].has_facebook);
 
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("CRM People | Showing: 3"));
@@ -3197,11 +3200,13 @@ fn test_tui_people_list_columns_how_and_country_filter() {
         .find(|l| l.contains("Alice"))
         .expect("Alice row");
     assert!(alice_line.contains("🎂"));
+    assert!(alice_line.contains("✓"));
     let bob_line = rendered
         .lines()
         .find(|l| l.contains("Bob"))
         .expect("Bob row");
     assert!(bob_line.contains("🎂"));
+    assert!(!bob_line.contains("✓"));
     let charlie_line = rendered
         .lines()
         .find(|l| l.contains("Charlie"))
