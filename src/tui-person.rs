@@ -281,7 +281,7 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
     let is_modal_open = match &app.screen {
         Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
         Screen::TodoList | Screen::MeetupsList | Screen::PeopleList | Screen::EventsList => false,
-        Screen::EventDetail(_) | Screen::NewEvent(_) => return,
+        Screen::EventDetail(_) | Screen::NewEvent(_) | Screen::Config(_) => return,
     };
     if is_modal_open {
         app.handle_modal_key(key);
@@ -301,7 +301,8 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
         | Screen::PeopleList
         | Screen::EventsList
         | Screen::EventDetail(_)
-        | Screen::NewEvent(_) => None,
+        | Screen::NewEvent(_)
+        | Screen::Config(_) => None,
     };
 
     let step = app.tui_config.effective_page_size();
@@ -865,7 +866,8 @@ pub(crate) fn save_current_screen(app: &mut App) {
         | Screen::PeopleList
         | Screen::EventsList
         | Screen::EventDetail(_)
-        | Screen::NewEvent(_) => {}
+        | Screen::NewEvent(_)
+        | Screen::Config(_) => {}
     }
 }
 

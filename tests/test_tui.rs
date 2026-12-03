@@ -3348,3 +3348,129 @@ fn test_tui_new_person_checks_existing_filename_and_allows_viewing() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_config_editor_and_renames() {
+    let tmp = make_temp_cm_dir("config-editor");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read temp people");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 3).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Switch to PeopleList, then open Config with Alt+c
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    let alt_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT);
+    app.handle_key_event(alt_c);
+    assert!(matches!(app.screen, Screen::Config(_)));
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("tui.page_size"));
+    assert!(rendered.contains("locations.countries"));
+
+    // Unchanged Esc returns immediately to PeopleList
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    // Open Config again
+    app.handle_key_event(alt_c);
+    assert!(matches!(app.screen, Screen::Config(_)));
+
+    // Edit tui.page_size (index 0): invalid value shows error, valid value updates draft
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Backspace));
+    type_str(&mut app, "0");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::Backspace));
+    type_str(&mut app, "15");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_none());
+
+    // Open locations.countries list editor (index 1)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    let list_view = render_to_string(&mut app);
+    assert!(list_view.contains("Editing locations.countries"));
+
+    // Adding duplicate "Canada" is rejected
+    app.handle_key_event(key(KeyCode::Char('a')));
+    type_str(&mut app, "Canada");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("already exists")));
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::Esc)); // cancel modal
+
+    // Add "Brazil"
+    app.handle_key_event(key(KeyCode::Char('a')));
+    type_str(&mut app, "Brazil");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Delete "Brazil" (unused -> allowed)
+    app.handle_key_event(key(KeyCode::Char('d')));
+
+    // Filter for "USA" (used by valid people fixtures) and try to delete -> blocked!
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "USA");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Cannot remove 'USA'") && m.contains("used by")));
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+
+    // Rename "USA" -> "United States"
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "United States");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Close filter, close list editor
+    app.handle_key_event(key(KeyCode::Esc)); // clears filter
+    app.handle_key_event(key(KeyCode::Esc)); // back to Config overview
+
+    // Esc with unsaved changes opens ConfirmClose; 'Esc' keeps editing
+    app.handle_key_event(key(KeyCode::Esc));
+    let confirm = render_to_string(&mut app);
+    assert!(confirm.contains("Unsaved Config"));
+    app.handle_key_event(key(KeyCode::Esc)); // Keep editing
+
+    // Save with Ctrl+S -> returns to PeopleList, writes config.toml and updates people/*.yaml
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    assert_eq!(app.tui_config.page_size, 15);
+    assert!(app
+        .locations
+        .countries
+        .contains(&"United States".to_string()));
+    assert!(!app.locations.countries.contains(&"USA".to_string()));
+
+    let saved_cfg = crm::read_app_config(tmp.to_str().unwrap()).expect("reload config.toml");
+    assert_eq!(saved_cfg.tui.page_size, 15);
+    assert!(saved_cfg
+        .locations
+        .countries
+        .contains(&"United States".to_string()));
+
+    let reloaded_people = read_people(tmp.to_str().unwrap()).expect("reload people");
+    assert!(reloaded_people
+        .iter()
+        .any(|p| p.country.as_deref() == Some("United States")));
+    assert!(!reloaded_people
+        .iter()
+        .any(|p| p.country.as_deref() == Some("USA")));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

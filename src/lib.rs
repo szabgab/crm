@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 pub mod events;
 pub mod tui;
+#[path = "tui-config.rs"]
+pub mod tui_config;
 #[path = "tui-events.rs"]
 pub mod tui_events;
 #[path = "tui-people.rs"]
@@ -16,7 +18,7 @@ pub mod tui_todo;
 
 pub const DEFAULT_TUI_PAGE_SIZE: usize = 20;
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct TuiConfig {
     #[serde(default = "default_tui_page_size")]
     pub page_size: usize,
@@ -40,7 +42,7 @@ impl TuiConfig {
     }
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
 pub struct LocationsConfig {
     #[serde(default)]
     pub countries: Vec<String>,
@@ -50,7 +52,7 @@ pub struct LocationsConfig {
     pub cities: Vec<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
 pub struct PeopleConfig {
     #[serde(default)]
     pub languages: Vec<String>,
@@ -64,7 +66,7 @@ pub struct RootConfig {
     pub cm: String,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
@@ -85,6 +87,20 @@ pub fn read_app_config(cm_path: &str) -> anyhow::Result<Config> {
     let config: Config = toml::from_str(&content)
         .map_err(|e| anyhow::anyhow!("Invalid '{}': {e}", path.display()))?;
     Ok(config)
+}
+
+/// Saves `<cm>/config.toml` atomically using pretty-printed TOML.
+pub fn save_app_config(cm_path: &Path, config: &Config) -> anyhow::Result<()> {
+    if config.tui.page_size < 1 {
+        anyhow::bail!("tui.page_size must be at least 1");
+    }
+    std::fs::create_dir_all(cm_path)?;
+    let path = cm_path.join("config.toml");
+    let toml_str = toml::to_string_pretty(config)?;
+    let tmp_path = cm_path.join(".config.toml.tmp");
+    std::fs::write(&tmp_path, toml_str)?;
+    std::fs::rename(&tmp_path, &path)?;
+    Ok(())
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]

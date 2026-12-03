@@ -402,6 +402,7 @@ pub enum Screen {
     EventsList,
     EventDetail(Box<crate::tui_events::EventDetailState>),
     NewEvent(Box<crate::tui_events::EventDetailState>),
+    Config(Box<crate::tui_config::ConfigState>),
 }
 
 pub struct App {
@@ -574,6 +575,7 @@ impl App {
             Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::is_input_active(&self.screen)
             }
+            Screen::Config(_) => crate::tui_config::is_input_active(&self.screen),
         }
     }
 
@@ -617,6 +619,17 @@ impl App {
             self.show_help = true;
             return;
         }
+        if !self.is_input_active()
+            && key.code == KeyCode::Char('c')
+            && key.modifiers.contains(KeyModifiers::ALT)
+            && matches!(
+                self.screen,
+                Screen::TodoList | Screen::MeetupsList | Screen::EventsList | Screen::PeopleList
+            )
+        {
+            crate::tui_config::open_config_screen(self);
+            return;
+        }
         match &self.screen {
             Screen::TodoList => crate::tui_todo::handle_todo_list_key(self, key),
             Screen::MeetupsList => self.handle_meetups_list_key(key),
@@ -628,6 +641,7 @@ impl App {
             Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::handle_event_detail_key(self, key)
             }
+            Screen::Config(_) => crate::tui_config::handle_config_key(self, key),
         }
     }
 
@@ -1314,6 +1328,7 @@ impl App {
                 crate::tui_events::draw_event_detail(self, frame, &st, false)
             }
             Screen::NewEvent(st) => crate::tui_events::draw_event_detail(self, frame, &st, true),
+            Screen::Config(st) => crate::tui_config::draw_config_view(self, frame, &st),
         }
         if let Some(postpone) = &self.postpone_modal {
             self.draw_postpone_popup(frame, postpone);
@@ -1595,6 +1610,10 @@ impl App {
             }
             Screen::EventsList | Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::help_entries(&self.screen, self.tui_config.effective_page_size())
+                    .unwrap()
+            }
+            Screen::Config(_) => {
+                crate::tui_config::help_entries(&self.screen, self.tui_config.effective_page_size())
                     .unwrap()
             }
         };
@@ -2238,7 +2257,7 @@ fn format_key_code(code: KeyCode) -> Option<String> {
     }
 }
 
-fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
+pub(crate) fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
     let byte_idx = s
         .char_indices()
         .nth(char_idx)
