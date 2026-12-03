@@ -16,21 +16,22 @@
   - `Name`: `person.name`
   - `Company`: `person.company` (or `-` if unset)
   - `Country`: `person.country` (or `-` if unset)
+  - `Status`: `person.status` (`Active`, `Bad`, `Dormant`, `Scheduled`, or `Waiting`)
   - `How`:
     - The `how` field of the person's next `Todo` item (earliest `date`),
     - Or, if the person has no `Todo` items, the `how` field of the person's last `Event` item (latest `date`),
     - Or empty (`""`) if the person has neither `Todo` nor `Event` items.
-- **Country filtering**:
-  - Pressing `/` activates live country filter mode (`Country Search: <query>_`).
-  - Matches case-insensitively (including ASCII transliteration via `deunicode`) against `person.country`. People without a `country` do not match a non-empty filter.
-  - Matching substrings inside the `Country` column are highlighted (black bold text on yellow background).
+- **Country & Status filtering**:
+  - Pressing `/` activates live filter mode (`Country/Status Search: <query>_`).
+  - Matches case-insensitively (including ASCII transliteration via `deunicode`) against `person.country` or `person.status`.
+  - Matching substrings inside the `Country` and `Status` columns are highlighted (black bold text on yellow background).
 
 ---
 
 ## 3. Layout
 
 1. **Top Bar (Header)**:
-   - Displays `CRM People | Showing: <N>` along with the active/applied country filter when present.
+   - Displays `CRM People | Showing: <N>` along with the active/applied country/status filter when present.
 2. **Center Area (Table)**:
    - Full-width selectable table titled `People` with columns:
      - `🎂` (2 chars)
@@ -39,10 +40,11 @@
      - `Name` (24 chars)
      - `Company` (22 chars)
      - `Country` (18 chars)
+     - `Status` (10 chars)
      - `How` (remaining width)
    - Selected row is tracked in `App::people_table_state` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Displays status messages, country filter input hints when active, or navigation keybinding hints.
+   - Displays status messages, filter input hints when active, or navigation keybinding hints.
 
 ---
 
@@ -58,8 +60,8 @@
 | `Home` / `End` | Jump to the first / last row. |
 | `Enter` | Open `PersonDetailView` for the selected person (leaving `PersonDetailView` returns to `PeopleListView`). |
 | `a` / `Ctrl+A` | Open `NewPersonView` to add a new person (leaving `NewPersonView` returns to `PeopleListView`). |
-| `/` | Activate country filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears). |
-| `Esc` | Clear an active country filter, or return to `TodoListView` if no filter is active. |
+| `/` | Activate country/status filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears). |
+| `Esc` | Clear an active filter, or return to `TodoListView` if no filter is active. |
 | `Tab` | Switch to `TodoListView`. |
 | `Shift+Tab` | Switch to `EventsListView`. |
 | `h` | Open/close the Help popup. |

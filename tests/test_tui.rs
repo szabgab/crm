@@ -3110,7 +3110,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             birthday: Some("03-21".to_string()),
             title: None,
             company: Some("Beta LLC".to_string()),
-            status: Status::Active,
+            status: Status::Dormant,
             city: None,
             state: None,
             country: Some("France".to_string()),
@@ -3175,6 +3175,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[0].name, "Alice");
     assert_eq!(rows[0].company, "Acme Corp");
     assert_eq!(rows[0].country, "Germany");
+    assert_eq!(rows[0].status, "Active");
     assert_eq!(rows[0].how, "Phone");
     assert!(rows[0].has_birthday);
     assert!(rows[0].has_facebook);
@@ -3183,6 +3184,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[1].name, "Bob");
     assert_eq!(rows[1].company, "Beta LLC");
     assert_eq!(rows[1].country, "France");
+    assert_eq!(rows[1].status, "Dormant");
     assert_eq!(rows[1].how, "LinkedIn");
     assert!(rows[1].has_birthday);
     assert!(!rows[1].has_facebook);
@@ -3191,6 +3193,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert_eq!(rows[2].name, "Charlie");
     assert_eq!(rows[2].company, "-");
     assert_eq!(rows[2].country, "Germany");
+    assert_eq!(rows[2].status, "Active");
     assert_eq!(rows[2].how, "");
     assert!(!rows[2].has_birthday);
     assert!(!rows[2].has_facebook);
@@ -3200,18 +3203,21 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert!(rendered.contains("CRM People | Showing: 3"));
     assert!(rendered.contains("FB"));
     assert!(rendered.contains("LI"));
+    assert!(rendered.contains("Status"));
     let alice_line = rendered
         .lines()
         .find(|l| l.contains("Alice"))
         .expect("Alice row");
     assert!(alice_line.contains("🎂"));
     assert!(alice_line.contains("✓"));
+    assert!(alice_line.contains("Active"));
     let bob_line = rendered
         .lines()
         .find(|l| l.contains("Bob"))
         .expect("Bob row");
     assert!(bob_line.contains("🎂"));
     assert!(bob_line.contains("✓"));
+    assert!(bob_line.contains("Dormant"));
     let charlie_line = rendered
         .lines()
         .find(|l| l.contains("Charlie"))
@@ -3236,13 +3242,13 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     app.handle_key_event(key(KeyCode::Char('/')));
     type_str(&mut app, "germ");
     let typing = render_to_string(&mut app);
-    assert!(typing.contains("CRM People | Showing: 2 | Country Search: germ_"));
+    assert!(typing.contains("CRM People | Showing: 2 | Country/Status Search: germ_"));
     assert_eq!(people_rows(&app).len(), 2);
 
     // Enter applies filter and exits typing mode
     app.handle_key_event(key(KeyCode::Enter));
     let applied = render_to_string(&mut app);
-    assert!(applied.contains("CRM People | Showing: 2 | Country: 'germ'"));
+    assert!(applied.contains("CRM People | Showing: 2 | Country/Status: 'germ'"));
 
     // Help popup works on PeopleList
     app.handle_key_event(key(KeyCode::Char('h')));
@@ -3250,10 +3256,21 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert!(help.contains("People Listing"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Esc clears active country filter first
+    // Esc clears active filter first
     app.handle_key_event(key(KeyCode::Esc));
     assert_eq!(people_rows(&app).len(), 3);
     assert!(matches!(app.screen, Screen::PeopleList));
+
+    // Filter by status using '/'
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "dorm");
+    let status_typing = render_to_string(&mut app);
+    assert!(status_typing.contains("CRM People | Showing: 1 | Country/Status Search: dorm_"));
+    let status_rows = people_rows(&app);
+    assert_eq!(status_rows.len(), 1);
+    assert_eq!(status_rows[0].name, "Bob");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(people_rows(&app).len(), 3);
 
     // Enter opens PersonDetail for selected person; Esc returns to PeopleList
     app.handle_key_event(key(KeyCode::Enter));

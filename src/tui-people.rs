@@ -18,6 +18,7 @@ pub struct PeopleRow {
     pub name: String,
     pub company: String,
     pub country: String,
+    pub status: String,
     pub how: String,
     pub has_birthday: bool,
     pub has_facebook: bool,
@@ -50,6 +51,7 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
                     .country
                     .as_deref()
                     .is_some_and(|c| search_matches(c, filter))
+                    || search_matches(person.status.as_str(), filter)
             }
         })
         .map(|(person_idx, person)| PeopleRow {
@@ -57,6 +59,7 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
             name: person.name.clone(),
             company: person.company.as_deref().unwrap_or("-").to_string(),
             country: person.country.as_deref().unwrap_or("-").to_string(),
+            status: person.status.as_str().to_string(),
             how: person_next_or_last_how(person),
             has_birthday: person
                 .birthday
@@ -102,9 +105,9 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ("a / Ctrl+A", "Add a new person".to_string()),
             (
                 "/",
-                "Filter by country (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
+                "Filter by country or status (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
             ),
-            ("Esc", "Clear country filter or return to TODOs".to_string()),
+            ("Esc", "Clear filter or return to TODOs".to_string()),
             ("Tab", "Switch to TODOs & People listing".to_string()),
             ("Shift+Tab", "Switch to Events listing".to_string()),
             ("h", "Show / close this help window".to_string()),
@@ -270,9 +273,9 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
     let rows_data = people_rows(app);
 
     let filter_display = if app.people_filter_active {
-        format!(" | Country Search: {}_", app.people_country_filter)
+        format!(" | Country/Status Search: {}_", app.people_country_filter)
     } else if !app.people_country_filter.is_empty() {
-        format!(" | Country: '{}'", app.people_country_filter)
+        format!(" | Country/Status: '{}'", app.people_country_filter)
     } else {
         String::new()
     };
@@ -315,6 +318,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
             } else {
                 Cell::from("")
             };
+            let status_cell = Cell::from(highlight_matches(&r.status, &app.people_country_filter));
             let row = Row::new(vec![
                 bday_cell,
                 fb_cell,
@@ -322,6 +326,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
                 Cell::from(r.name.clone()),
                 Cell::from(r.company.clone()),
                 country_cell,
+                status_cell,
                 Cell::from(r.how.clone()),
             ]);
             if selected_idx == Some(idx) {
@@ -346,11 +351,15 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
             Constraint::Length(24),
             Constraint::Length(22),
             Constraint::Length(18),
+            Constraint::Length(10),
             Constraint::Min(12),
         ],
     )
     .header(
-        Row::new(vec!["🎂", "FB", "LI", "Name", "Company", "Country", "How"]).style(
+        Row::new(vec![
+            "🎂", "FB", "LI", "Name", "Company", "Country", "Status", "How",
+        ])
+        .style(
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
@@ -363,7 +372,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
         Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
     } else if app.people_filter_active {
         Line::from(
-            "Country filter: type to filter | ↑/↓/PgUp/PgDn: Navigate | Enter: Apply | Esc: Clear",
+            "Filter (country/status): type to filter | ↑/↓/PgUp/PgDn: Navigate | Enter: Apply | Esc: Clear",
         )
     } else {
         let step = app.tui_config.effective_page_size();
@@ -373,7 +382,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
             " | Esc: Clear Filter"
         };
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: Add | /: Filter Country{esc_hint} | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: Add | /: Filter Country/Status{esc_hint} | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
