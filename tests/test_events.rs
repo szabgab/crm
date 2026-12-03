@@ -192,9 +192,13 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Move back to EventsList and press 'a' to create a new event
+    // Move back to EventsList and verify Ctrl+A and 'a' both create a new event
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewEvent(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::EventsList));
     app.handle_key_event(key(KeyCode::Char('a')));
     assert!(matches!(app.screen, Screen::NewEvent(_)));
 

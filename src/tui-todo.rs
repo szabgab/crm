@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Constraint, Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -190,7 +190,10 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ("Esc", "Clear active search filter".to_string()),
             ("m / Tab", "Switch to Meetups listing".to_string()),
             ("p", "Postpone selected TODO".to_string()),
-            ("a", "Create a new person file in people/".to_string()),
+            (
+                "a / Ctrl+A",
+                "Create a new person file in people/".to_string(),
+            ),
             (
                 "d",
                 "Delete selected person (with confirmation)".to_string(),
@@ -201,8 +204,18 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
     )
 }
 
+fn open_new_person(app: &mut App) {
+    app.status_message = None;
+    let state = DetailState::for_new(&app.cm_path);
+    app.screen = Screen::NewPerson(Box::new(state));
+}
+
 pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
     app.error_message = None;
+    if key.code == KeyCode::Char('a') && key.modifiers.contains(KeyModifiers::CONTROL) {
+        open_new_person(app);
+        return;
+    }
     if app.search_active {
         match key.code {
             KeyCode::Enter => {
@@ -276,9 +289,7 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
             app.search_active = true;
         }
         KeyCode::Char('a') => {
-            app.status_message = None;
-            let state = DetailState::for_new(&app.cm_path);
-            app.screen = Screen::NewPerson(Box::new(state));
+            open_new_person(app);
         }
         KeyCode::Char('d') => {
             let rows = due_todos(app);

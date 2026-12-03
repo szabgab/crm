@@ -228,7 +228,10 @@ pub fn help_entries(
                 ("PageUp / PageDown", page_desc),
                 ("Home / End", "Jump to first / last row".to_string()),
                 ("Enter", "Open Event Detail & Checklist view".to_string()),
-                ("a", "Create a new event file in events/".to_string()),
+                (
+                    "a / Ctrl+A",
+                    "Create a new event file in events/".to_string(),
+                ),
                 (
                     "Tab / Esc",
                     "Switch back to TODOs & People listing".to_string(),

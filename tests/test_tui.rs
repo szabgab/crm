@@ -3261,16 +3261,24 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // 'a' opens NewPerson; discarding returns to PeopleList
+    // 'a' and Ctrl+A open NewPerson; discarding returns to PeopleList
     app.handle_key_event(key(KeyCode::Char('a')));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // Esc again returns to TodoList
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    // Esc again returns to TodoList, where Ctrl+A also opens NewPerson
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::TodoList));
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewPerson(_)));
 }
 
 #[test]

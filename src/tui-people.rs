@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Constraint, Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -99,7 +99,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ),
             ("Home / End", "Jump to first / last row".to_string()),
             ("Enter", "Open Person Detail & Edit view".to_string()),
-            ("a", "Add a new person".to_string()),
+            ("a / Ctrl+A", "Add a new person".to_string()),
             (
                 "/",
                 "Filter by country (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
@@ -113,8 +113,19 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
     )
 }
 
+fn open_new_person(app: &mut App) {
+    app.status_message = None;
+    let mut state = DetailState::for_new(&app.cm_path);
+    state.return_to = PersonReturnTarget::PeopleList;
+    app.screen = Screen::NewPerson(Box::new(state));
+}
+
 pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
     app.error_message = None;
+    if key.code == KeyCode::Char('a') && key.modifiers.contains(KeyModifiers::CONTROL) {
+        open_new_person(app);
+        return;
+    }
     if app.people_filter_active {
         match key.code {
             KeyCode::Esc => {
@@ -176,10 +187,7 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
             app.should_quit = true;
         }
         KeyCode::Char('a') => {
-            app.status_message = None;
-            let mut state = DetailState::for_new(&app.cm_path);
-            state.return_to = PersonReturnTarget::PeopleList;
-            app.screen = Screen::NewPerson(Box::new(state));
+            open_new_person(app);
         }
         KeyCode::Char('/') => {
             app.people_filter_active = true;

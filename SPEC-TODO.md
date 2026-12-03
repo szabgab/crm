@@ -68,7 +68,7 @@
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
 | `Shift+Tab` | Switch to `PeopleListView` (see `SPEC-PEOPLE.md`). |
 | `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
-| `a` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
+| `a` / `Ctrl+A` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `d` | Open a **Confirm Delete Person** popup for the selected row's `Person` (no default action; requires pressing `y` to permanently delete the `.yaml` file or `n` / `Esc` to cancel). |
 | `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
 | `q` | Exit the TUI and restore the terminal. |

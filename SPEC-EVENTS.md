@@ -116,7 +116,7 @@ When `crm --validate` is run:
 | `PageUp` / `PageDown` | Move selection up / down `tui.page_size` rows. |
 | `Home` / `End` | Jump to first / last event. |
 | `Enter` | Open `EventDetailView` for the selected event. |
-| `a` | Open `NewEventView` to create a new event in `<cm>/events/`. |
+| `a` / `Ctrl+A` | Open `NewEventView` to create a new event in `<cm>/events/`. |
 | `Tab` | Cycle forward to `TodoListView`. |
 | `Shift+Tab` | Cycle backward to `MeetupsListView`. |
 | `h` | Open/close the Help popup. |
