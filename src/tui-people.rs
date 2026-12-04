@@ -108,8 +108,10 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "Filter by country or status (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
             ),
             ("Esc", "Clear filter or return to TODOs".to_string()),
-            ("Tab", "Switch to TODOs & People listing".to_string()),
-            ("Shift+Tab", "Switch to Events listing".to_string()),
+            (
+                "Tab / Shift+Tab",
+                "Switch to next / previous list view".to_string(),
+            ),
             ("h", "Show / close this help window".to_string()),
             ("q / Ctrl+C", "Quit the application".to_string()),
         ],
@@ -200,20 +202,14 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
                 app.people_country_filter.clear();
                 normalize_people_selection(app);
             } else {
-                app.status_message = None;
-                app.screen = Screen::TodoList;
-                app.normalize_table_selection();
+                app.return_to_todo_list();
             }
         }
         KeyCode::Tab => {
-            app.status_message = None;
-            app.screen = Screen::TodoList;
-            app.normalize_table_selection();
+            app.cycle_list(true);
         }
         KeyCode::BackTab => {
-            app.status_message = None;
-            app.screen = Screen::EventsList;
-            crate::tui_events::normalize_events_selection(app);
+            app.cycle_list(false);
         }
         KeyCode::Down | KeyCode::Char('j') => {
             table_select_next(&mut app.people_table_state, len);

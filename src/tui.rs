@@ -387,6 +387,23 @@ pub struct DeletePersonState {
     pub person_name: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ListScreen {
+    Todo,
+    Meetups,
+    Companies,
+    Events,
+    People,
+}
+
+const LIST_CYCLE: &[ListScreen] = &[
+    ListScreen::Todo,
+    ListScreen::Meetups,
+    ListScreen::Companies,
+    ListScreen::Events,
+    ListScreen::People,
+];
+
 #[derive(Debug, Clone)]
 pub enum Screen {
     TodoList,
@@ -399,6 +416,29 @@ pub enum Screen {
     EventDetail(Box<crate::tui_events::EventDetailState>),
     NewEvent(Box<crate::tui_events::EventDetailState>),
     Config(Box<crate::tui_config::ConfigState>),
+}
+
+impl Screen {
+    pub(crate) fn as_list(&self) -> Option<ListScreen> {
+        match self {
+            Self::TodoList => Some(ListScreen::Todo),
+            Self::MeetupsList => Some(ListScreen::Meetups),
+            Self::CompaniesList => Some(ListScreen::Companies),
+            Self::EventsList => Some(ListScreen::Events),
+            Self::PeopleList => Some(ListScreen::People),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn from_list(list: ListScreen) -> Self {
+        match list {
+            ListScreen::Todo => Self::TodoList,
+            ListScreen::Meetups => Self::MeetupsList,
+            ListScreen::Companies => Self::CompaniesList,
+            ListScreen::Events => Self::EventsList,
+            ListScreen::People => Self::PeopleList,
+        }
+    }
 }
 
 pub struct App {
@@ -547,6 +587,41 @@ impl App {
         crate::tui_todo::normalize_table_selection(self);
     }
 
+    pub(crate) fn normalize_list(&mut self, list: ListScreen) {
+        match list {
+            ListScreen::Todo => self.normalize_table_selection(),
+            ListScreen::Meetups => self.normalize_meetups_selection(),
+            ListScreen::Companies => crate::tui_companies::normalize_companies_selection(self),
+            ListScreen::Events => crate::tui_events::normalize_events_selection(self),
+            ListScreen::People => crate::tui_people::normalize_people_selection(self),
+        }
+    }
+
+    pub(crate) fn cycle_list(&mut self, forward: bool) {
+        let Some(cur) = self.screen.as_list() else {
+            return;
+        };
+        let Some(pos) = LIST_CYCLE.iter().position(|&s| s == cur) else {
+            return;
+        };
+        let len = LIST_CYCLE.len();
+        let next_pos = if forward {
+            (pos + 1) % len
+        } else {
+            (pos + len - 1) % len
+        };
+        let target = LIST_CYCLE[next_pos];
+        self.status_message = None;
+        self.screen = Screen::from_list(target);
+        self.normalize_list(target);
+    }
+
+    pub(crate) fn return_to_todo_list(&mut self) {
+        self.status_message = None;
+        self.screen = Screen::TodoList;
+        self.normalize_table_selection();
+    }
+
     fn is_input_active(&self) -> bool {
         if self.postpone_modal.is_some() || self.delete_person_modal.is_some() {
             return true;
@@ -607,14 +682,7 @@ impl App {
         if !self.is_input_active()
             && key.code == KeyCode::Char('c')
             && key.modifiers.contains(KeyModifiers::ALT)
-            && matches!(
-                self.screen,
-                Screen::TodoList
-                    | Screen::MeetupsList
-                    | Screen::CompaniesList
-                    | Screen::EventsList
-                    | Screen::PeopleList
-            )
+            && self.screen.as_list().is_some()
         {
             crate::tui_config::open_config_screen(self);
             return;

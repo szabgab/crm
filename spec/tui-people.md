@@ -50,7 +50,7 @@
 
 ## 4. Navigation & Keybindings (`PeopleListView`)
 
-- Reached via `Tab` from `EventsListView` or `Shift+Tab` from `TodoListView` (part of the list cycle: `TodoListView` → `MeetupsListView` → `CompaniesListView` → `EventsListView` → `PeopleListView` → `TodoListView`).
+- Reached via `Tab` / `Shift+Tab` in the list-view cycle (see `spec/tui.md`).
 
 | Key | Action |
 | :--- | :--- |
@@ -62,7 +62,6 @@
 | `a` / `Ctrl+A` | Open `NewPersonView` to add a new person (leaving `NewPersonView` returns to `PeopleListView`). |
 | `/` | Activate country/status filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears). |
 | `Esc` | Clear an active filter, or return to `TodoListView` if no filter is active. |
-| `Tab` | Switch to `TodoListView`. |
-| `Shift+Tab` | Switch to `EventsListView`. |
+| `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
 | `h` | Open/close the Help popup. |
 | `q` / `Ctrl+C` | Quit the application. |

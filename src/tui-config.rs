@@ -6,18 +6,9 @@ use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragra
 use ratatui::Frame;
 
 use crate::tui::{
-    centered_rect, highlight_matches, insert_cursor_marker, search_matches, App, Screen,
+    centered_rect, highlight_matches, insert_cursor_marker, search_matches, App, ListScreen, Screen,
 };
 use crate::{save_app_config, save_person, validate_person, Config, Person};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConfigReturnTarget {
-    TodoList,
-    MeetupsList,
-    CompaniesList,
-    EventsList,
-    PeopleList,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigField {
@@ -163,11 +154,11 @@ pub struct ConfigState {
     pub list_state: ListState,
     pub list_editor: Option<ConfigListEditorState>,
     pub modal: Option<ConfigModal>,
-    pub return_to: ConfigReturnTarget,
+    pub(crate) return_to: ListScreen,
 }
 
 impl ConfigState {
-    pub fn new(config: Config, return_to: ConfigReturnTarget) -> Self {
+    pub(crate) fn new(config: Config, return_to: ListScreen) -> Self {
         let mut list_state = ListState::default();
         list_state.select(Some(0));
         Self {
@@ -196,13 +187,8 @@ impl ConfigState {
 }
 
 pub fn open_config_screen(app: &mut App) {
-    let return_to = match &app.screen {
-        Screen::TodoList => ConfigReturnTarget::TodoList,
-        Screen::MeetupsList => ConfigReturnTarget::MeetupsList,
-        Screen::CompaniesList => ConfigReturnTarget::CompaniesList,
-        Screen::EventsList => ConfigReturnTarget::EventsList,
-        Screen::PeopleList => ConfigReturnTarget::PeopleList,
-        _ => return,
+    let Some(return_to) = app.screen.as_list() else {
+        return;
     };
     let config = Config {
         tui: app.tui_config.clone(),
@@ -377,30 +363,10 @@ fn apply_renames_to_person(
     changed
 }
 
-fn leave_config(app: &mut App, return_to: ConfigReturnTarget) {
+fn leave_config(app: &mut App, return_to: ListScreen) {
     app.error_message = None;
-    match return_to {
-        ConfigReturnTarget::TodoList => {
-            app.screen = Screen::TodoList;
-            app.normalize_table_selection();
-        }
-        ConfigReturnTarget::MeetupsList => {
-            app.screen = Screen::MeetupsList;
-            app.normalize_meetups_selection();
-        }
-        ConfigReturnTarget::CompaniesList => {
-            app.screen = Screen::CompaniesList;
-            crate::tui_companies::normalize_companies_selection(app);
-        }
-        ConfigReturnTarget::EventsList => {
-            app.screen = Screen::EventsList;
-            crate::tui_events::normalize_events_selection(app);
-        }
-        ConfigReturnTarget::PeopleList => {
-            app.screen = Screen::PeopleList;
-            crate::tui_people::normalize_people_selection(app);
-        }
-    }
+    app.screen = Screen::from_list(return_to);
+    app.normalize_list(return_to);
 }
 
 fn save_config_screen(app: &mut App) {
@@ -764,7 +730,7 @@ fn handle_config_modal_key(app: &mut App, key: KeyEvent) {
     enum Action {
         None,
         SaveAndClose,
-        DiscardAndClose(ConfigReturnTarget),
+        DiscardAndClose(ListScreen),
     }
 
     let mut action = Action::None;

@@ -319,17 +319,19 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
                 }
             }
         }
-        KeyCode::Char('m') | KeyCode::Tab => {
+        KeyCode::Char('m') => {
             app.status_message = None;
             app.error_message = None;
             app.screen = Screen::MeetupsList;
             app.normalize_meetups_selection();
         }
-        KeyCode::BackTab => {
-            app.status_message = None;
+        KeyCode::Tab => {
             app.error_message = None;
-            app.screen = Screen::PeopleList;
-            crate::tui_people::normalize_people_selection(app);
+            app.cycle_list(true);
+        }
+        KeyCode::BackTab => {
+            app.error_message = None;
+            app.cycle_list(false);
         }
         KeyCode::Enter => {
             let rows = due_todos(app);

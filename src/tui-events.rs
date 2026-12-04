@@ -232,8 +232,10 @@ pub fn help_entries(
                     "a / Ctrl+A",
                     "Create a new event file in events/".to_string(),
                 ),
-                ("Tab", "Switch to People listing".to_string()),
-                ("Shift+Tab", "Switch to Companies listing".to_string()),
+                (
+                    "Tab / Shift+Tab",
+                    "Switch to next / previous list view".to_string(),
+                ),
                 ("h", "Show / close this help window".to_string()),
                 ("q / Ctrl+C", "Quit the application".to_string()),
             ],
@@ -275,19 +277,13 @@ pub fn handle_events_list_key(app: &mut App, key: KeyEvent) {
             app.should_quit = true;
         }
         KeyCode::Tab => {
-            app.status_message = None;
-            app.screen = Screen::PeopleList;
-            crate::tui_people::normalize_people_selection(app);
+            app.cycle_list(true);
         }
         KeyCode::Esc => {
-            app.status_message = None;
-            app.screen = Screen::TodoList;
-            app.normalize_table_selection();
+            app.return_to_todo_list();
         }
         KeyCode::BackTab => {
-            app.status_message = None;
-            app.screen = Screen::CompaniesList;
-            crate::tui_companies::normalize_companies_selection(app);
+            app.cycle_list(false);
         }
         KeyCode::Down | KeyCode::Char('j') => {
             table_select_next(&mut app.events_table_state, len);

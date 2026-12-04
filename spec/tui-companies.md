@@ -41,14 +41,13 @@
 
 ## 4. Navigation & Keybindings (`CompaniesListView`)
 
-- Reached via `Tab` from `MeetupsListView` or `Shift+Tab` from `EventsListView` (part of the list cycle: `TodoListView` → `MeetupsListView` → `CompaniesListView` → `EventsListView` → `PeopleListView` → `TodoListView`).
+- Reached via `Tab` / `Shift+Tab` in the list-view cycle (see `spec/tui.md`).
 - `Up` / `k`: Move selection up one row.
 - `Down` / `j`: Move selection down one row.
 - `PageUp` / `PageDown`: Jump `tui.page_size` rows up/down (clamped to bounds).
 - `Home` / `End`: Jump to the first / last row.
 - `/`: Activate live filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears).
 - `Esc`: Clear an active filter, or return to `TodoListView` if no filter is active.
-- `Tab`: Switch to `EventsListView`.
-- `Shift+Tab`: Switch to `MeetupsListView`.
+- `Tab` / `Shift+Tab`: Switch to the next / previous list view (see `spec/tui.md`).
 - `h`: Open/close the Help popup.
 - `q` / `Ctrl+C`: Quit the application.

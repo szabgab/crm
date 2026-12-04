@@ -7,7 +7,7 @@ use ratatui::Frame;
 
 use crate::tui::{
     table_normalize, table_page_down, table_page_up, table_select_first, table_select_last,
-    table_select_next, table_select_prev, App, Screen,
+    table_select_next, table_select_prev, App,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,14 +71,13 @@ pub fn handle_meetups_list_key(app: &mut App, key: KeyEvent) {
             app.should_quit = true;
         }
         KeyCode::Tab => {
-            app.status_message = None;
-            app.screen = Screen::CompaniesList;
-            crate::tui_companies::normalize_companies_selection(app);
+            app.cycle_list(true);
         }
-        KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::BackTab | KeyCode::Esc => {
-            app.status_message = None;
-            app.screen = Screen::TodoList;
-            app.normalize_table_selection();
+        KeyCode::BackTab => {
+            app.cycle_list(false);
+        }
+        KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::Esc => {
+            app.return_to_todo_list();
         }
         KeyCode::Down | KeyCode::Char('j') => {
             let len = meetup_rows(app).len();
