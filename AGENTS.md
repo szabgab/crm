@@ -10,10 +10,10 @@ Every time we change feeature to the application also update the tests.
 When refactoring the application code, do NOT change the tests.
 
 
-## Update the SPEC
+## Update the specification
 
-* Every time we make changes to the application also update the SPEC files.
-* Instead of long rows use list items to make it easier to see what changed when the SPEC is updated.
+* Every time we make changes to the application also update the files in the `spec/` folder.
+* Instead of long rows use list items to make it easier to see what changed when the specification is updated.
 
 ## Instructions
 
