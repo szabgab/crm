@@ -139,8 +139,13 @@ fn test_read_valid_companies() {
     assert_eq!(acme.meetups.len(), 2);
     assert_eq!(acme.meetups[0].date, "2026.10.20");
     assert_eq!(acme.meetups[0].group, "NYC Rustaceans");
+    assert_eq!(
+        acme.meetups[0].comments.as_deref(),
+        Some("Hosted at Acme HQ")
+    );
     assert_eq!(acme.meetups[1].date, "2026.09.15");
     assert_eq!(acme.meetups[1].group, "Python NYC");
+    assert!(acme.meetups[1].comments.is_none());
 
     let beta = &companies[1];
     assert!(beta

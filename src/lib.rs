@@ -280,6 +280,8 @@ pub struct Person {
 pub struct Meetup {
     pub date: String,
     pub group: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comments: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]

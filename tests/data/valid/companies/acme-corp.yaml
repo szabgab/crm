@@ -5,5 +5,6 @@ comments: Main enterprise client
 meetups:
   - date: "2026.10.20"
     group: NYC Rustaceans
+    comments: Hosted at Acme HQ
   - date: "2026.09.15"
     group: Python NYC

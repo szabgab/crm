@@ -149,6 +149,7 @@ Represents an organization or company in the CRM.
 #### `Meetup` Structure
 - `date` (`String`, required): Date of the meetup (sorted lexicographically when displayed).
 - `group` (`String`, required): Name of the meetup group.
+- `comments` (`String`, optional, default `None`): Free-form notes or comments about the meetup.
 
 ---
 
