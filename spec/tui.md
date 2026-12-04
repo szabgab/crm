@@ -70,7 +70,7 @@ See `spec/tui-todo.md` for the full specification of `TodoListView` (data, filte
 
 ## 4b. Meetups List View (`MeetupsListView`)
 
-See `spec/tui-companies.md` for the full specification of `MeetupsListView` (implemented in `src/tui-companies.rs`).
+See `spec/tui-meetups.md` for the full specification of `MeetupsListView` (implemented in `src/tui-meetups.rs`).
 
 ---
 

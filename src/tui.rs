@@ -23,7 +23,7 @@ use crate::{
     Person, Relationship, Status, Todo, TuiConfig,
 };
 
-pub use crate::tui_companies::MeetupRow;
+pub use crate::tui_meetups::MeetupRow;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodoRow {
@@ -525,11 +525,11 @@ impl App {
     }
 
     pub fn meetup_rows(&self) -> Vec<MeetupRow> {
-        crate::tui_companies::meetup_rows(self)
+        crate::tui_meetups::meetup_rows(self)
     }
 
     pub(crate) fn normalize_meetups_selection(&mut self) {
-        crate::tui_companies::normalize_meetups_selection(self);
+        crate::tui_meetups::normalize_meetups_selection(self);
     }
 
     pub fn due_todos(&self) -> Vec<TodoRow> {
@@ -609,7 +609,7 @@ impl App {
         }
         match &self.screen {
             Screen::TodoList => crate::tui_todo::handle_todo_list_key(self, key),
-            Screen::MeetupsList => crate::tui_companies::handle_meetups_list_key(self, key),
+            Screen::MeetupsList => crate::tui_meetups::handle_meetups_list_key(self, key),
             Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::handle_detail_key(self, key)
@@ -1240,7 +1240,7 @@ impl App {
     pub fn draw(&mut self, frame: &mut Frame) {
         match self.screen.clone() {
             Screen::TodoList => crate::tui_todo::draw_todo_list(self, frame),
-            Screen::MeetupsList => crate::tui_companies::draw_meetups_list(self, frame),
+            Screen::MeetupsList => crate::tui_meetups::draw_meetups_list(self, frame),
             Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
             Screen::PersonDetail(st) => {
                 crate::tui_person::draw_detail_view(self, frame, &st, false)
@@ -1507,7 +1507,7 @@ impl App {
                 crate::tui_todo::help_entries(self.tui_config.effective_page_size())
             }
             Screen::MeetupsList => {
-                crate::tui_companies::help_entries(self.tui_config.effective_page_size())
+                crate::tui_meetups::help_entries(self.tui_config.effective_page_size())
             }
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::help_entries(&self.screen, self.tui_config.effective_page_size())

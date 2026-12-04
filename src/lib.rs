@@ -6,12 +6,12 @@ use serde::{Deserialize, Serialize};
 pub mod cli;
 pub mod events;
 pub mod tui;
-#[path = "tui-companies.rs"]
-pub mod tui_companies;
 #[path = "tui-config.rs"]
 pub mod tui_config;
 #[path = "tui-events.rs"]
 pub mod tui_events;
+#[path = "tui-meetups.rs"]
+pub mod tui_meetups;
 #[path = "tui-people.rs"]
 pub mod tui_people;
 #[path = "tui-person.rs"]

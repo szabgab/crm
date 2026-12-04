@@ -1,8 +1,8 @@
-# Meetups / Companies Listing View Specification (`spec/tui-companies.md`)
+# Meetups / Companies Listing View Specification (`spec/tui-meetups.md`)
 
 ## 1. Overview
 
-`MeetupsListView` (`Screen::MeetupsList`, implemented in `src/tui-companies.rs`) lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the `--meetups` CLI output), sorted in ascending order by `meetup.date` (with `group` and `company_name` as tiebreakers).
+`MeetupsListView` (`Screen::MeetupsList`, implemented in `src/tui-meetups.rs`) lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the `--meetups` CLI output), sorted in ascending order by `meetup.date` (with `group` and `company_name` as tiebreakers).
 
 ---
 
