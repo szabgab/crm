@@ -25,7 +25,7 @@ Configuration is split into two TOML files:
 
 | Field | Type | Required | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [SPEC-TUI.md](SPEC-TUI.md)). |
+| `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [spec/tui.md](tui.md)). |
 | `locations` | `LocationsConfig` (`[locations]` table) | No | Empty lists | Allowed `countries`, `states`, and `cities` used to validate `Person` records and populate TUI location pickers. |
 | `people` | `PeopleConfig` (`[people]` table) | No | Empty lists | Allowed `languages` and `technologies` used to validate `Person` records and populate the corresponding TUI pickers. |
 
@@ -215,7 +215,7 @@ On every invocation, after loading companies and people from the `cm` path, the 
 
 ## Command-Line Interface (CLI)
 
-The CLI is implemented with `clap` (`Parser` derive). Running `crm` with **no arguments** validates the configuration and data files and launches the interactive Ratatui TUI (see [SPEC-TUI.md](SPEC-TUI.md)).
+The CLI is implemented with `clap` (`Parser` derive). Running `crm` with **no arguments** validates the configuration and data files and launches the interactive Ratatui TUI (see [spec/tui.md](tui.md)).
 
 | Flag / Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |

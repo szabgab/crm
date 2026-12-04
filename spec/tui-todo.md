@@ -1,4 +1,4 @@
-# Main TODO List View Specification (`SPEC-TODO.md`)
+# Main TODO List View Specification (`spec/tui-todo.md`)
 
 ## 1. Overview
 
@@ -66,7 +66,7 @@
 | `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person`, with focus initially placed on that specific `Todo` item. |
 | `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down`, `PageUp`/`PageDown`, and `Home`/`End` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter. |
 | `m` / `Tab` | Switch to `MeetupsListView` to view all company meetups. |
-| `Shift+Tab` | Switch to `PeopleListView` (see `SPEC-PEOPLE.md`). |
+| `Shift+Tab` | Switch to `PeopleListView` (see `spec/tui-people.md`). |
 | `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
 | `a` / `Ctrl+A` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `d` | Open a **Confirm Delete Person** popup for the selected row's `Person` (no default action; requires pressing `y` to permanently delete the `.yaml` file or `n` / `Esc` to cancel). |

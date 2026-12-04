@@ -1,4 +1,4 @@
-# TUI Config Editor Specification (`SPEC-TUI-CONFIG.md`)
+# TUI Config Editor Specification (`spec/tui-config.md`)
 
 ## 1. Overview
 

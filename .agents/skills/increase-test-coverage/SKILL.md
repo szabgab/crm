@@ -34,7 +34,7 @@ identify uncovered lines, add targeted test cases, and verify coverage improved.
    - Add CLI / data-validation tests to `tests/test_crm.rs`.
    - Add TUI / serialization tests to `tests/test_tui.rs`.
    - Clean up any temporary directories created during tests.
-   - Do **not** modify `SPEC.md` or `SPEC-TUI.md` unless application behavior changed.
+   - Do **not** modify `spec/main.md` or `spec/tui.md` unless application behavior changed.
 
 4. **Verify all checks pass**:
    ```bash

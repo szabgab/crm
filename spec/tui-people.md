@@ -1,4 +1,4 @@
-# People Listing View Specification (`SPEC-PEOPLE.md`)
+# People Listing View Specification (`spec/tui-people.md`)
 
 ## 1. Overview
 
