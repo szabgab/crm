@@ -171,10 +171,12 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
     let mut app = App::with_today(&tmp, people, None, today).with_events(vec![], cfg);
 
-    // Tab cycles TodoList -> MeetupsList -> EventsList -> PeopleList -> TodoList
+    // Tab cycles TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> TodoList
     assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::CompaniesList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::EventsList));
     app.handle_key_event(key(KeyCode::Tab));
@@ -182,17 +184,20 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Shift+Tab cycles backward TodoList -> PeopleList -> EventsList -> MeetupsList -> TodoList
+    // Shift+Tab cycles backward TodoList -> PeopleList -> EventsList -> CompaniesList -> MeetupsList -> TodoList
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::PeopleList));
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::EventsList));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::CompaniesList));
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::MeetupsList));
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::TodoList));
 
     // Move back to EventsList and verify Ctrl+A and 'a' both create a new event
+    app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(ctrl_key('a'));
@@ -270,6 +275,7 @@ fn test_tui_events_speaker_search_filter() {
     let mut app = App::with_today(&tmp, people, None, today).with_events(vec![], cfg);
 
     // Go to EventsList -> NewEvent -> Speakers (index 3: Title, Filename, Date, Speakers)
+    app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Char('a')));

@@ -1122,9 +1122,11 @@ fn test_tui_meetups_view_and_switching() {
     app.handle_key_event(key(KeyCode::Char('t')));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Cycle with Tab (TodoList -> MeetupsList -> EventsList -> PeopleList -> TodoList), and back with Esc
+    // Cycle with Tab (TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> TodoList), and back with Esc
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::CompaniesList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::EventsList));
     app.handle_key_event(key(KeyCode::Tab));
@@ -1755,6 +1757,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::PageDown));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
@@ -3473,4 +3476,74 @@ fn test_tui_config_editor_and_renames() {
         .any(|p| p.country.as_deref() == Some("USA")));
 
     let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_companies_list_columns_navigation_and_filter() {
+    use crm::read_companies;
+    use crm::tui_companies::company_rows;
+
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+    let mut app =
+        App::with_today("tests/data/valid", vec![], None, today).with_companies(companies);
+
+    // Tab twice from TodoList -> MeetupsList -> CompaniesList
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    let rows = company_rows(&app);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].name, "Acme Corp");
+    assert_eq!(rows[0].url, "https://acme.example.com");
+    assert_eq!(rows[0].address, "123 Main St, New York, NY");
+    assert_eq!(rows[0].meetups_count, 2);
+    assert_eq!(rows[0].comments, "Main enterprise client");
+
+    assert_eq!(rows[1].name, "Beta Systems");
+    assert_eq!(rows[1].url, "https://betasystems.example.com");
+    assert_eq!(rows[1].address, "-");
+    assert_eq!(rows[1].meetups_count, 0);
+    assert_eq!(rows[1].comments, "");
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("CRM Companies | Showing: 2"));
+    assert!(rendered.contains("Acme Corp"));
+    assert!(rendered.contains("Beta Systems"));
+    assert!(rendered.contains("Meetups"));
+
+    // Navigation
+    app.handle_key_event(key(KeyCode::Down));
+    assert_eq!(app.companies_table_state.selected(), Some(1));
+    app.handle_key_event(key(KeyCode::Home));
+    assert_eq!(app.companies_table_state.selected(), Some(0));
+    app.handle_key_event(key(KeyCode::End));
+    assert_eq!(app.companies_table_state.selected(), Some(1));
+    app.handle_key_event(key(KeyCode::Up));
+    assert_eq!(app.companies_table_state.selected(), Some(0));
+
+    // Help popup
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help = render_to_string(&mut app);
+    assert!(help.contains("Companies Listing"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Filter with '/'
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "enterprise");
+    let typing = render_to_string(&mut app);
+    assert!(typing.contains("CRM Companies | Showing: 1 | Search: enterprise_"));
+    assert_eq!(company_rows(&app).len(), 1);
+    app.handle_key_event(key(KeyCode::Enter));
+    let applied = render_to_string(&mut app);
+    assert!(applied.contains("CRM Companies | Showing: 1 | Filter: 'enterprise'"));
+
+    // Esc clears filter first, then returns to TodoList
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(company_rows(&app).len(), 2);
+    assert!(matches!(app.screen, Screen::CompaniesList));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::TodoList));
 }

@@ -9,7 +9,7 @@
 ## 2. Entry & Exit
 
 - **Entry**:
-  - Pressing `Alt+c` from any list view (`TodoListView`, `MeetupsListView`, `EventsListView`, or `PeopleListView`) opens `ConfigView` and records the originating screen so `Esc` / save returns to it.
+  - Pressing `Alt+c` from any list view (`TodoListView`, `MeetupsListView`, `CompaniesListView`, `EventsListView`, or `PeopleListView`) opens `ConfigView` and records the originating screen so `Esc` / save returns to it.
 - **Saving (`Ctrl+S`)**:
   - Validates `tui.page_size` (`>= 1`) and all list fields.
   - Applies any pending renames to affected `Person` records, validates them, and saves their `<cm>/people/*.yaml` files.

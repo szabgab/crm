@@ -280,7 +280,11 @@ pub fn help_entries(
 pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
     let is_modal_open = match &app.screen {
         Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
-        Screen::TodoList | Screen::MeetupsList | Screen::PeopleList | Screen::EventsList => false,
+        Screen::TodoList
+        | Screen::MeetupsList
+        | Screen::CompaniesList
+        | Screen::PeopleList
+        | Screen::EventsList => false,
         Screen::EventDetail(_) | Screen::NewEvent(_) | Screen::Config(_) => return,
     };
     if is_modal_open {
@@ -298,6 +302,7 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
         Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
         Screen::TodoList
         | Screen::MeetupsList
+        | Screen::CompaniesList
         | Screen::PeopleList
         | Screen::EventsList
         | Screen::EventDetail(_)
@@ -863,6 +868,7 @@ pub(crate) fn save_current_screen(app: &mut App) {
         }
         Screen::TodoList
         | Screen::MeetupsList
+        | Screen::CompaniesList
         | Screen::PeopleList
         | Screen::EventsList
         | Screen::EventDetail(_)

@@ -72,8 +72,8 @@ pub fn handle_meetups_list_key(app: &mut App, key: KeyEvent) {
         }
         KeyCode::Tab => {
             app.status_message = None;
-            app.screen = Screen::EventsList;
-            crate::tui_events::normalize_events_selection(app);
+            app.screen = Screen::CompaniesList;
+            crate::tui_companies::normalize_companies_selection(app);
         }
         KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::BackTab | KeyCode::Esc => {
             app.status_message = None;

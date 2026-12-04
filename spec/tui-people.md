@@ -50,7 +50,7 @@
 
 ## 4. Navigation & Keybindings (`PeopleListView`)
 
-- Reached via `Tab` from `EventsListView` or `Shift+Tab` from `TodoListView` (part of the list cycle: `TodoListView` → `MeetupsListView` → `EventsListView` → `PeopleListView` → `TodoListView`).
+- Reached via `Tab` from `EventsListView` or `Shift+Tab` from `TodoListView` (part of the list cycle: `TodoListView` → `MeetupsListView` → `CompaniesListView` → `EventsListView` → `PeopleListView` → `TodoListView`).
 
 | Key | Action |
 | :--- | :--- |

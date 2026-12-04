@@ -14,6 +14,7 @@ use crate::{save_app_config, save_person, validate_person, Config, Person};
 pub enum ConfigReturnTarget {
     TodoList,
     MeetupsList,
+    CompaniesList,
     EventsList,
     PeopleList,
 }
@@ -198,6 +199,7 @@ pub fn open_config_screen(app: &mut App) {
     let return_to = match &app.screen {
         Screen::TodoList => ConfigReturnTarget::TodoList,
         Screen::MeetupsList => ConfigReturnTarget::MeetupsList,
+        Screen::CompaniesList => ConfigReturnTarget::CompaniesList,
         Screen::EventsList => ConfigReturnTarget::EventsList,
         Screen::PeopleList => ConfigReturnTarget::PeopleList,
         _ => return,
@@ -385,6 +387,10 @@ fn leave_config(app: &mut App, return_to: ConfigReturnTarget) {
         ConfigReturnTarget::MeetupsList => {
             app.screen = Screen::MeetupsList;
             app.normalize_meetups_selection();
+        }
+        ConfigReturnTarget::CompaniesList => {
+            app.screen = Screen::CompaniesList;
+            crate::tui_companies::normalize_companies_selection(app);
         }
         ConfigReturnTarget::EventsList => {
             app.screen = Screen::EventsList;

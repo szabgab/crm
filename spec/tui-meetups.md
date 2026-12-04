@@ -30,7 +30,7 @@
 - `PageDown`: Move selection down `tui.page_size` rows (clamped to the last row).
 - `Home`: Jump selection to the first row.
 - `End`: Jump selection to the last row.
-- `Tab`: Switch to `EventsListView`.
+- `Tab`: Switch to `CompaniesListView` (see `spec/tui-companies.md`).
 - `t` / `m` / `Shift+Tab` / `Esc`: Switch back to `TodoListView`.
 - `h`: Open/close the **Help** popup window.
 - `q` / `Ctrl+C`: Exit the TUI and restore the terminal.

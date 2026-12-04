@@ -391,6 +391,7 @@ pub struct DeletePersonState {
 pub enum Screen {
     TodoList,
     MeetupsList,
+    CompaniesList,
     PeopleList,
     PersonDetail(Box<DetailState>),
     NewPerson(Box<DetailState>),
@@ -413,6 +414,9 @@ pub struct App {
     pub search_active: bool,
     pub table_state: TableState,
     pub meetups_table_state: TableState,
+    pub companies_table_state: TableState,
+    pub companies_filter: String,
+    pub companies_filter_active: bool,
     pub people_table_state: TableState,
     pub people_country_filter: String,
     pub people_filter_active: bool,
@@ -479,6 +483,9 @@ impl App {
             search_active: false,
             table_state: TableState::default(),
             meetups_table_state: TableState::default(),
+            companies_table_state: TableState::default(),
+            companies_filter: String::new(),
+            companies_filter_active: false,
             people_table_state: TableState::default(),
             people_country_filter: String::new(),
             people_filter_active: false,
@@ -546,6 +553,7 @@ impl App {
         }
         match &self.screen {
             Screen::TodoList => self.search_active,
+            Screen::CompaniesList => self.companies_filter_active,
             Screen::PeopleList => self.people_filter_active,
             Screen::MeetupsList | Screen::EventsList => false,
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
@@ -601,7 +609,11 @@ impl App {
             && key.modifiers.contains(KeyModifiers::ALT)
             && matches!(
                 self.screen,
-                Screen::TodoList | Screen::MeetupsList | Screen::EventsList | Screen::PeopleList
+                Screen::TodoList
+                    | Screen::MeetupsList
+                    | Screen::CompaniesList
+                    | Screen::EventsList
+                    | Screen::PeopleList
             )
         {
             crate::tui_config::open_config_screen(self);
@@ -610,6 +622,7 @@ impl App {
         match &self.screen {
             Screen::TodoList => crate::tui_todo::handle_todo_list_key(self, key),
             Screen::MeetupsList => crate::tui_meetups::handle_meetups_list_key(self, key),
+            Screen::CompaniesList => crate::tui_companies::handle_companies_list_key(self, key),
             Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::handle_detail_key(self, key)
@@ -1241,6 +1254,7 @@ impl App {
         match self.screen.clone() {
             Screen::TodoList => crate::tui_todo::draw_todo_list(self, frame),
             Screen::MeetupsList => crate::tui_meetups::draw_meetups_list(self, frame),
+            Screen::CompaniesList => crate::tui_companies::draw_companies_list(self, frame),
             Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
             Screen::PersonDetail(st) => {
                 crate::tui_person::draw_detail_view(self, frame, &st, false)
@@ -1508,6 +1522,9 @@ impl App {
             }
             Screen::MeetupsList => {
                 crate::tui_meetups::help_entries(self.tui_config.effective_page_size())
+            }
+            Screen::CompaniesList => {
+                crate::tui_companies::help_entries(self.tui_config.effective_page_size())
             }
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::help_entries(&self.screen, self.tui_config.effective_page_size())

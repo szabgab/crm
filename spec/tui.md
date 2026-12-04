@@ -46,7 +46,8 @@ The TUI operates as a full-screen view state machine with four primary screens:
 stateDiagram-v2
     [*] --> TodoListView
     TodoListView --> MeetupsListView : m / Tab (view all meetups)
-    MeetupsListView --> EventsListView : Tab (view all events)
+    MeetupsListView --> CompaniesListView : Tab (view all companies)
+    CompaniesListView --> EventsListView : Tab (view all events)
     EventsListView --> PeopleListView : Tab (view all people; see spec/tui-people.md)
     PeopleListView --> TodoListView : Tab / Esc (return to TODOs)
     MeetupsListView --> TodoListView : t / m / Esc (return to TODOs)
