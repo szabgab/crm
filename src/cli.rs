@@ -1,0 +1,144 @@
+use clap::Parser;
+
+use crate::{
+    collect_missing_how_warnings, events, format_birthday_task, next_birthday_info,
+    read_app_config, read_companies, read_people, tui, validate_person_dates_and_order,
+    validate_person_languages, validate_person_locations, validate_person_technologies, Company,
+    Meetup, Person, RootConfig,
+};
+
+#[derive(Parser)]
+#[command(version)]
+pub struct Cli {
+    #[arg(
+        long,
+        help = "Show the todo items that have passed or are due in N days (default 1)"
+    )]
+    pub todo: Option<u8>,
+
+    #[arg(long, default_value_t = false)]
+    pub meetups: bool,
+
+    #[arg(
+        long,
+        default_value_t = false,
+        help = "Validate configuration and all data files, then exit"
+    )]
+    pub validate: bool,
+
+    #[arg(
+        long,
+        default_value_t = false,
+        help = "Warn about every event and todo item missing a `how` field"
+    )]
+    pub warn: bool,
+}
+
+pub fn run() -> anyhow::Result<()> {
+    let args = Cli::parse();
+
+    let bd = directories::BaseDirs::new().unwrap();
+    let home_dir = bd.home_dir();
+
+    let config_file = home_dir.join(".crm.toml");
+    let config_str = std::fs::read_to_string(config_file)?;
+    let root_config: RootConfig = toml::from_str(&config_str)?;
+    let config = read_app_config(root_config.cm.as_str())?;
+
+    let now = chrono::Local::now();
+
+    let companies = read_companies(root_config.cm.as_str());
+    let people = read_people(root_config.cm.as_str())?;
+    let event_tasks_config = events::read_event_tasks_config(root_config.cm.as_str())?;
+    let organized_events = events::read_organized_events(root_config.cm.as_str())?;
+    for event in &organized_events {
+        events::validate_organized_event(event, &people, &event_tasks_config)?;
+    }
+
+    for person in &people {
+        validate_person_locations(person, &config.locations)?;
+        validate_person_languages(person, &config.people)?;
+        validate_person_technologies(person, &config.people)?;
+        validate_person_dates_and_order(person, now.date_naive())?;
+    }
+
+    if args.warn {
+        for warning in collect_missing_how_warnings(&people) {
+            eprintln!("{warning}");
+        }
+    }
+
+    if args.validate {
+        return Ok(());
+    }
+
+    if !args.meetups && args.todo.is_none() && !args.warn {
+        tui::run_tui(
+            root_config.cm.as_str(),
+            people,
+            companies,
+            None,
+            config.tui,
+            config.locations,
+            config.people,
+        )?;
+        return Ok(());
+    }
+
+    show_meetups(&args, companies);
+    show_todo(args, people);
+
+    Ok(())
+}
+
+pub fn show_meetups(args: &Cli, companies: Vec<Company>) {
+    if !args.meetups {
+        return;
+    }
+    println!("Meetups:");
+    let mut meetups = companies
+        .iter()
+        .flat_map(|company| company.meetups.iter().map(move |meetup| (company, meetup)))
+        .collect::<Vec<(&Company, &Meetup)>>();
+
+    meetups.sort_by(|a, b| a.1.date.cmp(&b.1.date));
+
+    for (company, meetup) in meetups {
+        println!("{} {:15} {}", meetup.date, meetup.group, company.name);
+    }
+}
+
+pub fn show_todo(args: Cli, people: Vec<Person>) {
+    if let Some(todo_days) = args.todo {
+        let now = chrono::Local::now();
+        // add 1 day to include today
+        let end_date = now + chrono::Duration::days(todo_days as i64);
+        dbg!(end_date);
+        let end_date_str = &end_date.date_naive().to_string().replace("-", ".");
+        let mut todos: Vec<(String, String, String)> = vec![];
+        println!("TODO items due in the next {} days:", todo_days);
+        println!("-----------------------------------");
+        let today = now.date_naive();
+        for person in people {
+            for event in person.todo {
+                todos.push((event.date, person.name.clone(), event.text));
+            }
+            if let Some(ref birthday) = person.birthday {
+                if let Some((bday_date, turning_age)) = next_birthday_info(birthday, today) {
+                    todos.push((
+                        bday_date,
+                        person.name.clone(),
+                        format_birthday_task(turning_age),
+                    ));
+                }
+            }
+        }
+        todos.sort_by(|a, b| a.0.cmp(&b.0));
+        for (date, name, text) in todos {
+            if date.cmp(end_date_str) == std::cmp::Ordering::Greater {
+                break;
+            }
+            println!("{} {:15} {}", date, name, text);
+        }
+    }
+}

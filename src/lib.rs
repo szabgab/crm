@@ -3,6 +3,7 @@ use std::path::Path;
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
+pub mod cli;
 pub mod events;
 pub mod tui;
 #[path = "tui-config.rs"]

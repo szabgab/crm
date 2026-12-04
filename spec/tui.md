@@ -15,22 +15,7 @@ The TUI allows users to:
 
 ## 2. CLI Integration
 
-Launching the interactive Ratatui TUI (loading **all** TODO items) is the **default behavior** when `crm` is invoked with no command-line parameters:
-
-| Flag / Option | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| *(no arguments)* | — | — | Launches the interactive Ratatui TUI loading **all** TODO items. |
-| `--todo <N>` | `Option<u8>` | `None` | Non-interactive CLI mode: prints TODO items that have passed or are due in `N` days. |
-| `--meetups` | `bool` | `false` | Non-interactive CLI mode: prints all company meetups sorted by date. |
-| `--validate` | `bool` | `false` | Run all configuration, schema, and date validations, then exit immediately without launching the TUI. |
-| `--warn` | `bool` | `false` | Non-interactive CLI mode: warn on `stderr` for every `event` and `todo` item missing a `how` field. |
-
-### Invocation Examples
-- `cargo run` — Launches the TUI loading **all** TODO items.
-- `cargo run -- --validate` — Validates `~/.crm.toml`, `<cm>/config.toml`, and all YAML files, then exits.
-- `cargo run -- --warn` — Validates files and prints warnings for every `event` and `todo` item missing `how`.
-- `cargo run -- --todo 7` — Runs the non-interactive CLI output for TODO items due within 7 days.
-- `cargo run -- --meetups` — Runs the non-interactive CLI output listing company meetups.
+Launching the interactive Ratatui TUI (loading **all** TODO items) is the **default behavior** when `crm` is invoked with no command-line parameters (see [spec/cli.md](cli.md) for all CLI flags and invocation examples).
 
 ### Configuration (`<cm>/config.toml`)
 TUI settings live under an optional `[tui]` TOML table in `<cm>/config.toml` (`crm::TuiConfig`):
