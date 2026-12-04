@@ -70,26 +70,7 @@ See `spec/tui-todo.md` for the full specification of `TodoListView` (data, filte
 
 ## 4b. Meetups List View (`MeetupsListView`)
 
-Lists all meetups across all loaded `<cm>/companies/*.yaml` files (matching the `--meetups` CLI output), sorted in ascending order by `meetup.date`.
-
-### Layout
-1. **Top Bar (Header)**: Displays `CRM Meetups | Total: <N>`.
-2. **Center Area (Table)**: 3-column selectable table (`Date`, `Group`, `Company`), with the selected row highlighted using a `DarkGray` background.
-3. **Bottom Bar (Footer)**: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | t/m/Tab/Esc: TODOs | h: Help | q: Quit`.
-
-### Keybindings (`MeetupsListView`)
-
-| Key | Action |
-| :--- | :--- |
-| `Up` / `k` | Move selection up one row. |
-| `Down` / `j` | Move selection down one row. |
-| `PageUp` | Move selection up `tui.page_size` rows (clamped to the first row). |
-| `PageDown` | Move selection down `tui.page_size` rows (clamped to the last row). |
-| `Home` | Jump selection to the first row. |
-| `End` | Jump selection to the last row. |
-| `t` / `m` / `Tab` / `Esc` | Switch back to `TodoListView`. |
-| `h` | Open/close the **Help** popup window. |
-| `q` | Exit the TUI and restore the terminal. |
+See `spec/tui-companies.md` for the full specification of `MeetupsListView` (implemented in `src/tui-companies.rs`).
 
 ---
 

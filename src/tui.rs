@@ -13,7 +13,7 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
-    Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState, Wrap,
+    Block, Borders, Clear, List, ListItem, ListState, Paragraph, TableState, Wrap,
 };
 use ratatui::{Frame, Terminal};
 use tui_textarea::{CursorMove, TextArea};
@@ -23,12 +23,7 @@ use crate::{
     Person, Relationship, Status, Todo, TuiConfig,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MeetupRow {
-    pub date: String,
-    pub group: String,
-    pub company_name: String,
-}
+pub use crate::tui_companies::MeetupRow;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TodoRow {
@@ -530,29 +525,11 @@ impl App {
     }
 
     pub fn meetup_rows(&self) -> Vec<MeetupRow> {
-        let mut rows: Vec<MeetupRow> = self
-            .companies
-            .iter()
-            .flat_map(|company| {
-                company.meetups.iter().map(move |meetup| MeetupRow {
-                    date: meetup.date.clone(),
-                    group: meetup.group.clone(),
-                    company_name: company.name.clone(),
-                })
-            })
-            .collect();
-        rows.sort_by(|a, b| {
-            a.date
-                .cmp(&b.date)
-                .then_with(|| a.group.cmp(&b.group))
-                .then_with(|| a.company_name.cmp(&b.company_name))
-        });
-        rows
+        crate::tui_companies::meetup_rows(self)
     }
 
     pub(crate) fn normalize_meetups_selection(&mut self) {
-        let len = self.meetup_rows().len();
-        table_normalize(&mut self.meetups_table_state, len);
+        crate::tui_companies::normalize_meetups_selection(self);
     }
 
     pub fn due_todos(&self) -> Vec<TodoRow> {
@@ -632,7 +609,7 @@ impl App {
         }
         match &self.screen {
             Screen::TodoList => crate::tui_todo::handle_todo_list_key(self, key),
-            Screen::MeetupsList => self.handle_meetups_list_key(key),
+            Screen::MeetupsList => crate::tui_companies::handle_meetups_list_key(self, key),
             Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::handle_detail_key(self, key)
@@ -642,60 +619,6 @@ impl App {
                 crate::tui_events::handle_event_detail_key(self, key)
             }
             Screen::Config(_) => crate::tui_config::handle_config_key(self, key),
-        }
-    }
-
-    fn handle_meetups_list_key(&mut self, key: KeyEvent) {
-        self.error_message = None;
-        match key.code {
-            KeyCode::Char('q') => {
-                self.should_quit = true;
-            }
-            KeyCode::Tab => {
-                self.status_message = None;
-                self.screen = Screen::EventsList;
-                crate::tui_events::normalize_events_selection(self);
-            }
-            KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::BackTab | KeyCode::Esc => {
-                self.status_message = None;
-                self.screen = Screen::TodoList;
-                self.normalize_table_selection();
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                let len = self.meetup_rows().len();
-                table_select_next(&mut self.meetups_table_state, len);
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                let len = self.meetup_rows().len();
-                table_select_prev(&mut self.meetups_table_state, len);
-            }
-            KeyCode::PageDown => {
-                let len = self.meetup_rows().len();
-                table_page_down(
-                    &mut self.meetups_table_state,
-                    len,
-                    self.tui_config.effective_page_size(),
-                );
-            }
-            KeyCode::PageUp => {
-                let len = self.meetup_rows().len();
-                table_page_up(
-                    &mut self.meetups_table_state,
-                    len,
-                    self.tui_config.effective_page_size(),
-                );
-            }
-            KeyCode::Home => {
-                let len = self.meetup_rows().len();
-                table_select_first(&mut self.meetups_table_state, len);
-            }
-            KeyCode::End => {
-                let len = self.meetup_rows().len();
-                table_select_last(&mut self.meetups_table_state, len);
-            }
-            _ => {
-                self.show_unknown_key_error(key);
-            }
         }
     }
 
@@ -1317,7 +1240,7 @@ impl App {
     pub fn draw(&mut self, frame: &mut Frame) {
         match self.screen.clone() {
             Screen::TodoList => crate::tui_todo::draw_todo_list(self, frame),
-            Screen::MeetupsList => self.draw_meetups_list(frame),
+            Screen::MeetupsList => crate::tui_companies::draw_meetups_list(self, frame),
             Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
             Screen::PersonDetail(st) => {
                 crate::tui_person::draw_detail_view(self, frame, &st, false)
@@ -1579,28 +1502,13 @@ impl App {
         let popup = centered_rect(76, 76, area);
         frame.render_widget(Clear, popup);
 
-        let step = self.tui_config.effective_page_size();
-        let page_desc = format!("Move selection up/down {step} rows");
-
         let (section_title, entries): (&str, Vec<(&str, String)>) = match &self.screen {
             Screen::TodoList => {
                 crate::tui_todo::help_entries(self.tui_config.effective_page_size())
             }
-            Screen::MeetupsList => (
-                "Meetups Listing",
-                vec![
-                    ("Up / k", "Move selection up one row".to_string()),
-                    ("Down / j", "Move selection down one row".to_string()),
-                    ("PageUp / PageDown", page_desc),
-                    ("Home / End", "Jump to first / last row".to_string()),
-                    (
-                        "t / m / Tab / Esc",
-                        "Switch back to TODOs & People listing".to_string(),
-                    ),
-                    ("h", "Show / close this help window".to_string()),
-                    ("q / Ctrl+C", "Quit the application".to_string()),
-                ],
-            ),
+            Screen::MeetupsList => {
+                crate::tui_companies::help_entries(self.tui_config.effective_page_size())
+            }
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::help_entries(&self.screen, self.tui_config.effective_page_size())
                     .unwrap()
@@ -1655,80 +1563,6 @@ impl App {
             )
             .wrap(Wrap { trim: false });
         frame.render_widget(help, popup);
-    }
-
-    fn draw_meetups_list(&mut self, frame: &mut Frame) {
-        let area = frame.area();
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3),
-                Constraint::Min(5),
-                Constraint::Length(2),
-            ])
-            .split(area);
-
-        let rows_data = self.meetup_rows();
-
-        let header = Paragraph::new(format!("CRM Meetups | Total: {}", rows_data.len()))
-            .style(
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            )
-            .block(Block::default().borders(Borders::ALL).title(" CRM TUI "));
-        frame.render_widget(header, chunks[0]);
-
-        let selected_idx = self.meetups_table_state.selected();
-        let selected_style = Style::default()
-            .bg(Color::DarkGray)
-            .fg(Color::White)
-            .add_modifier(Modifier::BOLD);
-
-        let table_rows: Vec<Row> = rows_data
-            .iter()
-            .enumerate()
-            .map(|(idx, r)| {
-                let row = Row::new(vec![
-                    Cell::from(r.date.clone()),
-                    Cell::from(r.group.clone()),
-                    Cell::from(r.company_name.clone()),
-                ]);
-                if selected_idx == Some(idx) {
-                    row.style(selected_style)
-                } else {
-                    row
-                }
-            })
-            .collect();
-
-        let table = Table::new(
-            table_rows,
-            [
-                Constraint::Length(12),
-                Constraint::Length(24),
-                Constraint::Min(20),
-            ],
-        )
-        .header(
-            Row::new(vec!["Date", "Group", "Company"]).style(
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD),
-            ),
-        )
-        .block(Block::default().borders(Borders::ALL).title(" Meetups "));
-
-        frame.render_stateful_widget(table, chunks[1], &mut self.meetups_table_state);
-
-        let step = self.tui_config.effective_page_size();
-        let footer_line = Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | t/m/Tab/Esc: TODOs | h: Help | q: Quit"
-        ));
-        frame.render_widget(
-            Paragraph::new(footer_line).wrap(Wrap { trim: true }),
-            chunks[2],
-        );
     }
 }
 
