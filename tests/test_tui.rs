@@ -4021,6 +4021,204 @@ fn test_tui_company_coverage_modals_and_validation() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
+fn make_person(
+    tmp: &std::path::Path,
+    file: &str,
+    name: &str,
+    events: Vec<Event>,
+    todo: Vec<Todo>,
+) -> Person {
+    Person {
+        filename: tmp.join("people").join(file).to_string_lossy().to_string(),
+        name: name.to_string(),
+        birthday: None,
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        technologies: vec![],
+        relationships: None,
+        status: Status::Active,
+        languages: vec!["English".to_string()],
+        todo,
+        events,
+        comment: None,
+    }
+}
+
+#[test]
+fn test_tui_people_and_companies_list_navigation_and_filter_keys() {
+    let tmp = make_temp_cm_dir("list-nav-keys");
+    fs::create_dir_all(tmp.join("companies")).unwrap();
+    fs::write(
+        tmp.join("companies/alpha.yaml"),
+        "name: Alpha\nurl: https://alpha.example.com\nmeetups: []\n",
+    )
+    .unwrap();
+    fs::write(
+        tmp.join("companies/beta.yaml"),
+        "name: Beta\nurl: https://beta.example.com\nmeetups: []\n",
+    )
+    .unwrap();
+    let companies = read_companies(tmp.to_str().unwrap());
+
+    let p1 = make_person(&tmp, "alice.yaml", "Alice", vec![], vec![]);
+    let p2 = make_person(&tmp, "bob.yaml", "Bob", vec![], vec![]);
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut app = App::with_today(&tmp, vec![p1, p2], Some(1), today).with_companies(companies);
+
+    // Go to PeopleList (BackTab from TodoList)
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    // Normal mode navigation on PeopleList
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+
+    // Filter mode navigation on PeopleList
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "u");
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Switch to CompaniesList via Ctrl+G -> 'c'
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Normal mode navigation on CompaniesList
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+
+    // Filter mode navigation on CompaniesList
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "a");
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(app.should_quit);
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_postpone_and_confirm_close_edge_branches() {
+    let tmp = make_temp_cm_dir("tui-edges");
+    let mut alice = make_person(
+        &tmp,
+        "alice.yaml",
+        "Alice",
+        vec![Event {
+            date: "2026.11.01".to_string(),
+            how: Channel::Email,
+            text: "Past event".to_string(),
+        }],
+        vec![Todo {
+            date: "2026.11.21".to_string(),
+            how: Channel::Email,
+            text: "Follow up".to_string(),
+        }],
+    );
+    save_person(
+        &alice,
+        NaiveDate::from_ymd_opt(2026, 11, 21).unwrap(),
+        &test_locations(),
+        &test_people_config(),
+    )
+    .unwrap();
+    let existing = alice.clone();
+    alice.filename = tmp.join("people/alice.yaml").to_string_lossy().to_string();
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut app = App::with_today(&tmp, vec![existing], None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Postpone modal: Up/Down, digit + Backspace, '0' error, then 'w' preset
+    app.handle_key_event(key(KeyCode::Char('p')));
+    assert!(app.postpone_modal.is_some());
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char('0')));
+    app.handle_key_event(key(KeyCode::Char('5')));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Enter)); // '0' -> error
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Char('c'))); // 7-day preset
+    assert!(app.postpone_modal.is_none());
+
+    // Open PersonDetail: edit Comment multiline -> Esc -> ConfirmClose -> 's' Save, and 'f' Discard
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Up)); // Event(0)
+    app.handle_key_event(key(KeyCode::Up)); // Comment
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Note");
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose for MultiLineText
+    app.handle_key_event(key(KeyCode::Char('s'))); // Save comment
+
+    // Edit Comment again and discard with 'f'
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " discarded");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+
+    // Edit Event(0), toggle status from Done -> Todo, save
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Up)); // Event(0) (older than postponed Todo)
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char(' '))); // Done -> Todo (starts on Status)
+    app.handle_key_event(ctrl_key('s'));
+
+    // Save PersonDetail and return to TodoList, then NewPerson -> duplicate filename -> DiscardNewPerson ('f')
+    app.handle_key_event(ctrl_key('s'));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, err={:?}",
+        app.error_message
+    );
+    app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Alice");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
 #[test]
 fn test_tui_config_coverage_lists_filter_and_help() {
     let tmp = make_temp_cm_dir("config-cov");
@@ -4039,9 +4237,16 @@ technologies = ["Rust", "Python"]
     fs::write(tmp.join("config.toml"), config_toml).unwrap();
     let cfg: Config = toml::from_str(config_toml).unwrap();
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut alice = make_person(&tmp, "alice.yaml", "Alice", vec![], vec![]);
+    alice.state = Some("California".to_string());
+    alice.city = Some("San Francisco".to_string());
+    alice.languages = vec!["English".to_string()];
+    alice.technologies = vec!["Rust".to_string()];
+    save_person(&alice, today, &cfg.locations, &cfg.people).unwrap();
+
     let mut app = App::with_today(
         &tmp,
-        vec![],
+        vec![alice],
         Some(cfg.tui.effective_page_size() as u8),
         today,
     )
@@ -4051,6 +4256,18 @@ technologies = ["Rust", "Python"]
     // Open ConfigScreen with Alt+c
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
     assert!(matches!(app.screen, Screen::Config(_)));
+
+    // Render PageSizeInput modal, test invalid ('0') and Esc
+    app.handle_key_event(key(KeyCode::Enter));
+    let ps_view = render_to_string(&mut app);
+    assert!(ps_view.contains("Edit tui.page_size"));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Char('0')));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc)); // close PageSizeInput
 
     // Help popup on Config overview
     app.handle_key_event(key(KeyCode::Char('h')));
@@ -4085,21 +4302,58 @@ technologies = ["Rust", "Python"]
     app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Rename a state, exit list editor, open Cities/Languages/Technologies briefly
+    // Rename a state, add & delete an unused state, exit list editor, open Cities/Languages/Technologies
     app.handle_key_event(key(KeyCode::Enter));
+    let rename_view = render_to_string(&mut app);
+    assert!(rename_view.contains("Rename"));
     type_str(&mut app, " North");
     app.handle_key_event(key(KeyCode::Enter));
+
+    // Add a new state with Ctrl+A, render Add modal, then delete it with 'd'
+    app.handle_key_event(ctrl_key('a'));
+    let add_view = render_to_string(&mut app);
+    assert!(add_view.contains("Add"));
+    type_str(&mut app, "Texas");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Char('d')));
+
+    // Normal mode navigation inside ConfigListEditor
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::Esc)); // back to Config overview
 
     app.handle_key_event(key(KeyCode::Down)); // Cities
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d'))); // blocked: San Francisco in use
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter)); // rename San Francisco
+    type_str(&mut app, " Bay");
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
 
     app.handle_key_event(key(KeyCode::Down)); // Languages
     app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d'))); // blocked: English in use
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " US");
+    app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
 
     app.handle_key_event(key(KeyCode::Down)); // Technologies
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d'))); // blocked: Rust in use
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " Lang");
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
 
