@@ -43,7 +43,7 @@
      | :--- | :--- | :--- |
      | `Date` | 11 chars | `todo.date` (`YYYY.MM.DD`; red if overdue, green if due today, blue if in the future) |
      | `Person` | 20 chars | `person.name` |
-     | `Company` | 16 chars | `person.company` (or `-`) |
+     | `Company` | 16 chars | Resolved `Company::name` prefixed with `🏢 ` when `person.company` matches a loaded company file, raw free-text string otherwise (or `-`) |
      | `Country` | 14 chars | `person.country` (or `-`) |
      | `How` | 10 chars | `todo.how` (or `-`) |
      | `Task` | Remaining | `todo.text` |

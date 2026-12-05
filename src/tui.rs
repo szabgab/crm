@@ -32,6 +32,7 @@ pub struct TodoRow {
     pub date: String,
     pub person_name: String,
     pub company: String,
+    pub company_mapped: bool,
     pub country: String,
     pub how: String,
     pub text: String,

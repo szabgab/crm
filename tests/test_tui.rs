@@ -3721,11 +3721,16 @@ fn test_tui_person_company_picker_filename_and_free_text() {
     assert!(detail_rendered.contains("Company       : Acme Corp"));
     assert!(!detail_rendered.contains("Company       : acme-corp.yaml"));
 
-    // Save and return to TodoList -> TodoList displays "Acme Corp"
+    // Save and return to TodoList -> TodoList displays 🏢 and "Acme Corp"
     app.handle_key_event(ctrl_key('s'));
     assert!(matches!(app.screen, Screen::TodoList));
     let todo_rendered = render_to_string(&mut app);
-    assert!(todo_rendered.contains("Acme Corp"));
+    let alice_todo_line = todo_rendered
+        .lines()
+        .find(|l| l.contains("Alice Smith"))
+        .expect("Alice Smith row in TodoList");
+    assert!(alice_todo_line.contains("🏢"));
+    assert!(alice_todo_line.contains("Acme Corp"));
     assert!(!todo_rendered.contains("acme-corp.yaml"));
 
     // PeopleList also displays "Acme Corp"
@@ -3748,6 +3753,20 @@ fn test_tui_person_company_picker_filename_and_free_text() {
     }
     let free_rendered = render_to_string(&mut app);
     assert!(free_rendered.contains("Company       : Custom Startup"));
+
+    // Save free-text company and verify TodoList does NOT show 🏢 for unmapped free text
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    app.handle_key_event(key(KeyCode::Esc)); // return to TodoList
+    assert!(matches!(app.screen, Screen::TodoList));
+    let todo_free_rendered = render_to_string(&mut app);
+    assert!(todo_free_rendered.contains("Custom Startup"));
+    assert!(!todo_free_rendered.contains("🏢 Custom Startup"));
+    app.handle_key_event(key(KeyCode::BackTab)); // PeopleList -> Enter Alice Smith
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Company);
+    }
 
     // From Company picker, Ctrl+A opens NewCompany; saving returns to PersonDetail's Company picker with the new company selected
     app.handle_key_event(key(KeyCode::Enter)); // open Company picker

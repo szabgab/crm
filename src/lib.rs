@@ -712,10 +712,18 @@ pub fn company_filename(company: &Company) -> String {
         .to_string()
 }
 
-pub fn company_display_name(company_val: &str, companies: &[Company]) -> String {
+pub fn find_company<'a>(company_val: &str, companies: &'a [Company]) -> Option<&'a Company> {
     companies
         .iter()
         .find(|c| company_filename(c) == company_val || c.filename == company_val)
+}
+
+pub fn is_company_mapped(company_val: &str, companies: &[Company]) -> bool {
+    find_company(company_val, companies).is_some()
+}
+
+pub fn company_display_name(company_val: &str, companies: &[Company]) -> String {
+    find_company(company_val, companies)
         .map(|c| c.name.clone())
         .unwrap_or_else(|| company_val.to_string())
 }

@@ -11,7 +11,7 @@ use crate::tui::{
     todo_date_style_from_flags, App, DeletePersonState, DetailState, PostponeState, Screen,
     TodoRow,
 };
-use crate::{company_display_name, format_birthday_task, next_birthday_info};
+use crate::{company_display_name, format_birthday_task, is_company_mapped, next_birthday_info};
 
 pub fn due_todos(app: &App) -> Vec<TodoRow> {
     let end_date_str = app.todo_days.map(|days| {
@@ -31,6 +31,10 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 .as_deref()
                 .is_some_and(|c| search_matches(c, query));
 
+        let company_mapped = person
+            .company
+            .as_deref()
+            .is_some_and(|c| is_company_mapped(c, &app.companies));
         let company_str = person
             .company
             .as_deref()
@@ -59,6 +63,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                     date: bday_date.clone(),
                     person_name: person.name.clone(),
                     company: company_str.to_string(),
+                    company_mapped,
                     country: country_str.to_string(),
                     how: "-".to_string(),
                     text: bday_text,
@@ -81,6 +86,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                         .as_deref()
                         .map(|c| company_display_name(c, &app.companies))
                         .unwrap_or_default(),
+                    company_mapped,
                     country: person.country.clone().unwrap_or_default(),
                     how: String::new(),
                     text: String::new(),
@@ -111,6 +117,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 date: todo.date.clone(),
                 person_name: person.name.clone(),
                 company: company_str.to_string(),
+                company_mapped,
                 country: country_str.to_string(),
                 how: todo.how.as_str().to_string(),
                 text: todo.text.clone(),
@@ -437,7 +444,11 @@ pub fn draw_todo_list(app: &mut App, frame: &mut Frame) {
             let company_cell = if r.company == "-" || r.company.is_empty() {
                 Cell::from(r.company.clone())
             } else {
-                Cell::from(highlight_matches(&r.company, &app.search_query))
+                let mut company_line = highlight_matches(&r.company, &app.search_query);
+                if r.company_mapped {
+                    company_line.spans.insert(0, Span::raw("🏢 "));
+                }
+                Cell::from(company_line)
             };
             let mut name_line = highlight_matches(&r.person_name, &app.search_query);
             let name_cell = if r.is_birthday {
