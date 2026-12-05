@@ -684,6 +684,22 @@ pub fn save_person(
     Ok(())
 }
 
+pub fn company_filename(company: &Company) -> String {
+    Path::new(&company.filename)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&company.filename)
+        .to_string()
+}
+
+pub fn company_display_name(company_val: &str, companies: &[Company]) -> String {
+    companies
+        .iter()
+        .find(|c| company_filename(c) == company_val || c.filename == company_val)
+        .map(|c| c.name.clone())
+        .unwrap_or_else(|| company_val.to_string())
+}
+
 pub fn validate_company(company: &Company) -> anyhow::Result<()> {
     if company.name.trim().is_empty() {
         anyhow::bail!("Company name cannot be empty");

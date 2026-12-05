@@ -10,7 +10,7 @@ use crate::tui::{
     table_select_first, table_select_last, table_select_next, table_select_prev, App, DetailState,
     PersonReturnTarget, Screen,
 };
-use crate::Person;
+use crate::{company_display_name, Person};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeopleRow {
@@ -57,7 +57,11 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
         .map(|(person_idx, person)| PeopleRow {
             person_idx,
             name: person.name.clone(),
-            company: person.company.as_deref().unwrap_or("-").to_string(),
+            company: person
+                .company
+                .as_deref()
+                .map(|c| company_display_name(c, &app.companies))
+                .unwrap_or_else(|| "-".to_string()),
             country: person.country.as_deref().unwrap_or("-").to_string(),
             status: person.status.as_str().to_string(),
             how: person_next_or_last_how(person),

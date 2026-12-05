@@ -14,8 +14,8 @@ use crate::tui::{
     ItemKind, MultiEnumTarget, PostponeState, Screen, SingleEnumTarget, TextTarget,
 };
 use crate::{
-    save_person, validate_person, validate_person_filename, Channel, Event, Person, Relationship,
-    Status, Todo,
+    company_display_name, save_person, validate_person, validate_person_filename, Channel, Company,
+    Event, Person, Relationship, Status, Todo,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -535,13 +535,9 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                 snapshot,
                 filename_snapshot,
             ),
-            DetailItem::Company => EditModal::text(
-                "Company",
-                TextTarget::Company,
-                st.draft.company.clone().unwrap_or_default(),
-                snapshot,
-                filename_snapshot,
-            ),
+            DetailItem::Company => {
+                EditModal::company_picker(st.draft.company.as_deref(), &app.companies, snapshot)
+            }
             DetailItem::Home => EditModal::text(
                 "Home URL",
                 TextTarget::Home,
@@ -897,7 +893,7 @@ pub fn draw_detail_view(app: &App, frame: &mut Frame, st: &DetailState, is_new: 
     let inner_width = chunks[1].width.saturating_sub(2) as usize;
     let list_items: Vec<ListItem> = items
         .iter()
-        .map(|item| build_detail_list_item(st, *item, inner_width, app.today))
+        .map(|item| build_detail_list_item(st, *item, inner_width, app.today, &app.companies))
         .collect();
 
     let list = List::new(list_items)
@@ -977,6 +973,7 @@ fn build_detail_list_item(
     item: DetailItem,
     inner_width: usize,
     today: NaiveDate,
+    companies: &[Company],
 ) -> ListItem<'static> {
     let p = &st.draft;
     match item {
@@ -1024,18 +1021,25 @@ fn build_detail_list_item(
                 .collect();
             ListItem::new(lines)
         }
-        _ => ListItem::new(format_detail_item(st, item)),
+        _ => ListItem::new(format_detail_item(st, item, companies)),
     }
 }
 
-fn format_detail_item(st: &DetailState, item: DetailItem) -> String {
+fn format_detail_item(st: &DetailState, item: DetailItem, companies: &[Company]) -> String {
     let p = &st.draft;
     match item {
         DetailItem::Filename => format!("Filename      : {}", st.draft_filename),
         DetailItem::Name => format!("Name*         : {}", p.name),
         DetailItem::Birthday => format!("Birthday      : {}", p.birthday.as_deref().unwrap_or("")),
         DetailItem::Title => format!("Title         : {}", p.title.as_deref().unwrap_or("")),
-        DetailItem::Company => format!("Company       : {}", p.company.as_deref().unwrap_or("")),
+        DetailItem::Company => {
+            let display = p
+                .company
+                .as_deref()
+                .map(|c| company_display_name(c, companies))
+                .unwrap_or_default();
+            format!("Company       : {display}")
+        }
         DetailItem::Status => format!("Status*       : {}", p.status.as_str()),
         DetailItem::City => format!("City          : {}", p.city.as_deref().unwrap_or("")),
         DetailItem::State => format!("State         : {}", p.state.as_deref().unwrap_or("")),

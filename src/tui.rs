@@ -114,6 +114,12 @@ pub enum EditModal {
         snapshot: Person,
         had_validation_error: bool,
     },
+    CompanyPicker {
+        filter: String,
+        options: Vec<(String, String)>,
+        selected: usize,
+        snapshot: Person,
+    },
     MultiEnum {
         label: &'static str,
         target: MultiEnumTarget,
@@ -222,6 +228,47 @@ impl EditModal {
             allow_none,
             snapshot,
             had_validation_error: false,
+        }
+    }
+
+    pub(crate) fn company_picker(
+        current: Option<&str>,
+        companies: &[Company],
+        snapshot: Person,
+    ) -> Self {
+        let mut options: Vec<(String, String)> = companies
+            .iter()
+            .map(|c| (crate::company_filename(c), c.name.clone()))
+            .collect();
+        options.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+
+        let (filter, selected) = match current {
+            None => (String::new(), 0),
+            Some(val) => {
+                if let Some(pos) = options.iter().position(|(fname, _)| {
+                    fname == val
+                        || val
+                            == crate::company_filename(&Company {
+                                filename: fname.clone(),
+                                name: String::new(),
+                                url: String::new(),
+                                address: None,
+                                comments: None,
+                                meetups: Vec::new(),
+                            })
+                }) {
+                    (String::new(), pos + 1)
+                } else {
+                    (val.to_string(), 0)
+                }
+            }
+        };
+
+        Self::CompanyPicker {
+            filter,
+            options,
+            selected,
+            snapshot,
         }
     }
 
@@ -856,6 +903,43 @@ impl App {
                                         *opt_idx,
                                         &self.locations,
                                     );
+                                    action = ModalAction::Commit;
+                                }
+                            }
+                            KeyCode::Esc => {
+                                action =
+                                    ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
+                            }
+                            _ => {}
+                        }
+                    }
+                    EditModal::CompanyPicker {
+                        filter,
+                        options,
+                        selected,
+                        snapshot,
+                    } => {
+                        let rows = company_picker_rows(options, filter);
+                        match key.code {
+                            KeyCode::Up => {
+                                *selected = selected.saturating_sub(1);
+                            }
+                            KeyCode::Down => {
+                                if !rows.is_empty() && *selected + 1 < rows.len() {
+                                    *selected += 1;
+                                }
+                            }
+                            KeyCode::Backspace => {
+                                filter.pop();
+                                *selected = 0;
+                            }
+                            KeyCode::Char(c) => {
+                                filter.push(c);
+                                *selected = 0;
+                            }
+                            KeyCode::Enter => {
+                                if let Some((val, _)) = rows.get(*selected) {
+                                    st.draft.company = val.clone();
                                     action = ModalAction::Commit;
                                 }
                             }
@@ -1774,6 +1858,44 @@ pub(crate) fn draw_edit_modal(
             }
             frame.render_stateful_widget(list, chunks[1], &mut ls);
         }
+        EditModal::CompanyPicker {
+            filter,
+            options,
+            selected,
+            ..
+        } => {
+            let rows = company_picker_rows(options, filter);
+            let chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Length(3), Constraint::Min(3)])
+                .split(popup);
+
+            let filter_widget = Paragraph::new(format!("Filter / Free text: {filter}_")).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Select Company or Type Free Text (Enter: Pick, Esc: Cancel) ")
+                    .border_style(Style::default().fg(Color::Yellow)),
+            );
+            frame.render_widget(filter_widget, chunks[0]);
+
+            let list_items: Vec<ListItem> = rows
+                .iter()
+                .map(|(_, label)| ListItem::new(label.as_str()))
+                .collect();
+            let list = List::new(list_items)
+                .block(Block::default().borders(Borders::ALL))
+                .highlight_style(
+                    Style::default()
+                        .bg(Color::Blue)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD),
+                );
+            let mut ls = ListState::default();
+            if !rows.is_empty() {
+                ls.select(Some((*selected).min(rows.len() - 1)));
+            }
+            frame.render_stateful_widget(list, chunks[1], &mut ls);
+        }
         EditModal::MultiEnum {
             label,
             target,
@@ -2208,6 +2330,29 @@ pub(crate) fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
     out
 }
 
+fn company_picker_rows(
+    options: &[(String, String)],
+    filter: &str,
+) -> Vec<(Option<String>, String)> {
+    let mut rows = Vec::new();
+    let trimmed = filter.trim();
+    if trimmed.is_empty() {
+        rows.push((None, "<None / Clear>".to_string()));
+    }
+    for (fname, name) in options {
+        if trimmed.is_empty() || search_matches(name, trimmed) || search_matches(fname, trimmed) {
+            rows.push((Some(fname.clone()), format!("{name} ({fname})")));
+        }
+    }
+    if !trimmed.is_empty() {
+        rows.push((
+            Some(trimmed.to_string()),
+            format!("Use free text: \"{trimmed}\""),
+        ));
+    }
+    rows
+}
+
 pub(crate) fn set_modal_validation_error(modal: &mut EditModal) {
     match modal {
         EditModal::Text {
@@ -2231,6 +2376,7 @@ pub(crate) fn set_modal_validation_error(modal: &mut EditModal) {
         EditModal::ConfirmDelete { .. }
         | EditModal::ConfirmClose { .. }
         | EditModal::ConfirmExistingPerson { .. }
+        | EditModal::CompanyPicker { .. }
         | EditModal::MultiLineText { .. } => {}
     }
 }

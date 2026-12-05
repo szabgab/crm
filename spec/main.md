@@ -104,7 +104,7 @@ Represents an individual contact in the CRM.
 | `city` | `String` | No | `None` | City of residence/work (validated against `[locations].cities`). |
 | `state` | `String` | No | `None` | State/province of residence/work (validated against `[locations].states`). |
 | `country` | `String` | **Yes*** | `None` | Country of residence/work (validated against `[locations].countries`). (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.) |
-| `company` | `String` | No | `None` | Associated company name. |
+| `company` | `String` | No | `None` | Associated company filename (e.g. `acme-corp.yaml` from `<cm>/companies/`) or free-text company name (displayed in the TUI by `Company::name` when matching a loaded company). |
 | `home` | `String` | No | `None` | Personal website or homepage URL. |
 | `linkedin` | `Option<String>` | No | — | LinkedIn profile URL or identifier. |
 | `github` | `String` | No | `None` | GitHub username or URL. |

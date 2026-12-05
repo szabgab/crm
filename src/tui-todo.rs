@@ -11,7 +11,7 @@ use crate::tui::{
     todo_date_style_from_flags, App, DeletePersonState, DetailState, PostponeState, Screen,
     TodoRow,
 };
-use crate::{format_birthday_task, next_birthday_info};
+use crate::{company_display_name, format_birthday_task, next_birthday_info};
 
 pub fn due_todos(app: &App) -> Vec<TodoRow> {
     let end_date_str = app.todo_days.map(|days| {
@@ -31,7 +31,11 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 .as_deref()
                 .is_some_and(|c| search_matches(c, query));
 
-        let company_str = person.company.as_deref().unwrap_or("-");
+        let company_str = person
+            .company
+            .as_deref()
+            .map(|c| company_display_name(c, &app.companies))
+            .unwrap_or_else(|| "-".to_string());
         let country_str = person.country.as_deref().unwrap_or("-");
         let birthday_info = person
             .birthday
@@ -72,7 +76,11 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                     todo_idx: None,
                     date: String::new(),
                     person_name: person.name.clone(),
-                    company: person.company.clone().unwrap_or_default(),
+                    company: person
+                        .company
+                        .as_deref()
+                        .map(|c| company_display_name(c, &app.companies))
+                        .unwrap_or_default(),
                     country: person.country.clone().unwrap_or_default(),
                     how: String::new(),
                     text: String::new(),

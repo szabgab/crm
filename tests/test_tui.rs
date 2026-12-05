@@ -3675,3 +3675,79 @@ fn test_tui_company_detail_create_and_edit() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_person_company_picker_filename_and_free_text() {
+    let tmp = make_temp_cm_dir("person-company-picker");
+    copy_valid_people_to(&tmp);
+    fs::create_dir_all(tmp.join("companies")).unwrap();
+    fs::copy(
+        "tests/data/valid/companies/acme-corp.yaml",
+        tmp.join("companies/acme-corp.yaml"),
+    )
+    .unwrap();
+
+    let people = read_people(tmp.to_str().unwrap()).expect("read temp people");
+    let companies = crm::read_companies(tmp.to_str().unwrap());
+    let today = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+
+    let mut app = App::with_today(&tmp, people, None, today)
+        .with_companies(companies)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Alice Smith's detail view
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Company);
+    }
+
+    // Open Company picker, filter "acme", press Enter -> stores "acme-corp.yaml", displays "Acme Corp"
+    app.handle_key_event(key(KeyCode::Enter));
+    let modal = render_to_string(&mut app);
+    assert!(modal.contains("Acme Corp (acme-corp.yaml)"));
+    // Clear existing filter ("Acme Corp") by backspacing or select directly; let's select Acme Corp
+    for _ in 0..9 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "acme");
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.company.as_deref(), Some("acme-corp.yaml"));
+    } else {
+        panic!("Expected PersonDetail");
+    }
+    let detail_rendered = render_to_string(&mut app);
+    assert!(detail_rendered.contains("Company       : Acme Corp"));
+    assert!(!detail_rendered.contains("Company       : acme-corp.yaml"));
+
+    // Save and return to TodoList -> TodoList displays "Acme Corp"
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::TodoList));
+    let todo_rendered = render_to_string(&mut app);
+    assert!(todo_rendered.contains("Acme Corp"));
+    assert!(!todo_rendered.contains("acme-corp.yaml"));
+
+    // PeopleList also displays "Acme Corp"
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    let people_rendered = render_to_string(&mut app);
+    assert!(people_rendered.contains("Acme Corp"));
+    assert!(!people_rendered.contains("acme-corp.yaml"));
+
+    // Re-open Alice Smith from PeopleList and enter free text "Custom Startup"
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Company);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Custom Startup");
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.company.as_deref(), Some("Custom Startup"));
+    }
+    let free_rendered = render_to_string(&mut app);
+    assert!(free_rendered.contains("Company       : Custom Startup"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
