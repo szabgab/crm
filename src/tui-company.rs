@@ -6,6 +6,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::Frame;
+use tui_textarea::{CursorMove, TextArea};
 
 use crate::tui::{centered_rect, insert_cursor_marker, App, Screen};
 use crate::{
@@ -47,6 +48,10 @@ pub enum CompanyModal {
         value: String,
         cursor: usize,
     },
+    MultiLineText {
+        label: &'static str,
+        textarea: Box<TextArea<'static>>,
+    },
     MeetupEditor {
         index: usize,
         field: MeetupField,
@@ -54,8 +59,7 @@ pub enum CompanyModal {
         date_cursor: usize,
         group: String,
         group_cursor: usize,
-        comments: String,
-        comments_cursor: usize,
+        comments: Box<TextArea<'static>>,
         is_new: bool,
     },
     ConfirmDeleteMeetup {
@@ -223,6 +227,18 @@ pub fn help_entries(
         )),
         _ => None,
     }
+}
+
+fn make_textarea(value: &str) -> Box<TextArea<'static>> {
+    let lines: Vec<String> = if value.is_empty() {
+        vec![String::new()]
+    } else {
+        value.split('\n').map(String::from).collect()
+    };
+    let mut ta = TextArea::new(lines);
+    ta.move_cursor(CursorMove::Bottom);
+    ta.move_cursor(CursorMove::End);
+    Box::new(ta)
 }
 
 fn opt_string(s: &str) -> Option<String> {
@@ -403,8 +419,7 @@ pub fn handle_company_detail_key(app: &mut App, key: KeyEvent) {
                     date_cursor,
                     group: String::new(),
                     group_cursor: 0,
-                    comments: String::new(),
-                    comments_cursor: 0,
+                    comments: make_textarea(""),
                     is_new: true,
                 });
             }
@@ -473,13 +488,10 @@ fn open_company_edit_modal(app: &mut App, item: CompanyDetailItem) {
             }
         }
         CompanyDetailItem::Comments => {
-            let v = st.draft.comments.clone().unwrap_or_default();
-            let c = v.chars().count();
-            CompanyModal::Text {
+            let v = st.draft.comments.as_deref().unwrap_or("");
+            CompanyModal::MultiLineText {
                 label: "Comments",
-                target: CompanyTextTarget::Comments,
-                value: v,
-                cursor: c,
+                textarea: make_textarea(v),
             }
         }
         CompanyDetailItem::Meetup(index) => {
@@ -490,8 +502,7 @@ fn open_company_edit_modal(app: &mut App, item: CompanyDetailItem) {
             let date_cursor = date.chars().count();
             let group = m.group.clone();
             let group_cursor = group.chars().count();
-            let comments = m.comments.clone().unwrap_or_default();
-            let comments_cursor = comments.chars().count();
+            let comments = make_textarea(m.comments.as_deref().unwrap_or(""));
             CompanyModal::MeetupEditor {
                 index,
                 field: MeetupField::Group,
@@ -500,7 +511,6 @@ fn open_company_edit_modal(app: &mut App, item: CompanyDetailItem) {
                 group,
                 group_cursor,
                 comments,
-                comments_cursor,
                 is_new: false,
             }
         }
@@ -610,6 +620,19 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                 }
                 _ => handle_text_edit_key(value, cursor, key),
             },
+            CompanyModal::MultiLineText { textarea, .. } => match key.code {
+                KeyCode::Esc => {
+                    st.modal = None;
+                }
+                KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    let val = textarea.lines().join("\n");
+                    st.draft.comments = opt_string(&val);
+                    st.modal = None;
+                }
+                _ => {
+                    textarea.input(key);
+                }
+            },
             CompanyModal::MeetupEditor {
                 index,
                 field,
@@ -618,7 +641,6 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                 group,
                 group_cursor,
                 comments,
-                comments_cursor,
                 is_new,
             } => match key.code {
                 KeyCode::Esc => {
@@ -628,21 +650,35 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                     }
                     st.modal = None;
                 }
-                KeyCode::Tab | KeyCode::Down => {
+                KeyCode::Tab => {
                     *field = match field {
                         MeetupField::Date => MeetupField::Group,
                         MeetupField::Group => MeetupField::Comments,
                         MeetupField::Comments => MeetupField::Date,
                     };
                 }
-                KeyCode::BackTab | KeyCode::Up => {
+                KeyCode::BackTab => {
                     *field = match field {
                         MeetupField::Date => MeetupField::Comments,
                         MeetupField::Group => MeetupField::Date,
                         MeetupField::Comments => MeetupField::Group,
                     };
                 }
-                KeyCode::Enter => {
+                KeyCode::Down if *field != MeetupField::Comments => {
+                    *field = match field {
+                        MeetupField::Date => MeetupField::Group,
+                        MeetupField::Group => MeetupField::Comments,
+                        MeetupField::Comments => MeetupField::Comments,
+                    };
+                }
+                KeyCode::Up if *field != MeetupField::Comments => {
+                    *field = match field {
+                        MeetupField::Date => MeetupField::Comments,
+                        MeetupField::Group => MeetupField::Date,
+                        MeetupField::Comments => MeetupField::Comments,
+                    };
+                }
+                KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                     let d = date.trim().to_string();
                     let g = group.trim().to_string();
                     if d.is_empty() {
@@ -656,14 +692,34 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                     if let Some(m) = st.draft.meetups.get_mut(*index) {
                         m.date = d;
                         m.group = g;
-                        m.comments = opt_string(comments);
+                        m.comments = opt_string(&comments.lines().join("\n"));
+                    }
+                    st.modal = None;
+                }
+                KeyCode::Enter if *field != MeetupField::Comments => {
+                    let d = date.trim().to_string();
+                    let g = group.trim().to_string();
+                    if d.is_empty() {
+                        app.error_message = Some("Meetup date cannot be empty.".to_string());
+                        return;
+                    }
+                    if g.is_empty() {
+                        app.error_message = Some("Meetup group cannot be empty.".to_string());
+                        return;
+                    }
+                    if let Some(m) = st.draft.meetups.get_mut(*index) {
+                        m.date = d;
+                        m.group = g;
+                        m.comments = opt_string(&comments.lines().join("\n"));
                     }
                     st.modal = None;
                 }
                 _ => match field {
                     MeetupField::Date => handle_text_edit_key(date, date_cursor, key),
                     MeetupField::Group => handle_text_edit_key(group, group_cursor, key),
-                    MeetupField::Comments => handle_text_edit_key(comments, comments_cursor, key),
+                    MeetupField::Comments => {
+                        comments.input(key);
+                    }
                 },
             },
             CompanyModal::ConfirmDeleteMeetup { index } => match key.code {
@@ -844,6 +900,27 @@ fn draw_company_modal(frame: &mut Frame, modal: &CompanyModal, area: Rect) {
             .wrap(Wrap { trim: false });
             frame.render_widget(p, popup);
         }
+        CompanyModal::MultiLineText { label, textarea } => {
+            let chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Min(3), Constraint::Length(1)])
+                .split(popup);
+            let mut ta = (**textarea).clone();
+            ta.set_block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!(" Edit {label} "))
+                    .border_style(Style::default().fg(Color::Yellow)),
+            );
+            frame.render_widget(&ta, chunks[0]);
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    "Enter: Newline | ↑/↓/←/→: Move | Ctrl+S: Save | Esc: Cancel",
+                    Style::default().fg(Color::DarkGray),
+                ))),
+                chunks[1],
+            );
+        }
         CompanyModal::MeetupEditor {
             field,
             date,
@@ -851,7 +928,6 @@ fn draw_company_modal(frame: &mut Frame, modal: &CompanyModal, area: Rect) {
             group,
             group_cursor,
             comments,
-            comments_cursor,
             ..
         } => {
             let date_disp = if *field == MeetupField::Date {
@@ -864,11 +940,6 @@ fn draw_company_modal(frame: &mut Frame, modal: &CompanyModal, area: Rect) {
             } else {
                 group.clone()
             };
-            let cmt_disp = if *field == MeetupField::Comments {
-                insert_cursor_marker(comments, *comments_cursor)
-            } else {
-                comments.clone()
-            };
             let field_style = |f: MeetupField| {
                 if *field == f {
                     Style::default()
@@ -878,33 +949,57 @@ fn draw_company_modal(frame: &mut Frame, modal: &CompanyModal, area: Rect) {
                     Style::default()
                 }
             };
-            let p = Paragraph::new(vec![
-                Line::from(Span::styled(
-                    format!("Date*     : {date_disp}"),
-                    field_style(MeetupField::Date),
-                )),
-                Line::from(Span::styled(
-                    format!("Group*    : {group_disp}"),
-                    field_style(MeetupField::Group),
-                )),
-                Line::from(Span::styled(
-                    format!("Comments  : {cmt_disp}"),
-                    field_style(MeetupField::Comments),
-                )),
-                Line::from(""),
-                Line::from(Span::styled(
-                    "Tab/Up/Down: Switch field | Enter: Save | Esc: Cancel",
-                    Style::default().fg(Color::DarkGray),
-                )),
-            ])
-            .block(
+            let outer_block = Block::default()
+                .borders(Borders::ALL)
+                .title(" Edit Meetup ")
+                .border_style(Style::default().fg(Color::Yellow));
+            let inner = outer_block.inner(popup);
+            frame.render_widget(outer_block, popup);
+
+            let chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(2),
+                    Constraint::Min(3),
+                    Constraint::Length(1),
+                ])
+                .split(inner);
+
+            frame.render_widget(
+                Paragraph::new(vec![
+                    Line::from(Span::styled(
+                        format!("Date*     : {date_disp}"),
+                        field_style(MeetupField::Date),
+                    )),
+                    Line::from(Span::styled(
+                        format!("Group*    : {group_disp}"),
+                        field_style(MeetupField::Group),
+                    )),
+                ]),
+                chunks[0],
+            );
+
+            let mut ta = (**comments).clone();
+            let cmt_border_style = if *field == MeetupField::Comments {
+                Style::default().fg(Color::Yellow)
+            } else {
+                Style::default().fg(Color::DarkGray)
+            };
+            ta.set_block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(" Edit Meetup ")
-                    .border_style(Style::default().fg(Color::Yellow)),
-            )
-            .wrap(Wrap { trim: false });
-            frame.render_widget(p, popup);
+                    .title("Comments")
+                    .border_style(cmt_border_style),
+            );
+            frame.render_widget(&ta, chunks[1]);
+
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(
+                    "Tab: Next | Enter (Comments): Newline | Ctrl+S: Save | Esc: Cancel",
+                    Style::default().fg(Color::DarkGray),
+                ))),
+                chunks[2],
+            );
         }
         CompanyModal::ConfirmDeleteMeetup { index } => {
             let p = Paragraph::new(vec![

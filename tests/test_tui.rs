@@ -3598,9 +3598,11 @@ fn test_tui_company_detail_create_and_edit() {
     // Add a meetup via 'a' (default field is Group*)
     app.handle_key_event(key(KeyCode::Char('a')));
     type_str(&mut app, "Berlin Rust");
-    app.handle_key_event(key(KeyCode::Tab)); // Group -> Comments
+    app.handle_key_event(key(KeyCode::Tab)); // Group -> Comments (tui-textarea)
     type_str(&mut app, "Hosted monthly");
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter)); // newline inside meetup Comments
+    type_str(&mut app, "Line two");
+    app.handle_key_event(ctrl_key('s'));
 
     // Save with Ctrl+S -> returns to CompaniesList
     app.handle_key_event(ctrl_key('s'));
@@ -3612,21 +3614,27 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::CompanyDetail(_)));
+    if let Screen::CompanyDetail(st) = &app.screen {
+        assert_eq!(
+            st.draft.meetups[0].comments.as_deref(),
+            Some("Hosted monthly\nLine two")
+        );
+    }
 
-    // Edit Comments, then press Esc -> Unsaved Company -> 'f' discards
+    // Edit Comments (tui-textarea), then press Esc -> Unsaved Company -> 'f' discards
     app.handle_key_event(key(KeyCode::Down)); // URL
     app.handle_key_event(key(KeyCode::Down)); // Address
     app.handle_key_event(key(KeyCode::Down)); // Comments
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Temp note");
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
     app.handle_key_event(key(KeyCode::Esc));
     let confirm = render_to_string(&mut app);
     assert!(confirm.contains("Unsaved Company"));
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::CompaniesList));
 
-    // Re-open Gamma Labs, delete meetup, edit Comments, and save with Ctrl+S
+    // Re-open Gamma Labs, delete meetup, edit multiline Comments, and save with Ctrl+S
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::End)); // Meetup(0)
@@ -3635,7 +3643,9 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(key(KeyCode::End)); // Comments
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Updated note");
-    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter)); // newline inside company Comments
+    type_str(&mut app, "Second line");
+    app.handle_key_event(ctrl_key('s'));
     app.handle_key_event(ctrl_key('s'));
     assert!(matches!(app.screen, Screen::CompaniesList));
 
@@ -3646,7 +3656,7 @@ fn test_tui_company_detail_create_and_edit() {
         .expect("Gamma Labs saved");
     assert_eq!(gamma.url, "https://gamma.example.com");
     assert_eq!(gamma.address.as_deref(), Some("Berlin"));
-    assert_eq!(gamma.comments.as_deref(), Some("Updated note"));
+    assert_eq!(gamma.comments.as_deref(), Some("Updated note\nSecond line"));
     assert!(gamma.meetups.is_empty());
 
     let _ = fs::remove_dir_all(&tmp);
