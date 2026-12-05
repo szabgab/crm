@@ -8,7 +8,7 @@ use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragra
 use ratatui::Frame;
 use tui_textarea::{CursorMove, TextArea};
 
-use crate::tui::{centered_rect, insert_cursor_marker, App, Screen};
+use crate::tui::{centered_rect, insert_cursor_marker, App, EditModal, Screen};
 use crate::tui_person::wrap_text_lines;
 use crate::{
     save_company, slugify_person_filename, validate_company, validate_person_filename, Company,
@@ -72,6 +72,12 @@ pub enum CompanyModal {
 }
 
 #[derive(Debug, Clone)]
+pub enum CompanyReturnTarget {
+    CompaniesList,
+    PersonScreen(Box<Screen>),
+}
+
+#[derive(Debug, Clone)]
 pub struct CompanyDetailState {
     pub company_idx: Option<usize>,
     pub draft: Company,
@@ -80,6 +86,7 @@ pub struct CompanyDetailState {
     pub focus_idx: usize,
     pub list_state: ListState,
     pub modal: Option<CompanyModal>,
+    pub return_to: CompanyReturnTarget,
 }
 
 impl CompanyDetailState {
@@ -99,6 +106,7 @@ impl CompanyDetailState {
             focus_idx: 0,
             list_state,
             modal: None,
+            return_to: CompanyReturnTarget::CompaniesList,
         }
     }
 
@@ -121,6 +129,7 @@ impl CompanyDetailState {
             focus_idx: 0,
             list_state,
             modal: None,
+            return_to: CompanyReturnTarget::CompaniesList,
         }
     }
 
@@ -251,11 +260,35 @@ fn opt_string(s: &str) -> Option<String> {
     }
 }
 
-fn leave_company_detail(app: &mut App) {
+fn leave_company_detail(
+    app: &mut App,
+    return_to: CompanyReturnTarget,
+    created_company_filename: Option<&str>,
+) {
     app.error_message = None;
     app.status_message = None;
-    app.screen = Screen::CompaniesList;
-    crate::tui_companies::normalize_companies_selection(app);
+    match return_to {
+        CompanyReturnTarget::CompaniesList => {
+            app.screen = Screen::CompaniesList;
+            crate::tui_companies::normalize_companies_selection(app);
+        }
+        CompanyReturnTarget::PersonScreen(mut prev_screen) => {
+            if let Some(created_fname) = created_company_filename {
+                if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut *prev_screen {
+                    let snapshot = match &st.edit_modal {
+                        Some(EditModal::CompanyPicker { snapshot, .. }) => snapshot.clone(),
+                        _ => st.draft.clone(),
+                    };
+                    st.edit_modal = Some(EditModal::company_picker(
+                        Some(created_fname),
+                        &app.companies,
+                        snapshot,
+                    ));
+                }
+            }
+            app.screen = *prev_screen;
+        }
+    }
 }
 
 fn save_company_screen(app: &mut App) {
@@ -266,7 +299,8 @@ fn save_company_screen(app: &mut App) {
                     app.companies[idx] = st.draft.clone();
                 }
                 let saved_name = st.draft.name.clone();
-                leave_company_detail(app);
+                let return_to = st.return_to.clone();
+                leave_company_detail(app, return_to, None);
                 app.status_message = Some(format!("Saved {saved_name}."));
             }
             Err(err) => {
@@ -297,8 +331,9 @@ fn save_company_screen(app: &mut App) {
             }
             let created_name = st.draft.name.clone();
             let created_file = st.draft_filename.clone();
+            let return_to = st.return_to.clone();
             app.companies.push(st.draft.clone());
-            leave_company_detail(app);
+            leave_company_detail(app, return_to, Some(&created_file));
             app.status_message = Some(format!("Created {created_file} ({created_name})."));
         }
         _ => {}
@@ -340,7 +375,8 @@ pub fn handle_company_detail_key(app: &mut App, key: KeyEvent) {
                 if has_changes {
                     st.modal = Some(CompanyModal::ConfirmClose { selected: 0 });
                 } else {
-                    leave_company_detail(app);
+                    let return_to = st.return_to.clone();
+                    leave_company_detail(app, return_to, None);
                 }
             }
             _ => {}
@@ -559,7 +595,7 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
     enum Action {
         None,
         SaveAndClose,
-        DiscardAndClose,
+        DiscardAndClose(CompanyReturnTarget),
     }
 
     let mut action = Action::None;
@@ -754,8 +790,9 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                     st.modal = None;
                 }
                 KeyCode::Char('f') | KeyCode::Char('F') => {
+                    let rt = st.return_to.clone();
                     st.modal = None;
-                    action = Action::DiscardAndClose;
+                    action = Action::DiscardAndClose(rt);
                 }
                 KeyCode::Enter => match *selected {
                     0 => {
@@ -766,8 +803,9 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                         st.modal = None;
                     }
                     _ => {
+                        let rt = st.return_to.clone();
                         st.modal = None;
-                        action = Action::DiscardAndClose;
+                        action = Action::DiscardAndClose(rt);
                     }
                 },
                 _ => {}
@@ -778,7 +816,7 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
     match action {
         Action::None => {}
         Action::SaveAndClose => save_company_screen(app),
-        Action::DiscardAndClose => leave_company_detail(app),
+        Action::DiscardAndClose(rt) => leave_company_detail(app, rt, None),
     }
 }
 

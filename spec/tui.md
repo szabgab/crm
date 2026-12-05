@@ -136,6 +136,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
   - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
 - **Company Field** (`company`):
   - Filterable company picker / free-text modal listing `<None / Clear>` (when filter is empty), loaded companies from `<cm>/companies/*.yaml` (storing the company's `<slug>.yaml` filename while displaying `Company::name`), and a `Use free text` option so arbitrary company names can still be entered.
+  - Pressing `Ctrl+A` inside the company picker opens `NewCompanyView` (`spec/tui-company.md`) to add a new company, and returns to the originating `PersonDetailView` / `NewPersonView` company picker (with the new company highlighted) once saved or canceled.
 - **Multi-Line Comment Field** (`comment`):
   - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified).
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):

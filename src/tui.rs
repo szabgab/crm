@@ -777,6 +777,7 @@ impl App {
             DiscardConfirmedClose,
             ViewExistingPerson(Option<usize>, String),
             DiscardNewPerson,
+            OpenNewCompany,
             ValidationError(String),
         }
 
@@ -932,6 +933,9 @@ impl App {
                             KeyCode::Backspace => {
                                 filter.pop();
                                 *selected = 0;
+                            }
+                            KeyCode::Char('a') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                action = ModalAction::OpenNewCompany;
                             }
                             KeyCode::Char(c) => {
                                 filter.push(c);
@@ -1404,6 +1408,16 @@ impl App {
                 crate::tui_person::leave_person_detail(self, return_to);
                 self.status_message = Some("New person discarded.".to_string());
             }
+            ModalAction::OpenNewCompany => {
+                let mut company_state =
+                    crate::tui_company::CompanyDetailState::for_new(&self.cm_path);
+                company_state.return_to = crate::tui_company::CompanyReturnTarget::PersonScreen(
+                    Box::new(self.screen.clone()),
+                );
+                self.error_message = None;
+                self.status_message = None;
+                self.screen = Screen::NewCompany(Box::new(company_state));
+            }
             ModalAction::ValidationError(msg) => {
                 self.error_message = Some(msg);
             }
@@ -1873,7 +1887,7 @@ pub(crate) fn draw_edit_modal(
             let filter_widget = Paragraph::new(format!("Filter / Free text: {filter}_")).block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(" Select Company or Type Free Text (Enter: Pick, Esc: Cancel) ")
+                    .title(" Select Company or Type Free Text (Ctrl+A: Add, Enter: Pick, Esc: Cancel) ")
                     .border_style(Style::default().fg(Color::Yellow)),
             );
             frame.render_widget(filter_widget, chunks[0]);

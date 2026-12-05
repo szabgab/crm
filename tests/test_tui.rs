@@ -3749,5 +3749,31 @@ fn test_tui_person_company_picker_filename_and_free_text() {
     let free_rendered = render_to_string(&mut app);
     assert!(free_rendered.contains("Company       : Custom Startup"));
 
+    // From Company picker, Ctrl+A opens NewCompany; saving returns to PersonDetail's Company picker with the new company selected
+    app.handle_key_event(key(KeyCode::Enter)); // open Company picker
+    app.handle_key_event(ctrl_key('a')); // open NewCompany
+    assert!(matches!(app.screen, Screen::NewCompany(_)));
+
+    app.handle_key_event(key(KeyCode::Enter)); // Name*
+    type_str(&mut app, "Delta Co");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down)); // Filename
+    app.handle_key_event(key(KeyCode::Down)); // URL*
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "https://delta.example.com");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s')); // save NewCompany -> returns to PersonDetail with Company picker open
+
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+    let picker_after = render_to_string(&mut app);
+    assert!(picker_after.contains("Delta Co (delta-co.yaml)"));
+    app.handle_key_event(key(KeyCode::Enter)); // pick Delta Co
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.company.as_deref(), Some("delta-co.yaml"));
+        assert!(st.edit_modal.is_none());
+    } else {
+        panic!("Expected PersonDetail");
+    }
+
     let _ = fs::remove_dir_all(&tmp);
 }
