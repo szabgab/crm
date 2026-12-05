@@ -280,9 +280,6 @@ pub fn handle_events_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::Tab => {
             app.cycle_list(true);
         }
-        KeyCode::Esc => {
-            app.return_to_todo_list();
-        }
         KeyCode::BackTab => {
             app.cycle_list(false);
         }

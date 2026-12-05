@@ -60,8 +60,7 @@
 | `Home` / `End` | Jump to the first / last row. |
 | `Enter` | Open `PersonDetailView` for the selected person (leaving `PersonDetailView` returns to `PeopleListView`). |
 | `a` / `Ctrl+A` | Open `NewPersonView` to add a new person (leaving `NewPersonView` returns to `PeopleListView`). |
-| `/` | Activate country/status filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears). |
-| `Esc` | Clear an active filter, or return to `TodoListView` if no filter is active. |
+| `/` | Activate country/status filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears while typing). |
 | `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
 | `h` | Open/close the Help popup. |
 | `q` / `Ctrl+C` | Quit the application. |

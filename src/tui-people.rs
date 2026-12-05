@@ -116,7 +116,6 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "/",
                 "Filter by country or status (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
             ),
-            ("Esc", "Clear filter or return to TODOs".to_string()),
             (
                 "Tab / Shift+Tab",
                 "Switch to next / previous list view".to_string(),
@@ -205,14 +204,6 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
         }
         KeyCode::Char('/') => {
             app.people_filter_active = true;
-        }
-        KeyCode::Esc => {
-            if !app.people_country_filter.is_empty() {
-                app.people_country_filter.clear();
-                normalize_people_selection(app);
-            } else {
-                app.return_to_todo_list();
-            }
         }
         KeyCode::Tab => {
             app.cycle_list(true);
@@ -386,13 +377,8 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
         )
     } else {
         let step = app.tui_config.effective_page_size();
-        let esc_hint = if app.people_country_filter.is_empty() {
-            ""
-        } else {
-            " | Esc: Clear Filter"
-        };
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: Add | /: Filter Country/Status{esc_hint} | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: Add | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

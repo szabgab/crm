@@ -332,9 +332,14 @@ fn test_tui_list_navigation_days_and_search() {
     assert!(rendered.contains("Follow up on Rust workshop proposal"));
     assert!(!rendered.contains("+/-: Days"));
 
-    // Pressing Esc while a search filter is applied clears the filter without quitting
+    // Pressing Esc in normal TodoList mode does NOT clear the filter or quit; '/' -> Esc clears it
     assert!(!app.search_active);
     assert_eq!(app.search_query, "workshop");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(!app.should_quit);
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error popup
+    app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(!app.should_quit);
     assert!(app.search_query.is_empty());
@@ -343,6 +348,8 @@ fn test_tui_list_navigation_days_and_search() {
     // Pressing Esc again when no filter is active does NOT quit the TUI; only 'q' quits
     app.handle_key_event(key(KeyCode::Esc));
     assert!(!app.should_quit);
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error popup
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
 
@@ -1135,7 +1142,7 @@ fn test_tui_meetups_view_and_switching() {
     assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(key(KeyCode::Char('m')));
     assert!(matches!(app.screen, Screen::MeetupsList));
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('t')));
     assert!(matches!(app.screen, Screen::TodoList));
 }
 
@@ -1296,7 +1303,7 @@ fn test_tui_help_popup_on_h() {
     assert!(matches!(app.screen, Screen::MeetupsList));
 
     // Pressing 'h' in PersonDetail shows Person Detail help and closes on 'h'
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('t')));
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Char('h')));
     assert!(app.show_help);
@@ -1529,7 +1536,7 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
     app.handle_key_event(key(KeyCode::Char('m')));
     let empty_meetups = render_to_string(&mut app);
     assert!(empty_meetups.contains("Meetups"));
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('t')));
 
     // Open Alice Smith's detail view
     app.handle_key_event(key(KeyCode::Enter));
@@ -2332,7 +2339,7 @@ fn test_tui_invalid_key_shows_error_popup() {
         .as_deref()
         .is_some_and(|m| m.contains("Unknown key 'z'")));
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('t')));
 
     // Pressing 'q' in PersonDetail (not mapped there) shows Error popup instead of quitting
     app.handle_key_event(key(KeyCode::Enter));
@@ -2646,6 +2653,7 @@ fn test_tui_search_deunicode_ascii_letters() {
     assert!(render_to_string(&mut app).contains("José García"));
 
     // Search by ASCII company
+    app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('/')));
     type_str(&mut app, "muller");
@@ -2653,6 +2661,7 @@ fn test_tui_search_deunicode_ascii_letters() {
     assert_eq!(app.due_todos().len(), 1);
 
     // Search by ASCII todo text
+    app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('/')));
     type_str(&mut app, "resume");
@@ -3259,7 +3268,8 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     assert!(help.contains("People Listing"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Esc clears active filter first
+    // '/' -> Esc clears active filter
+    app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
     assert_eq!(people_rows(&app).len(), 3);
     assert!(matches!(app.screen, Screen::PeopleList));
@@ -3294,8 +3304,8 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // Esc again returns to TodoList, where Ctrl+A also opens NewPerson
-    app.handle_key_event(key(KeyCode::Esc));
+    // Tab returns to TodoList, where Ctrl+A also opens NewPerson
+    app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
@@ -3540,11 +3550,13 @@ fn test_tui_companies_list_columns_navigation_and_filter() {
     let applied = render_to_string(&mut app);
     assert!(applied.contains("CRM Companies | Showing: 1 | Filter: 'enterprise'"));
 
-    // Esc clears filter first, then returns to TodoList
+    // '/' -> Esc clears filter; Tab cycles back to TodoList
+    app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
     assert_eq!(company_rows(&app).len(), 2);
     assert!(matches!(app.screen, Screen::CompaniesList));
-    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::Char('t')));
     assert!(matches!(app.screen, Screen::TodoList));
 }
 
@@ -3769,7 +3781,7 @@ fn test_tui_person_company_picker_filename_and_free_text() {
         .expect("Alice Smith row in PeopleList");
     assert!(alice_free_people_line.contains("Custom Startup"));
     assert!(!alice_free_people_line.contains("🏢"));
-    app.handle_key_event(key(KeyCode::Esc)); // return to TodoList
+    app.handle_key_event(key(KeyCode::Tab)); // return to TodoList
     assert!(matches!(app.screen, Screen::TodoList));
     let todo_free_rendered = render_to_string(&mut app);
     assert!(todo_free_rendered.contains("Custom Startup"));

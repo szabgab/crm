@@ -202,7 +202,6 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "/",
                 "Start live search (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
             ),
-            ("Esc", "Clear active search filter".to_string()),
             ("m / Tab", "Switch to Meetups listing".to_string()),
             ("p", "Postpone selected TODO".to_string()),
             (
@@ -275,12 +274,6 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('q') => {
             app.should_quit = true;
-        }
-        KeyCode::Esc => {
-            if !app.search_query.is_empty() {
-                app.search_query.clear();
-                normalize_table_selection(app);
-            }
         }
         KeyCode::Down | KeyCode::Char('j') => {
             select_next_row(app);
@@ -509,13 +502,8 @@ pub fn draw_todo_list(app: &mut App, frame: &mut Frame) {
         )
     } else {
         let step = app.tui_config.effective_page_size();
-        let esc_hint = if app.search_query.is_empty() {
-            ""
-        } else {
-            " | Esc: Clear Filter"
-        };
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search{esc_hint} | m/Tab: Meetups | a: New | d: Delete | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | a: New | d: Delete | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

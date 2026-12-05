@@ -79,7 +79,6 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "/",
                 "Filter companies (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
             ),
-            ("Esc", "Clear filter or return to TODOs".to_string()),
             (
                 "Tab / Shift+Tab",
                 "Switch to next / previous list view".to_string(),
@@ -164,14 +163,6 @@ pub fn handle_companies_list_key(app: &mut App, key: KeyEvent) {
         }
         KeyCode::Char('/') => {
             app.companies_filter_active = true;
-        }
-        KeyCode::Esc => {
-            if !app.companies_filter.is_empty() {
-                app.companies_filter.clear();
-                normalize_companies_selection(app);
-            } else {
-                app.return_to_todo_list();
-            }
         }
         KeyCode::Tab => {
             app.cycle_list(true);
@@ -312,13 +303,8 @@ pub fn draw_companies_list(app: &mut App, frame: &mut Frame) {
         Line::from("Search: type to filter | ↑/↓/PgUp/PgDn: Navigate | Enter: Apply | Esc: Clear")
     } else {
         let step = app.tui_config.effective_page_size();
-        let esc_hint = if app.companies_filter.is_empty() {
-            ""
-        } else {
-            " | Esc: Clear Filter"
-        };
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | /: Filter{esc_hint} | Tab: Next | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | /: Filter | Tab: Next | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

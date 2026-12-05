@@ -17,7 +17,7 @@
      - `Company` (remaining width, min 20 chars)
    - Selected row is tracked in `App::meetups_table_state` and highlighted with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Displays `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | t/m/Tab/Esc: TODOs | h: Help | q: Quit`.
+   - Displays `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | t/m: TODOs | Tab: Next | h: Help | q: Quit`.
 
 ---
 
@@ -31,6 +31,6 @@
 - `Home`: Jump selection to the first row.
 - `End`: Jump selection to the last row.
 - `Tab` / `Shift+Tab`: Switch to the next / previous list view (see `spec/tui.md`).
-- `t` / `m` / `Esc`: Switch back to `TodoListView`.
+- `t` / `m`: Switch back to `TodoListView`.
 - `h`: Open/close the **Help** popup window.
 - `q` / `Ctrl+C`: Exit the TUI and restore the terminal.

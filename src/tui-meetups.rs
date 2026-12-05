@@ -54,9 +54,10 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 format!("Move selection up/down {page_size} rows"),
             ),
             ("Home / End", "Jump to first / last row".to_string()),
+            ("t / m", "Switch back to TODOs & People listing".to_string()),
             (
-                "t / m / Tab / Esc",
-                "Switch back to TODOs & People listing".to_string(),
+                "Tab / Shift+Tab",
+                "Switch to next / previous list view".to_string(),
             ),
             ("h", "Show / close this help window".to_string()),
             ("q / Ctrl+C", "Quit the application".to_string()),
@@ -76,7 +77,7 @@ pub fn handle_meetups_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::BackTab => {
             app.cycle_list(false);
         }
-        KeyCode::Char('t') | KeyCode::Char('m') | KeyCode::Esc => {
+        KeyCode::Char('t') | KeyCode::Char('m') => {
             app.return_to_todo_list();
         }
         KeyCode::Down | KeyCode::Char('j') => {
@@ -183,7 +184,7 @@ pub fn draw_meetups_list(app: &mut App, frame: &mut Frame) {
 
     let step = app.tui_config.effective_page_size();
     let footer_line = Line::from(format!(
-        "↑/↓: Navigate | PgUp/PgDn: ±{step} | t/m/Tab/Esc: TODOs | h: Help | q: Quit"
+        "↑/↓: Navigate | PgUp/PgDn: ±{step} | t/m: TODOs | Tab: Next | h: Help | q: Quit"
     ));
     frame.render_widget(
         Paragraph::new(footer_line).wrap(Wrap { trim: true }),

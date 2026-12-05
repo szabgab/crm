@@ -50,7 +50,7 @@ stateDiagram-v2
     CompaniesListView --> EventsListView : Tab (view all events)
     EventsListView --> PeopleListView : Tab (view all people; see spec/tui-people.md)
     PeopleListView --> TodoListView : Tab / Esc (return to TODOs)
-    MeetupsListView --> TodoListView : t / m / Esc (return to TODOs)
+    MeetupsListView --> TodoListView : t / m (return to TODOs)
     MeetupsListView --> [*] : q
     TodoListView --> PersonDetailView : Enter (open selected item's Person)
     PersonDetailView --> TodoListView : Esc / < (if unchanged, or via Save/Forget prompt)
