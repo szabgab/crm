@@ -454,6 +454,16 @@ impl ListScreen {
             Self::People => "People",
         }
     }
+
+    pub(crate) const fn hotkey(self) -> char {
+        match self {
+            Self::Todo => 't',
+            Self::Meetups => 'm',
+            Self::Companies => 'c',
+            Self::Events => 'e',
+            Self::People => 'p',
+        }
+    }
 }
 
 const LIST_CYCLE: &[ListScreen] = &[
@@ -1523,6 +1533,16 @@ impl App {
                 self.normalize_list(target);
                 return;
             }
+            KeyCode::Char(ch) => {
+                let lower = ch.to_ascii_lowercase();
+                if let Some(&target) = LIST_CYCLE.iter().find(|s| s.hotkey() == lower) {
+                    self.status_message = None;
+                    self.error_message = None;
+                    self.screen = Screen::from_list(target);
+                    self.normalize_list(target);
+                    return;
+                }
+            }
             _ => {}
         }
         self.view_jump_modal = Some(selected);
@@ -1534,7 +1554,7 @@ impl App {
 
         let items: Vec<ListItem> = LIST_CYCLE
             .iter()
-            .map(|s| ListItem::new(s.label()))
+            .map(|s| ListItem::new(format!("[{}] {}", s.hotkey(), s.label())))
             .collect();
         let list = List::new(items)
             .block(

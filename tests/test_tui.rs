@@ -3839,16 +3839,16 @@ fn test_tui_view_jump_popup_ctrl_g() {
 
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Ctrl+G opens Go to View popup with all 5 list views
+    // Ctrl+G opens Go to View popup with all 5 list views and hotkeys
     app.handle_key_event(ctrl_key('g'));
     assert!(app.view_jump_modal.is_some());
     let popup = render_to_string(&mut app);
     assert!(popup.contains("Go to View"));
-    assert!(popup.contains("TODOs"));
-    assert!(popup.contains("Meetups"));
-    assert!(popup.contains("Companies"));
-    assert!(popup.contains("Events"));
-    assert!(popup.contains("People"));
+    assert!(popup.contains("[t] TODOs"));
+    assert!(popup.contains("[m] Meetups"));
+    assert!(popup.contains("[c] Companies"));
+    assert!(popup.contains("[e] Events"));
+    assert!(popup.contains("[p] People"));
 
     // Down twice -> Companies -> Enter switches to CompaniesList
     app.handle_key_event(key(KeyCode::Down));
@@ -3863,10 +3863,16 @@ fn test_tui_view_jump_popup_ctrl_g() {
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::EventsList));
 
+    // Hotkey 'm' in popup switches directly to MeetupsList
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('m')));
+    assert!(app.view_jump_modal.is_none());
+    assert!(matches!(app.screen, Screen::MeetupsList));
+
     // Ctrl+G then Esc cancels without switching
     app.handle_key_event(ctrl_key('g'));
     app.handle_key_event(key(KeyCode::Up));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(app.view_jump_modal.is_none());
-    assert!(matches!(app.screen, Screen::EventsList));
+    assert!(matches!(app.screen, Screen::MeetupsList));
 }
