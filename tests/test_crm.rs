@@ -881,3 +881,43 @@ fn test_next_birthday_date() {
         Some(("2026.11.22".to_string(), Some(36)))
     );
 }
+
+#[test]
+fn test_company_filename_allows_numbers() {
+    assert_eq!(
+        crm::slugify_company_filename("Acme 42 Corp"),
+        "acme-42-corp.yaml"
+    );
+    assert!(crm::validate_company_filename("acme-42.yaml").is_ok());
+    assert!(crm::validate_company_filename("123.yaml").is_ok());
+    assert!(crm::validate_company_filename("skeleton.yaml").is_err());
+    assert!(crm::validate_company_filename("Acme_42.yaml").is_err());
+
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let cm_dir = std::env::temp_dir().join(format!("crm_test_company_num_{unique}"));
+    let companies_dir = cm_dir.join("companies");
+    std::fs::create_dir_all(&companies_dir).expect("create companies dir");
+
+    let company = crm::Company {
+        filename: companies_dir
+            .join("acme-42.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "Acme 42".to_string(),
+        url: "https://acme42.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![],
+    };
+    crm::save_company(&company).expect("save company with numeric filename");
+
+    let loaded = read_companies(cm_dir.to_str().unwrap());
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].name, "Acme 42");
+    assert!(loaded[0].filename.ends_with("acme-42.yaml"));
+
+    let _ = std::fs::remove_dir_all(&cm_dir);
+}

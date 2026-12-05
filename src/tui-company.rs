@@ -11,7 +11,7 @@ use tui_textarea::{CursorMove, TextArea};
 use crate::tui::{centered_rect, insert_cursor_marker, App, EditModal, Screen};
 use crate::tui_person::wrap_text_lines;
 use crate::{
-    save_company, slugify_person_filename, validate_company, validate_person_filename, Company,
+    save_company, slugify_company_filename, validate_company, validate_company_filename, Company,
     Meetup,
 };
 
@@ -308,7 +308,7 @@ fn save_company_screen(app: &mut App) {
             }
         },
         Screen::NewCompany(st) => {
-            if let Err(err) = validate_person_filename(&st.draft_filename) {
+            if let Err(err) = validate_company_filename(&st.draft_filename) {
                 app.error_message = Some(format!("{err}"));
                 return;
             }
@@ -628,11 +628,11 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                             }
                             st.draft.name = trimmed.clone();
                             if is_new_company && !st.filename_manually_edited {
-                                st.draft_filename = slugify_person_filename(&trimmed);
+                                st.draft_filename = slugify_company_filename(&trimmed);
                             }
                         }
                         CompanyTextTarget::Filename => {
-                            if let Err(err) = validate_person_filename(&trimmed) {
+                            if let Err(err) = validate_company_filename(&trimmed) {
                                 app.error_message = Some(format!("{err}"));
                                 return;
                             }

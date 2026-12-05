@@ -10,9 +10,9 @@ use ratatui::Terminal;
 
 use crm::tui::{App, DetailItem, Screen};
 use crm::{
-    read_companies, read_people, save_person, slugify_person_filename, validate_person,
-    validate_person_filename, Channel, Config, Event, LocationsConfig, PeopleConfig, Person,
-    Status, Todo, TuiConfig,
+    read_companies, read_people, save_person, slugify_company_filename, slugify_person_filename,
+    validate_company_filename, validate_person, validate_person_filename, Channel, Config, Event,
+    LocationsConfig, PeopleConfig, Person, Status, Todo, TuiConfig,
 };
 
 fn test_locations() -> LocationsConfig {
@@ -124,6 +124,13 @@ fn test_slugify_and_validate_filename() {
     assert!(validate_person_filename("skeleton.yaml").is_err());
     assert!(validate_person_filename("Alice_Smith.yaml").is_err());
     assert!(validate_person_filename("alice.yml").is_err());
+
+    assert_eq!(slugify_company_filename("Acme 42"), "acme-42.yaml");
+    assert_eq!(slugify_company_filename("12345"), "12345.yaml");
+    assert!(validate_company_filename("acme-42.yaml").is_ok());
+    assert!(validate_company_filename("12345.yaml").is_ok());
+    assert!(validate_company_filename("skeleton.yaml").is_err());
+    assert!(validate_company_filename("Acme_42.yaml").is_err());
 }
 
 #[test]
@@ -3594,12 +3601,12 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewCompany(_)));
 
-    // Edit Name* -> auto-derives gamma-labs.yaml
+    // Edit Name* -> auto-derives gamma-42-labs.yaml
     app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Gamma Labs");
+    type_str(&mut app, "Gamma 42 Labs");
     app.handle_key_event(key(KeyCode::Enter));
     if let Screen::NewCompany(st) = &app.screen {
-        assert_eq!(st.draft_filename, "gamma-labs.yaml");
+        assert_eq!(st.draft_filename, "gamma-42-labs.yaml");
     }
 
     // Edit URL* (Name -> Filename -> URL)
@@ -3628,7 +3635,7 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(ctrl_key('s'));
     assert!(matches!(app.screen, Screen::CompaniesList));
     assert_eq!(company_rows(&app).len(), 2);
-    assert!(tmp.join("companies/gamma-labs.yaml").exists());
+    assert!(tmp.join("companies/gamma-42-labs.yaml").exists());
 
     // Open Gamma Labs with Enter (index 1 after Acme Corp)
     app.handle_key_event(key(KeyCode::Down));
@@ -3686,8 +3693,8 @@ fn test_tui_company_detail_create_and_edit() {
     let reloaded = read_companies(tmp.to_str().unwrap());
     let gamma = reloaded
         .iter()
-        .find(|c| c.name == "Gamma Labs")
-        .expect("Gamma Labs saved");
+        .find(|c| c.name == "Gamma 42 Labs")
+        .expect("Gamma 42 Labs saved");
     assert_eq!(gamma.url, "https://gamma.example.com");
     assert_eq!(gamma.address.as_deref(), Some("Berlin"));
     assert_eq!(gamma.comments.as_deref(), Some("Updated note\nSecond line"));

@@ -84,7 +84,7 @@ For both `people/` and `companies/` directories:
 - Non-file entries (such as subdirectories) are ignored.
 - Files ending with `skeleton.yaml` or `.swp` are ignored.
 - All other files **must** have the `.yaml` extension; otherwise, the program returns an error (`read_people`) or panics (`read_companies`).
-- File names **must** match the regular expression `^[a-z-]+\.yaml$` (only lowercase ASCII letters and hyphens before `.yaml`). Any non-matching file name causes an error (`read_people`) or panic (`read_companies`).
+- File names **must** match the regular expression `^[a-z-]+\.yaml$` for `people/` (only lowercase ASCII letters and hyphens before `.yaml`) and `^[a-z0-9-]+\.yaml$` for `companies/` (lowercase ASCII letters, digits, and hyphens before `.yaml`). Any non-matching file name causes an error (`read_people`) or panic (`read_companies`).
 - All YAML structures use `#[serde(deny_unknown_fields)]`, meaning any unrecognized key in a YAML file will cause deserialization to fail.
 
 ---

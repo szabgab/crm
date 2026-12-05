@@ -13,7 +13,7 @@
   - Pressing `Ctrl+A` in `CompaniesListView` opens `NewCompanyView` with an empty `Company` draft.
   - Pressing `Ctrl+A` while selecting a company in `PersonDetailView` / `NewPersonView` opens `NewCompanyView` and returns to that person's company picker when saved or canceled.
 - **Saving (`Ctrl+S`)**:
-  - In `NewCompanyView`: validates `filename` (`^[a-z-]+\.yaml$`, not `skeleton.yaml`, and not already existing in `<cm>/companies/`), validates `Company` (`name` and `url` non-empty; each meetup's `date` and `group` non-empty), writes `<cm>/companies/<filename>`, appends to `App::companies`, and returns to the originating screen (`CompaniesListView`, or the originating `PersonDetailView`/`NewPersonView` company picker with the new company selected).
+  - In `NewCompanyView`: validates `filename` (`^[a-z0-9-]+\.yaml$`, not `skeleton.yaml`, and not already existing in `<cm>/companies/`), validates `Company` (`name` and `url` non-empty; each meetup's `date` and `group` non-empty), writes `<cm>/companies/<filename>`, appends to `App::companies`, and returns to the originating screen (`CompaniesListView`, or the originating `PersonDetailView`/`NewPersonView` company picker with the new company selected).
   - In `CompanyDetailView`: validates `Company`, writes `<cm>/companies/<filename>`, updates `App::companies`, and returns to `CompaniesListView`.
 - **Closing (`Esc` / `<`)**:
   - In `CompanyDetailView`, if no changes were made, returns immediately to `CompaniesListView`.
@@ -27,7 +27,7 @@
 ## 3. Fields & Meetups
 
 - **Metadata Fields**:
-  - `Name*`: `company.name` (required; in `NewCompanyView`, auto-derives `filename` via `slugify_person_filename` until `filename` is manually edited).
+  - `Name*`: `company.name` (required; in `NewCompanyView`, auto-derives `filename` via `slugify_company_filename` until `filename` is manually edited).
   - `Filename*` (`NewCompanyView` only): `<slug>.yaml` under `<cm>/companies/`.
   - `URL*`: `company.url` (required).
   - `Address`: `company.address` (optional).

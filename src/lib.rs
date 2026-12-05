@@ -312,13 +312,13 @@ fn get_default_todo() -> Vec<Todo> {
     vec![]
 }
 
-pub fn slugify_person_filename(name: &str) -> String {
+fn slugify_filename(name: &str, allow_digits: bool) -> String {
     let ascii_name = deunicode::deunicode(name);
     let mut slug = String::new();
     let mut last_was_dash = true;
     for ch in ascii_name.chars() {
         let lower = ch.to_ascii_lowercase();
-        if lower.is_ascii_lowercase() {
+        if lower.is_ascii_lowercase() || (allow_digits && lower.is_ascii_digit()) {
             slug.push(lower);
             last_was_dash = false;
         } else if !last_was_dash {
@@ -336,19 +336,36 @@ pub fn slugify_person_filename(name: &str) -> String {
     }
 }
 
-const YAML_FILENAME_PATTERN: &str = r"^[a-z-]+\.yaml$";
+pub fn slugify_person_filename(name: &str) -> String {
+    slugify_filename(name, false)
+}
 
-pub fn validate_person_filename(filename: &str) -> anyhow::Result<()> {
+pub fn slugify_company_filename(name: &str) -> String {
+    slugify_filename(name, true)
+}
+
+const YAML_FILENAME_PATTERN: &str = r"^[a-z-]+\.yaml$";
+const COMPANY_FILENAME_PATTERN: &str = r"^[a-z0-9-]+\.yaml$";
+
+fn validate_filename(filename: &str, pattern: &str, pattern_display: &str) -> anyhow::Result<()> {
     if filename == "skeleton.yaml" {
         return Err(anyhow::anyhow!("Filename cannot be 'skeleton.yaml'"));
     }
-    let re = regex::Regex::new(YAML_FILENAME_PATTERN)?;
+    let re = regex::Regex::new(pattern)?;
     if !re.is_match(filename) {
         return Err(anyhow::anyhow!(
-            "Invalid filename '{filename}': must match ^[a-z-]+\\.yaml$"
+            "Invalid filename '{filename}': must match {pattern_display}"
         ));
     }
     Ok(())
+}
+
+pub fn validate_person_filename(filename: &str) -> anyhow::Result<()> {
+    validate_filename(filename, YAML_FILENAME_PATTERN, r"^[a-z-]+\.yaml$")
+}
+
+pub fn validate_company_filename(filename: &str) -> anyhow::Result<()> {
+    validate_filename(filename, COMPANY_FILENAME_PATTERN, r"^[a-z0-9-]+\.yaml$")
 }
 
 pub fn collect_missing_how_warnings(_people: &[Person]) -> Vec<String> {
@@ -753,7 +770,7 @@ pub fn save_company(company: &Company) -> anyhow::Result<()> {
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| anyhow::anyhow!("Invalid file path '{}'", company.filename))?;
-    validate_person_filename(file_name)?;
+    validate_company_filename(file_name)?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -765,10 +782,11 @@ pub fn save_company(company: &Company) -> anyhow::Result<()> {
 fn read_yaml_dir<T: serde::de::DeserializeOwned>(
     base_path: &str,
     subdir: &str,
+    filename_pattern: &str,
 ) -> anyhow::Result<Vec<(String, T)>> {
     let mut items = vec![];
     let dir_path = Path::new(base_path).join(subdir);
-    let re = regex::Regex::new(YAML_FILENAME_PATTERN)?;
+    let re = regex::Regex::new(filename_pattern)?;
     for entry in std::fs::read_dir(dir_path)? {
         let entry = entry?;
         if !entry.file_type()?.is_file() {
@@ -801,7 +819,7 @@ fn read_yaml_dir<T: serde::de::DeserializeOwned>(
 }
 
 pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
-    read_yaml_dir::<Person>(path, "people")?
+    read_yaml_dir::<Person>(path, "people", YAML_FILENAME_PATTERN)?
         .into_iter()
         .map(|(filename, mut person)| {
             person.filename = filename;
@@ -817,7 +835,7 @@ pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
 }
 
 pub fn read_companies(path: &str) -> Vec<Company> {
-    read_yaml_dir::<Company>(path, "companies")
+    read_yaml_dir::<Company>(path, "companies", COMPANY_FILENAME_PATTERN)
         .unwrap_or_else(|err| panic!("{err}"))
         .into_iter()
         .map(|(filename, mut company)| {
