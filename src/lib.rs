@@ -355,6 +355,26 @@ pub fn collect_missing_how_warnings(_people: &[Person]) -> Vec<String> {
     Vec::new()
 }
 
+pub fn collect_free_text_company_warnings(people: &[Person], companies: &[Company]) -> Vec<String> {
+    let known: std::collections::HashSet<String> = companies.iter().map(company_filename).collect();
+    let mut warnings = Vec::new();
+    for person in people {
+        if let Some(company) = person.company.as_deref() {
+            let trimmed = company.trim();
+            if !trimmed.is_empty()
+                && !known.contains(trimmed)
+                && !companies.iter().any(|c| c.filename == trimmed)
+            {
+                warnings.push(format!(
+                    "WARNING: free-text company '{trimmed}' for '{}' ({})",
+                    person.name, person.filename
+                ));
+            }
+        }
+    }
+    warnings
+}
+
 fn validate_in_list(
     value: &str,
     allowed: &[String],

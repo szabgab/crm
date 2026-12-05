@@ -487,6 +487,46 @@ todo:
     );
     assert!(String::from_utf8_lossy(&output.stderr).is_empty());
 
+    // Free-text company produces a warning, while a matching company filename does not
+    let company_yaml = "name: Acme Corp\nurl: https://acme.example.com\nmeetups: []\n";
+    fs::write(cm_dir.join("companies/acme-corp.yaml"), company_yaml).expect("write company");
+    let free_text_person = r#"name: Free Text Person
+company: Acme Corp
+country: USA
+linkedin: https://www.linkedin.com/in/freetext
+technologies: []
+status: Active
+events: []
+todo: []
+"#;
+    let linked_person = r#"name: Linked Person
+company: acme-corp.yaml
+country: USA
+linkedin: https://www.linkedin.com/in/linked
+technologies: []
+status: Active
+events: []
+todo: []
+"#;
+    fs::write(cm_dir.join("people/free-text.yaml"), free_text_person).expect("write free-text");
+    fs::write(cm_dir.join("people/linked-person.yaml"), linked_person).expect("write linked");
+
+    let warn_out = Command::new(bin)
+        .env("HOME", &home)
+        .arg("--warn")
+        .output()
+        .expect("run crm --warn with free-text company");
+    assert!(warn_out.status.success());
+    let stderr = String::from_utf8_lossy(&warn_out.stderr);
+    assert!(
+        stderr.contains("WARNING: free-text company 'Acme Corp' for 'Free Text Person'"),
+        "Expected free-text company warning, got: {stderr}"
+    );
+    assert!(
+        !stderr.contains("Linked Person"),
+        "Did not expect warning for Linked Person, got: {stderr}"
+    );
+
     let _ = fs::remove_dir_all(&home);
 }
 

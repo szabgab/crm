@@ -1,10 +1,10 @@
 use clap::Parser;
 
 use crate::{
-    collect_missing_how_warnings, events, format_birthday_task, next_birthday_info,
-    read_app_config, read_companies, read_people, tui, validate_person_dates_and_order,
-    validate_person_languages, validate_person_locations, validate_person_technologies, Company,
-    Meetup, Person, RootConfig,
+    collect_free_text_company_warnings, collect_missing_how_warnings, events, format_birthday_task,
+    next_birthday_info, read_app_config, read_companies, read_people, tui,
+    validate_person_dates_and_order, validate_person_languages, validate_person_locations,
+    validate_person_technologies, Company, Meetup, Person, RootConfig,
 };
 
 #[derive(Parser)]
@@ -29,7 +29,7 @@ pub struct Cli {
     #[arg(
         long,
         default_value_t = false,
-        help = "Warn about every event and todo item missing a `how` field"
+        help = "Warn about missing `how` fields and free-text `company` values"
     )]
     pub warn: bool,
 }
@@ -64,6 +64,9 @@ pub fn run() -> anyhow::Result<()> {
 
     if args.warn {
         for warning in collect_missing_how_warnings(&people) {
+            eprintln!("{warning}");
+        }
+        for warning in collect_free_text_company_warnings(&people, &companies) {
             eprintln!("{warning}");
         }
     }
