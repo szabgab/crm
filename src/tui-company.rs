@@ -817,7 +817,7 @@ pub fn draw_company_detail(app: &App, frame: &mut Frame, st: &CompanyDetailState
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title(" Company Details & Meetups "),
+                .title(" Company Details "),
         )
         .highlight_style(
             Style::default()

@@ -3614,6 +3614,8 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::CompanyDetail(_)));
+    let detail_rendered = render_to_string(&mut app);
+    assert!(detail_rendered.contains("Company Details"));
     if let Screen::CompanyDetail(st) = &app.screen {
         assert_eq!(
             st.draft.meetups[0].comments.as_deref(),

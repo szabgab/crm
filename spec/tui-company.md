@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-`CompanyDetailView` (`Screen::CompanyDetail`) and `NewCompanyView` (`Screen::NewCompany`), implemented in `src/tui-company.rs`, provide full-screen viewing, creating, and editing of `<cm>/companies/*.yaml` files.
+`CompanyDetailView` (`Screen::CompanyDetail`, titled `Company Details`) and `NewCompanyView` (`Screen::NewCompany`, titled `Company Details`), implemented in `src/tui-company.rs`, provide full-screen viewing, creating, and editing of `<cm>/companies/*.yaml` files.
 
 ---
 
