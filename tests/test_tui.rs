@@ -3883,3 +3883,235 @@ fn test_tui_view_jump_popup_ctrl_g() {
     assert!(app.view_jump_modal.is_none());
     assert!(matches!(app.screen, Screen::MeetupsList));
 }
+
+#[test]
+fn test_tui_company_coverage_modals_and_validation() {
+    let tmp = make_temp_cm_dir("company-cov");
+    fs::create_dir_all(tmp.join("companies")).unwrap();
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let company_yaml = "name: Acme Corp\nurl: https://acme.example.com\nmeetups:\n- date: 2026.12.01\n  group: Rust\n";
+    fs::write(tmp.join("companies/acme-corp.yaml"), company_yaml).unwrap();
+    let companies = read_companies(tmp.to_str().unwrap());
+
+    let mut app = App::with_today(&tmp, vec![], Some(2), today)
+        .with_locations(test_locations())
+        .with_companies(companies);
+
+    // Switch to CompaniesList (Tab -> MeetupsList -> CompaniesList) -> NewCompany
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewCompany(_)));
+
+    // Help popup on NewCompany
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help_new = render_to_string(&mut app);
+    assert!(help_new.contains("New Company Form"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Validation errors on NewCompany: invalid filename, existing filename, empty name/url
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Enter Name modal and submit empty -> error
+    app.handle_key_event(key(KeyCode::Enter));
+    let text_modal = render_to_string(&mut app);
+    assert!(text_modal.contains("Edit Name"));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    type_str(&mut app, "Acme Corp");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Filename is acme-corp.yaml -> saving reports already exists
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|e| e.contains("already exists")));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Edit Filename manually to invalid -> error, then valid -> ok
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..14 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "Bad_File.yaml");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    for _ in 0..13 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "acme-2.yaml");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Empty URL -> error on save, then set URL
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter)); // empty URL error
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    type_str(&mut app, "https://acme2.example.com");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Add meetup via Ctrl+A, exercise Tab/BackTab/Up/Down and render modal, then Esc to cancel
+    app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    let meetup_modal = render_to_string(&mut app);
+    assert!(meetup_modal.contains("Edit Meetup"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Esc on NewCompany -> ConfirmClose popup: render, navigate, Keep editing, then Forget
+    app.handle_key_event(key(KeyCode::Esc));
+    let confirm_view = render_to_string(&mut app);
+    assert!(confirm_view.contains("Save before closing"));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // Keep editing
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Open Acme Corp detail -> help, navigation, edit existing meetup, delete cancel, multiline render
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::CompanyDetail(_)));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help_detail = render_to_string(&mut app);
+    assert!(help_detail.contains("Company Detail & Edit View"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    // Edit existing meetup
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " Updated");
+    app.handle_key_event(ctrl_key('s'));
+    // Delete meetup -> cancel with 'n'
+    app.handle_key_event(key(KeyCode::Char('d')));
+    let del_view = render_to_string(&mut app);
+    assert!(del_view.contains("Delete Meetup"));
+    app.handle_key_event(key(KeyCode::Char('n')));
+
+    // Comments multiline render
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Down)); // URL
+    app.handle_key_event(key(KeyCode::Down)); // Address
+    app.handle_key_event(key(KeyCode::Down)); // Comments
+    app.handle_key_event(key(KeyCode::Enter));
+    let ml_view = render_to_string(&mut app);
+    assert!(ml_view.contains("Edit Comments"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Save via ConfirmClose 's'
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_config_coverage_lists_filter_and_help() {
+    let tmp = make_temp_cm_dir("config-cov");
+    let config_toml = r#"[tui]
+page_size = 5
+
+[locations]
+countries = ["USA", "Canada"]
+states = ["California", "New York"]
+cities = ["San Francisco", "Berlin"]
+
+[people]
+languages = ["English", "German"]
+technologies = ["Rust", "Python"]
+"#;
+    fs::write(tmp.join("config.toml"), config_toml).unwrap();
+    let cfg: Config = toml::from_str(config_toml).unwrap();
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut app = App::with_today(
+        &tmp,
+        vec![],
+        Some(cfg.tui.effective_page_size() as u8),
+        today,
+    )
+    .with_locations(cfg.locations)
+    .with_people_config(cfg.people);
+
+    // Open ConfigScreen with Alt+c
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    assert!(matches!(app.screen, Screen::Config(_)));
+
+    // Help popup on Config overview
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help_cfg = render_to_string(&mut app);
+    assert!(help_cfg.contains("Config Editor (config.toml)"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Navigate End / Home / Down to States (idx 2) and open list editor
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Down)); // Countries
+    app.handle_key_event(key(KeyCode::Down)); // States
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Help popup inside ConfigListEditor
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help_list = render_to_string(&mut app);
+    assert!(help_list.contains("Config List Editor"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Filter mode in ConfigListEditor: '/', type, Backspace, Up/Down/PageUp/PageDown/Home/End, Enter, Esc
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "cal");
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Rename a state, exit list editor, open Cities/Languages/Technologies briefly
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " North");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc)); // back to Config overview
+
+    app.handle_key_event(key(KeyCode::Down)); // Cities
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Down)); // Languages
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Down)); // Technologies
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Esc with unsaved changes -> ConfirmClose popup: render, Keep editing, then Save
+    app.handle_key_event(key(KeyCode::Esc));
+    let confirm_cfg = render_to_string(&mut app);
+    assert!(confirm_cfg.contains("Save before closing"));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // Keep editing
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s'))); // Save before closing
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

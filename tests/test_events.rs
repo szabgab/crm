@@ -324,3 +324,209 @@ fn test_events_skeleton_config_parses_and_validates() {
     crm::events::validate_event_tasks_config(&config)
         .expect("events.toml.example should pass validation");
 }
+
+#[test]
+fn test_events_validation_and_error_paths() {
+    let tmp = make_temp_dir("err-paths");
+
+    // Empty and duplicate task names in events.toml
+    fs::write(tmp.join("events.toml"), "tasks = [\"\"]\n").unwrap();
+    assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
+
+    fs::write(tmp.join("events.toml"), "tasks = [\"Venue\", \"Venue\"]\n").unwrap();
+    assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
+
+    // read_organized_events ignores skeleton.yaml, .swp, and subdirs, errors on bad ext / name / yaml
+    let ev_dir = tmp.join("events");
+    fs::create_dir_all(ev_dir.join("subdir")).unwrap();
+    fs::write(ev_dir.join("skeleton.yaml"), "title: ignored\n").unwrap();
+    fs::write(ev_dir.join(".foo.yaml.swp"), "ignored").unwrap();
+    assert!(read_organized_events(tmp.to_str().unwrap())
+        .unwrap()
+        .is_empty());
+
+    fs::write(ev_dir.join("bad.txt"), "x").unwrap();
+    assert!(read_organized_events(tmp.to_str().unwrap()).is_err());
+    fs::remove_file(ev_dir.join("bad.txt")).unwrap();
+
+    fs::write(ev_dir.join("BadName.yaml"), "title: x\n").unwrap();
+    assert!(read_organized_events(tmp.to_str().unwrap()).is_err());
+    fs::remove_file(ev_dir.join("BadName.yaml")).unwrap();
+
+    fs::write(ev_dir.join("broken.yaml"), "not: [valid: yaml").unwrap();
+    assert!(read_organized_events(tmp.to_str().unwrap()).is_err());
+    fs::remove_file(ev_dir.join("broken.yaml")).unwrap();
+
+    assert_eq!(slugify_event_filename("!!!"), "");
+    assert!(validate_event_filename("skeleton.yaml").is_err());
+
+    // validate_organized_event error paths: empty title, bad date, unknown speaker, unknown task
+    let cfg = EventTasksConfig {
+        tasks: vec!["Venue".to_string()],
+    };
+    let mut ev = OrganizedEvent {
+        filename: ev_dir.join("ev.yaml").to_string_lossy().to_string(),
+        title: "   ".to_string(),
+        date: None,
+        speakers: vec![],
+        url: None,
+        permalink: None,
+        notes: None,
+        done_tasks: vec![],
+    };
+    assert!(validate_organized_event(&ev, &[], &cfg).is_err());
+    ev.title = "Valid".to_string();
+    ev.date = Some("2026-11-21".to_string());
+    assert!(validate_organized_event(&ev, &[], &cfg).is_err());
+    ev.date = Some("2026.11.21".to_string());
+    ev.speakers = vec!["unknown.yaml".to_string()];
+    assert!(validate_organized_event(&ev, &[], &cfg).is_err());
+    ev.speakers.clear();
+    ev.done_tasks.push("UnknownTask".to_string());
+    assert!(validate_organized_event(&ev, &[], &cfg).is_err());
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn test_tui_events_coverage_modals_edit_and_help() {
+    let tmp = make_temp_dir("tui-cov");
+    let people = vec![sample_person("Alice Smith"), sample_person("Bob Jones")];
+    let cfg = EventTasksConfig {
+        tasks: vec!["Venue".to_string(), "Speakers".to_string()],
+    };
+    let ev1 = OrganizedEvent {
+        filename: tmp
+            .join("events/alpha-talk.yaml")
+            .to_string_lossy()
+            .to_string(),
+        title: "Alpha Talk".to_string(),
+        date: Some("2026.12.01".to_string()),
+        speakers: vec!["alice-smith.yaml".to_string()],
+        url: None,
+        permalink: None,
+        notes: None,
+        done_tasks: vec![],
+    };
+    let ev2 = OrganizedEvent {
+        filename: tmp
+            .join("events/beta-talk.yaml")
+            .to_string_lossy()
+            .to_string(),
+        title: "Beta Talk".to_string(),
+        date: Some("2026.12.10".to_string()),
+        speakers: vec![],
+        url: Some("https://beta.example.com".to_string()),
+        permalink: Some("https://beta.example.com/p".to_string()),
+        notes: Some("Notes".to_string()),
+        done_tasks: vec![],
+    };
+    save_organized_event(&ev1, &people, &cfg).unwrap();
+    save_organized_event(&ev2, &people, &cfg).unwrap();
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut app = App::with_today(&tmp, people, None, today).with_events(vec![ev1, ev2], cfg);
+
+    // Switch to EventsList via Shift+Tab twice (Todo -> People -> Events)
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::EventsList));
+
+    // Help popup on EventsList
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let help_view = render_to_string(&mut app);
+    assert!(help_view.contains("Events Listing"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Navigation on EventsList: Down, Up, End, Home, PageDown, PageUp
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+
+    // Open EventDetail for first event
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::EventDetail(_)));
+
+    // Help popup on EventDetail
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let detail_help = render_to_string(&mut app);
+    assert!(detail_help.contains("Event Detail & Checklist View"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Section jump Tab / BackTab, PageDown / PageUp / End / Home
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+
+    // Edit Date (idx 1), URL (idx 3), Location (idx 4), Comments (idx 5)
+    app.handle_key_event(key(KeyCode::Down)); // Date
+    app.handle_key_event(key(KeyCode::Enter));
+    let modal_date = render_to_string(&mut app);
+    assert!(modal_date.contains("Edit Date"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Down)); // Speakers
+    app.handle_key_event(key(KeyCode::Down)); // URL
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "https://alpha.example.com");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    app.handle_key_event(key(KeyCode::Down)); // Permalink
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "https://alpha.example.com/p");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    app.handle_key_event(key(KeyCode::Down)); // Notes (multiline)
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Line 1");
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Line 2");
+    let ml_modal = render_to_string(&mut app);
+    assert!(ml_modal.contains("Edit Notes"));
+    app.handle_key_event(ctrl_key('s'));
+
+    // Esc on EventDetail returns directly to EventsList (changes were auto-persisted)
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::EventsList));
+
+    // NewEvent -> edit Title -> Esc -> ConfirmClose popup: render, Keep editing, then Forget ('f')
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewEvent(_)));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let new_ev_help = render_to_string(&mut app);
+    assert!(new_ev_help.contains("Event Detail & Checklist View"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Temp Event");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    let confirm_view = render_to_string(&mut app);
+    assert!(confirm_view.contains("Save before closing"));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // Keep editing
+    assert!(matches!(app.screen, Screen::NewEvent(_)));
+
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f'))); // Forget about it
+    assert!(matches!(app.screen, Screen::EventsList));
+
+    // NewEvent -> edit Title -> Esc -> ConfirmClose -> 's' Save before closing
+    app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Saved On Close");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(matches!(app.screen, Screen::EventDetail(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::EventsList));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

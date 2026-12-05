@@ -921,3 +921,107 @@ fn test_company_filename_allows_numbers() {
 
     let _ = std::fs::remove_dir_all(&cm_dir);
 }
+
+#[test]
+fn test_cli_show_meetups_and_todo_with_birthdays() {
+    let today = chrono::Local::now().date_naive();
+    let in_5_days = (today + chrono::Duration::days(5))
+        .format("%Y.%m.%d")
+        .to_string();
+    let in_100_days = (today + chrono::Duration::days(100))
+        .format("%Y.%m.%d")
+        .to_string();
+    let bday_soon = (today + chrono::Duration::days(3))
+        .format("1990-%m-%d")
+        .to_string();
+
+    let people = vec![Person {
+        filename: "alice.yaml".to_string(),
+        name: "Alice".to_string(),
+        birthday: Some(bday_soon),
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        technologies: vec![],
+        relationships: None,
+        status: Status::Active,
+        languages: vec!["English".to_string()],
+        todo: vec![
+            crm::Todo {
+                date: in_5_days,
+                text: "Ping Alice".to_string(),
+                how: Channel::Email,
+            },
+            crm::Todo {
+                date: in_100_days,
+                text: "Far future".to_string(),
+                how: Channel::Email,
+            },
+        ],
+        events: vec![],
+        comment: None,
+    }];
+
+    let companies = vec![crm::Company {
+        filename: "acme.yaml".to_string(),
+        name: "Acme".to_string(),
+        url: "https://acme.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![crm::Meetup {
+            date: "2026.12.01".to_string(),
+            group: "Rust".to_string(),
+            comments: None,
+        }],
+    }];
+
+    let cli_meetups = crm::cli::Cli {
+        meetups: true,
+        todo: None,
+        validate: false,
+        warn: false,
+    };
+    crm::cli::show_meetups(&cli_meetups, companies.clone());
+
+    let cli_no_meetups = crm::cli::Cli {
+        meetups: false,
+        todo: Some(30),
+        validate: false,
+        warn: false,
+    };
+    crm::cli::show_meetups(&cli_no_meetups, companies);
+    crm::cli::show_todo(cli_no_meetups, people);
+}
+
+#[test]
+fn test_lib_error_branches() {
+    assert_eq!(crm::slugify_person_filename("12345"), "");
+    assert!(crm::validate_person_filename("skeleton.yaml").is_err());
+    assert!(crm::validate_person_filename("Bad.yaml").is_err());
+
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let cm_dir = std::env::temp_dir().join(format!("crm_test_lib_err_{unique}"));
+    let people_dir = cm_dir.join("people");
+    std::fs::create_dir_all(&people_dir).unwrap();
+    // .swp and subdirectory are ignored
+    std::fs::create_dir_all(people_dir.join("nested")).unwrap();
+    std::fs::write(people_dir.join(".tmp.yaml.swp"), "ignored").unwrap();
+    assert!(read_people(cm_dir.to_str().unwrap()).unwrap().is_empty());
+
+    // Invalid YAML inside people/
+    std::fs::write(people_dir.join("bad-yaml.yaml"), "name: [unclosed").unwrap();
+    assert!(read_people(cm_dir.to_str().unwrap()).is_err());
+
+    let _ = std::fs::remove_dir_all(&cm_dir);
+}
