@@ -3733,11 +3733,16 @@ fn test_tui_person_company_picker_filename_and_free_text() {
     assert!(alice_todo_line.contains("Acme Corp"));
     assert!(!todo_rendered.contains("acme-corp.yaml"));
 
-    // PeopleList also displays "Acme Corp"
+    // PeopleList also displays 🏢 and "Acme Corp"
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::PeopleList));
     let people_rendered = render_to_string(&mut app);
-    assert!(people_rendered.contains("Acme Corp"));
+    let alice_people_line = people_rendered
+        .lines()
+        .find(|l| l.contains("Alice Smith"))
+        .expect("Alice Smith row in PeopleList");
+    assert!(alice_people_line.contains("🏢"));
+    assert!(alice_people_line.contains("Acme Corp"));
     assert!(!people_rendered.contains("acme-corp.yaml"));
 
     // Re-open Alice Smith from PeopleList and enter free text "Custom Startup"
@@ -3754,9 +3759,16 @@ fn test_tui_person_company_picker_filename_and_free_text() {
     let free_rendered = render_to_string(&mut app);
     assert!(free_rendered.contains("Company       : Custom Startup"));
 
-    // Save free-text company and verify TodoList does NOT show 🏢 for unmapped free text
+    // Save free-text company and verify TodoList and PeopleList do NOT show 🏢 for unmapped free text
     app.handle_key_event(ctrl_key('s'));
     assert!(matches!(app.screen, Screen::PeopleList));
+    let people_free_rendered = render_to_string(&mut app);
+    let alice_free_people_line = people_free_rendered
+        .lines()
+        .find(|l| l.contains("Alice Smith"))
+        .expect("Alice Smith row in PeopleList");
+    assert!(alice_free_people_line.contains("Custom Startup"));
+    assert!(!alice_free_people_line.contains("🏢"));
     app.handle_key_event(key(KeyCode::Esc)); // return to TodoList
     assert!(matches!(app.screen, Screen::TodoList));
     let todo_free_rendered = render_to_string(&mut app);

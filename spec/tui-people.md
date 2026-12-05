@@ -14,7 +14,7 @@
   - `FB`: `✓` when `person.facebook` is set, empty otherwise
   - `LI`: `✓` when `person.linkedin` is set, empty otherwise
   - `Name`: `person.name`
-  - `Company`: resolved `Company::name` when `person.company` matches a loaded company filename, or the raw `person.company` string (or `-` if unset)
+  - `Company`: resolved `Company::name` prefixed with `🏢 ` when `person.company` matches a loaded company filename, or the raw `person.company` string (or `-` if unset)
   - `Country`: `person.country` (or `-` if unset)
   - `Status`: `person.status` (`Active`, `Bad`, `Dormant`, `Scheduled`, or `Waiting`)
   - `How`:

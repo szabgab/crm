@@ -10,13 +10,14 @@ use crate::tui::{
     table_select_first, table_select_last, table_select_next, table_select_prev, App, DetailState,
     PersonReturnTarget, Screen,
 };
-use crate::{company_display_name, Person};
+use crate::{company_display_name, is_company_mapped, Person};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeopleRow {
     pub person_idx: usize,
     pub name: String,
     pub company: String,
+    pub company_mapped: bool,
     pub country: String,
     pub status: String,
     pub how: String,
@@ -62,6 +63,10 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
                 .as_deref()
                 .map(|c| company_display_name(c, &app.companies))
                 .unwrap_or_else(|| "-".to_string()),
+            company_mapped: person
+                .company
+                .as_deref()
+                .is_some_and(|c| is_company_mapped(c, &app.companies)),
             country: person.country.as_deref().unwrap_or("-").to_string(),
             status: person.status.as_str().to_string(),
             how: person_next_or_last_how(person),
@@ -319,12 +324,17 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
                 Cell::from("")
             };
             let status_cell = Cell::from(highlight_matches(&r.status, &app.people_country_filter));
+            let company_cell = if r.company_mapped {
+                Cell::from(format!("🏢 {}", r.company))
+            } else {
+                Cell::from(r.company.clone())
+            };
             let row = Row::new(vec![
                 bday_cell,
                 fb_cell,
                 li_cell,
                 Cell::from(r.name.clone()),
-                Cell::from(r.company.clone()),
+                company_cell,
                 country_cell,
                 status_cell,
                 Cell::from(r.how.clone()),
