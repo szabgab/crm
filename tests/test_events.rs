@@ -50,7 +50,7 @@ fn make_temp_dir(name: &str) -> PathBuf {
 
 fn sample_person(name: &str) -> Person {
     Person {
-        filename: format!("{name}.yaml"),
+        filename: crm::slugify_person_filename(name),
         name: name.to_string(),
         birthday: None,
         title: None,
@@ -122,7 +122,7 @@ fn test_organized_event_validation_and_roundtrip() {
         filename: filepath.to_string_lossy().to_string(),
         title: "Rust Meetup".to_string(),
         date: Some("2026.12.10".to_string()),
-        speakers: vec!["Alice Smith".to_string()],
+        speakers: vec!["alice-smith.yaml".to_string()],
         url: Some("https://example.com/register".to_string()),
         permalink: None,
         notes: Some("Line 1\nLine 2".to_string()),
@@ -141,7 +141,7 @@ fn test_organized_event_validation_and_roundtrip() {
 
     // Unknown speaker fails validation
     let mut bad = ev.clone();
-    bad.speakers = vec!["Unknown Person".to_string()];
+    bad.speakers = vec!["unknown-person.yaml".to_string()];
     assert!(validate_organized_event(&bad, &people, &cfg).is_err());
 
     // Invalid date fails validation
@@ -243,7 +243,9 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     let loaded = read_organized_events(tmp.to_str().unwrap()).expect("reload events");
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].title, "Systems Talk");
-    assert_eq!(loaded[0].speakers, vec!["Alice Smith"]);
+    assert_eq!(loaded[0].speakers, vec!["alice-smith.yaml"]);
+    let events_view = render_to_string(&mut app);
+    assert!(events_view.contains("Alice Smith"));
     assert_eq!(
         loaded[0].done_tasks,
         vec![
@@ -301,10 +303,15 @@ fn test_tui_events_speaker_search_filter() {
     app.handle_key_event(key(KeyCode::Enter));
 
     if let Screen::NewEvent(st) = &app.screen {
-        assert_eq!(st.draft.speakers, vec!["Bob Jones", "José García"]);
+        assert_eq!(
+            st.draft.speakers,
+            vec!["bob-jones.yaml", "jose-garcia.yaml"]
+        );
     } else {
         panic!("Expected NewEvent screen");
     }
+    let detail_view = render_to_string(&mut app);
+    assert!(detail_view.contains("Bob Jones, José García"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

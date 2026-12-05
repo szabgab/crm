@@ -138,6 +138,22 @@ pub fn read_organized_events(cm_path: &str) -> anyhow::Result<Vec<OrganizedEvent
 }
 
 /// Validates an `OrganizedEvent` against required fields, date format, loaded people, and `events.toml` tasks.
+pub fn person_filename(person: &Person) -> String {
+    Path::new(&person.filename)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&person.filename)
+        .to_string()
+}
+
+pub fn speaker_display_name(speaker: &str, people: &[Person]) -> String {
+    people
+        .iter()
+        .find(|p| person_filename(p) == speaker || p.filename == speaker)
+        .map(|p| p.name.clone())
+        .unwrap_or_else(|| speaker.to_string())
+}
+
 pub fn validate_organized_event(
     event: &OrganizedEvent,
     people: &[Person],
@@ -157,7 +173,7 @@ pub fn validate_organized_event(
             ));
         }
     }
-    let known_people: HashSet<&str> = people.iter().map(|p| p.name.as_str()).collect();
+    let known_people: HashSet<String> = people.iter().map(person_filename).collect();
     for speaker in &event.speakers {
         if !known_people.contains(speaker.as_str()) {
             return Err(anyhow::anyhow!(

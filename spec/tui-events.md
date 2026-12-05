@@ -43,7 +43,7 @@ Uses `#[serde(deny_unknown_fields)]`.
 | `filename` | `String` | No | `""` (populated after load) | Runtime-only full path to the YAML file (`#[serde(skip_serializing)]`). |
 | `title` | `String` | **Yes** | — | Event title or talk topic (must be non-empty). |
 | `date` | `Option<String>` | No | `None` | Event date in `YYYY.MM.DD` format (`%Y.%m.%d`), optional until agreed. |
-| `speakers` | `Vec<String>` | No | `[]` | List of speaker names, selected from loaded `people/*.yaml` names (`Person::name`). |
+| `speakers` | `Vec<String>` | No | `[]` | List of speaker filenames (`<slug>.yaml` from `<cm>/people/*.yaml`), displayed in the TUI by `Person::name`. |
 | `url` | `Option<String>` | No | `None` | Registration page or event URL. |
 | `permalink` | `Option<String>` | No | `None` | Canonical / recording / event permalink URL. |
 | `notes` | `Option<String>` | No | `None` | Free-form multi-line notes. |
@@ -69,7 +69,7 @@ Uses `#[serde(deny_unknown_fields)]`.
 ### Validation Rules
 - `title` must be non-empty (after trimming).
 - `date`, when `Some(...)`, must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`. Both past and future dates are permitted.
-- Every name in `speakers` must match an existing `Person::name` in `<cm>/people/*.yaml`.
+- Every filename in `speakers` must match an existing person file in `<cm>/people/*.yaml`.
 - Every entry in `done_tasks` should match a task defined in `<cm>/events.toml` (checked during `--validate` and when saving).
 
 ---
@@ -99,7 +99,7 @@ When `crm --validate` is run:
    | :--- | :--- | :--- |
    | `Date` | 12 chars | `event.date` (`YYYY.MM.DD`), or `TBD` when `None` |
    | `Title` | Min(24) | `event.title` |
-   | `Speakers` | 24 chars | `event.speakers` joined by `, ` (or `-` when empty) |
+   | `Speakers` | 24 chars | Speaker names (`Person::name`) resolved from `event.speakers` filenames, joined by `, ` (or `-` when empty) |
    | `Tasks` | 14 chars | `<done_count>/<total_count> done` (highlighted green when all tasks are done) |
 3. **Sorting**:
    - Events are sorted chronologically by `date` ascending, with undated (`TBD`) events placed first (or grouped consistently) and ties broken alphabetically by `title`.

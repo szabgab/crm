@@ -10,14 +10,15 @@ use ratatui::widgets::{
 use ratatui::Frame;
 
 use crate::events::{
-    save_organized_event, slugify_event_filename, validate_event_filename,
-    validate_organized_event, OrganizedEvent,
+    person_filename, save_organized_event, slugify_event_filename, speaker_display_name,
+    validate_event_filename, validate_organized_event, OrganizedEvent,
 };
 use crate::tui::{
     centered_rect, insert_char_at, remove_char_at, search_matches, table_normalize,
     table_page_down, table_page_up, table_select_first, table_select_last, table_select_next,
     table_select_prev, App, Screen,
 };
+use crate::Person;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventDetailItem {
@@ -53,7 +54,7 @@ pub enum EventEditModal {
         filename_snapshot: String,
     },
     Speakers {
-        options: Vec<String>,
+        options: Vec<(String, String)>,
         chosen: Vec<bool>,
         filter: String,
         cursor: usize,
@@ -528,11 +529,14 @@ fn open_event_edit_modal(
             true,
         ),
         EventDetailItem::Speakers => {
-            let mut options: Vec<String> = people.iter().map(|p| p.name.clone()).collect();
-            options.sort();
+            let mut options: Vec<(String, String)> = people
+                .iter()
+                .map(|p| (person_filename(p), p.name.clone()))
+                .collect();
+            options.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
             let chosen = options
                 .iter()
-                .map(|name| st.draft.speakers.contains(name))
+                .map(|(fname, _)| st.draft.speakers.contains(fname))
                 .collect();
             EventEditModal::Speakers {
                 options,
@@ -692,7 +696,7 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
                                 .iter()
                                 .zip(chosen.iter())
                                 .filter(|&(_, &on)| on)
-                                .map(|(name, _)| name.clone())
+                                .map(|((fname, _), _)| fname.clone())
                                 .collect();
                             ModalAction::SaveSpeakers(selected, snapshot.clone())
                         }
@@ -1003,7 +1007,11 @@ pub fn draw_events_list(app: &App, frame: &mut Frame) {
             let speakers_str = if ev.speakers.is_empty() {
                 "-".to_string()
             } else {
-                ev.speakers.join(", ")
+                ev.speakers
+                    .iter()
+                    .map(|s| speaker_display_name(s, &app.people))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             };
             let done_count = app
                 .event_tasks_config
@@ -1117,7 +1125,7 @@ pub fn draw_event_detail(app: &App, frame: &mut Frame, st: &EventDetailState, is
         .iter()
         .enumerate()
         .map(|(idx, &item)| {
-            let line = format_event_detail_item(st, item, tasks);
+            let line = format_event_detail_item(st, item, tasks, &app.people);
             let mut li = ListItem::new(line);
             if let EventDetailItem::Task(ti) = item {
                 if let Some(task_name) = tasks.get(ti) {
@@ -1169,13 +1177,21 @@ fn format_event_detail_item(
     st: &EventDetailState,
     item: EventDetailItem,
     tasks: &[String],
+    people: &[Person],
 ) -> String {
     let e = &st.draft;
     match item {
         EventDetailItem::Title => format!("Title*        : {}", e.title),
         EventDetailItem::Filename => format!("Filename*     : {}", st.draft_filename),
         EventDetailItem::Date => format!("Date          : {}", e.date.as_deref().unwrap_or("")),
-        EventDetailItem::Speakers => format!("Speakers      : {}", e.speakers.join(", ")),
+        EventDetailItem::Speakers => {
+            let names: Vec<String> = e
+                .speakers
+                .iter()
+                .map(|s| speaker_display_name(s, people))
+                .collect();
+            format!("Speakers      : {}", names.join(", "))
+        }
         EventDetailItem::Url => format!("URL           : {}", e.url.as_deref().unwrap_or("")),
         EventDetailItem::Permalink => {
             format!("Permalink     : {}", e.permalink.as_deref().unwrap_or(""))
@@ -1259,7 +1275,7 @@ fn draw_event_modal(frame: &mut Frame, modal: &EventEditModal) {
                     .iter()
                     .enumerate()
                     .map(|(row_idx, &opt_idx)| {
-                        let name = &options[opt_idx];
+                        let name = &options[opt_idx].1;
                         let mark = if chosen.get(opt_idx).copied().unwrap_or(false) {
                             "[x]"
                         } else {
@@ -1331,11 +1347,11 @@ fn draw_event_modal(frame: &mut Frame, modal: &EventEditModal) {
     }
 }
 
-fn filtered_speaker_indices(options: &[String], filter: &str) -> Vec<usize> {
+fn filtered_speaker_indices(options: &[(String, String)], filter: &str) -> Vec<usize> {
     options
         .iter()
         .enumerate()
-        .filter(|(_, name)| filter.is_empty() || search_matches(name, filter))
+        .filter(|(_, (_, name))| filter.is_empty() || search_matches(name, filter))
         .map(|(i, _)| i)
         .collect()
 }
