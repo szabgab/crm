@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Constraint, Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -7,8 +7,9 @@ use ratatui::Frame;
 
 use crate::tui::{
     highlight_matches, search_matches, table_normalize, table_page_down, table_page_up,
-    table_select_first, table_select_last, table_select_next, table_select_prev, App,
+    table_select_first, table_select_last, table_select_next, table_select_prev, App, Screen,
 };
+use crate::tui_company::CompanyDetailState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompanyRow {
@@ -72,6 +73,8 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 format!("Jump {page_size} rows up/down"),
             ),
             ("Home / End", "Jump to first / last row".to_string()),
+            ("Enter", "Open Company Detail & Edit view".to_string()),
+            ("Ctrl+A", "Add a new company".to_string()),
             (
                 "/",
                 "Filter companies (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
@@ -87,8 +90,18 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
     )
 }
 
+fn open_new_company(app: &mut App) {
+    app.status_message = None;
+    let st = CompanyDetailState::for_new(&app.cm_path);
+    app.screen = Screen::NewCompany(Box::new(st));
+}
+
 pub fn handle_companies_list_key(app: &mut App, key: KeyEvent) {
     app.error_message = None;
+    if key.code == KeyCode::Char('a') && key.modifiers.contains(KeyModifiers::CONTROL) {
+        open_new_company(app);
+        return;
+    }
     if app.companies_filter_active {
         match key.code {
             KeyCode::Esc => {
@@ -192,6 +205,17 @@ pub fn handle_companies_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::End => {
             table_select_last(&mut app.companies_table_state, len);
         }
+        KeyCode::Enter => {
+            let rows = company_rows(app);
+            if let Some(selected) = app.companies_table_state.selected() {
+                if let Some(row) = rows.get(selected) {
+                    let company = app.companies[row.company_idx].clone();
+                    let st = CompanyDetailState::for_existing(row.company_idx, company);
+                    app.status_message = None;
+                    app.screen = Screen::CompanyDetail(Box::new(st));
+                }
+            }
+        }
         _ => {
             app.show_unknown_key_error(key);
         }
@@ -294,7 +318,7 @@ pub fn draw_companies_list(app: &mut App, frame: &mut Frame) {
             " | Esc: Clear Filter"
         };
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | /: Filter{esc_hint} | Tab: Events | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | /: Filter{esc_hint} | Tab: Next | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

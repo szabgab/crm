@@ -46,6 +46,8 @@
 - `Down` / `j`: Move selection down one row.
 - `PageUp` / `PageDown`: Jump `tui.page_size` rows up/down (clamped to bounds).
 - `Home` / `End`: Jump to the first / last row.
+- `Enter`: Open `CompanyDetailView` for the selected company (see `spec/tui-company.md`).
+- `Ctrl+A`: Open `NewCompanyView` to add a new company (see `spec/tui-company.md`).
 - `/`: Activate live filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears).
 - `Esc`: Clear an active filter, or return to `TodoListView` if no filter is active.
 - `Tab` / `Shift+Tab`: Switch to the next / previous list view (see `spec/tui.md`).

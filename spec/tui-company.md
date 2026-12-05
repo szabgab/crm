@@ -1,0 +1,51 @@
+# Company Detail & New Company View Specification (`spec/tui-company.md`)
+
+## 1. Overview
+
+`CompanyDetailView` (`Screen::CompanyDetail`) and `NewCompanyView` (`Screen::NewCompany`), implemented in `src/tui-company.rs`, provide full-screen viewing, creating, and editing of `<cm>/companies/*.yaml` files.
+
+---
+
+## 2. Entry & Exit
+
+- **Entry**:
+  - Pressing `Enter` on a row in `CompaniesListView` opens `CompanyDetailView` for that company.
+  - Pressing `Ctrl+A` in `CompaniesListView` opens `NewCompanyView` with an empty `Company` draft.
+- **Saving (`Ctrl+S`)**:
+  - In `NewCompanyView`: validates `filename` (`^[a-z-]+\.yaml$`, not `skeleton.yaml`, and not already existing in `<cm>/companies/`), validates `Company` (`name` and `url` non-empty; each meetup's `date` and `group` non-empty), writes `<cm>/companies/<filename>`, appends to `App::companies`, and returns to `CompaniesListView`.
+  - In `CompanyDetailView`: validates `Company`, writes `<cm>/companies/<filename>`, updates `App::companies`, and returns to `CompaniesListView`.
+- **Closing (`Esc` / `<`)**:
+  - In `CompanyDetailView`, if no changes were made, returns immediately to `CompaniesListView`.
+  - In `NewCompanyView` or when unsaved changes exist in `CompanyDetailView`, opens an **Unsaved Company** confirmation popup:
+    - `s` / `Enter` on option 1: **Save before closing**
+    - `Esc` / `Enter` on option 2: **Keep editing**
+    - `f` / `Enter` on option 3: **Forget about it** (discards changes and returns to `CompaniesListView`)
+
+---
+
+## 3. Fields & Meetups
+
+- **Metadata Fields**:
+  - `Name*`: `company.name` (required; in `NewCompanyView`, auto-derives `filename` via `slugify_person_filename` until `filename` is manually edited).
+  - `Filename*` (`NewCompanyView` only): `<slug>.yaml` under `<cm>/companies/`.
+  - `URL*`: `company.url` (required).
+  - `Address`: `company.address` (optional).
+  - `Comments`: `company.comments` (optional).
+- **Meetups Section**:
+  - Lists each `Meetup` entry (`[MEETUP] <date> — <group>` with optional `(<comments>)`).
+
+---
+
+## 4. Navigation & Keybindings
+
+- `Up` / `k`, `Down` / `j`: Move focus between fields and meetups.
+- `PageUp` / `PageDown`: Jump `tui.page_size` items up/down.
+- `Home` / `End`: Jump to the first / last item.
+- `Tab` / `Shift+Tab`: Jump between Metadata fields and Meetups section.
+- `Enter` / `e`: Open the edit modal for the focused field or meetup (`Date*`, `Group*`, `Comments`).
+- `a`: Add a new meetup entry and immediately open the meetup editor modal.
+- `d`: Delete the focused meetup entry (with confirmation popup).
+- `Ctrl+S`: Validate and save the company YAML file, then return to `CompaniesListView`.
+- `Esc` / `<`: Return to `CompaniesListView` (or open **Unsaved Company** prompt if modified/new).
+- `h`: Open/close the Help popup.
+- `q` / `Ctrl+C`: Quit the application.

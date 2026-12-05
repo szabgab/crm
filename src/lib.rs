@@ -8,6 +8,8 @@ pub mod events;
 pub mod tui;
 #[path = "tui-companies.rs"]
 pub mod tui_companies;
+#[path = "tui-company.rs"]
+pub mod tui_company;
 #[path = "tui-config.rs"]
 pub mod tui_config;
 #[path = "tui-events.rs"]
@@ -678,6 +680,40 @@ pub fn save_person(
         std::fs::create_dir_all(parent)?;
     }
     let yaml = serialize_person_yaml(person)?;
+    std::fs::write(path, yaml)?;
+    Ok(())
+}
+
+pub fn validate_company(company: &Company) -> anyhow::Result<()> {
+    if company.name.trim().is_empty() {
+        anyhow::bail!("Company name cannot be empty");
+    }
+    if company.url.trim().is_empty() {
+        anyhow::bail!("Company url cannot be empty");
+    }
+    for (idx, meetup) in company.meetups.iter().enumerate() {
+        if meetup.date.trim().is_empty() {
+            anyhow::bail!("Meetup #{} date cannot be empty", idx + 1);
+        }
+        if meetup.group.trim().is_empty() {
+            anyhow::bail!("Meetup #{} group cannot be empty", idx + 1);
+        }
+    }
+    Ok(())
+}
+
+pub fn save_company(company: &Company) -> anyhow::Result<()> {
+    validate_company(company)?;
+    let path = Path::new(&company.filename);
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| anyhow::anyhow!("Invalid file path '{}'", company.filename))?;
+    validate_person_filename(file_name)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let yaml = serde_yml::to_string(company)?;
     std::fs::write(path, yaml)?;
     Ok(())
 }

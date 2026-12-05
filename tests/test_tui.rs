@@ -3547,3 +3547,107 @@ fn test_tui_companies_list_columns_navigation_and_filter() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::TodoList));
 }
+
+#[test]
+fn test_tui_company_detail_create_and_edit() {
+    use crm::read_companies;
+    use crm::tui_companies::company_rows;
+
+    let tmp = make_temp_cm_dir("company-detail");
+    fs::create_dir_all(tmp.join("companies")).unwrap();
+    fs::copy(
+        "tests/data/valid/companies/acme-corp.yaml",
+        tmp.join("companies/acme-corp.yaml"),
+    )
+    .unwrap();
+
+    let companies = read_companies(tmp.to_str().unwrap());
+    let today = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+    let mut app = App::with_today(&tmp, vec![], None, today).with_companies(companies);
+
+    // Go to CompaniesList (Tab -> MeetupsList -> CompaniesList)
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Ctrl+A opens NewCompany
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewCompany(_)));
+
+    // Edit Name* -> auto-derives gamma-labs.yaml
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Gamma Labs");
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::NewCompany(st) = &app.screen {
+        assert_eq!(st.draft_filename, "gamma-labs.yaml");
+    }
+
+    // Edit URL* (Name -> Filename -> URL)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "https://gamma.example.com");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Edit Address
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Berlin");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Add a meetup via 'a' (default field is Group*)
+    app.handle_key_event(key(KeyCode::Char('a')));
+    type_str(&mut app, "Berlin Rust");
+    app.handle_key_event(key(KeyCode::Tab)); // Group -> Comments
+    type_str(&mut app, "Hosted monthly");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Save with Ctrl+S -> returns to CompaniesList
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+    assert_eq!(company_rows(&app).len(), 2);
+    assert!(tmp.join("companies/gamma-labs.yaml").exists());
+
+    // Open Gamma Labs with Enter (index 1 after Acme Corp)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::CompanyDetail(_)));
+
+    // Edit Comments, then press Esc -> Unsaved Company -> 'f' discards
+    app.handle_key_event(key(KeyCode::Down)); // URL
+    app.handle_key_event(key(KeyCode::Down)); // Address
+    app.handle_key_event(key(KeyCode::Down)); // Comments
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Temp note");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    let confirm = render_to_string(&mut app);
+    assert!(confirm.contains("Unsaved Company"));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Re-open Gamma Labs, delete meetup, edit Comments, and save with Ctrl+S
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::End)); // Meetup(0)
+    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Char('y')));
+    app.handle_key_event(key(KeyCode::End)); // Comments
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Updated note");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    let reloaded = read_companies(tmp.to_str().unwrap());
+    let gamma = reloaded
+        .iter()
+        .find(|c| c.name == "Gamma Labs")
+        .expect("Gamma Labs saved");
+    assert_eq!(gamma.url, "https://gamma.example.com");
+    assert_eq!(gamma.address.as_deref(), Some("Berlin"));
+    assert_eq!(gamma.comments.as_deref(), Some("Updated note"));
+    assert!(gamma.meetups.is_empty());
+
+    let _ = fs::remove_dir_all(&tmp);
+}
