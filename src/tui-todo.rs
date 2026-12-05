@@ -203,6 +203,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "Start live search (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
             ),
             ("m / Tab", "Switch to Meetups listing".to_string()),
+            ("Ctrl+G", "Open view switcher popup".to_string()),
             ("p", "Postpone selected TODO".to_string()),
             ("Ctrl+A", "Create a new person file in people/".to_string()),
             (

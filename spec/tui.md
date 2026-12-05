@@ -73,6 +73,12 @@ See `spec/tui-todo.md` for the full specification of `TodoListView` (data, filte
 
 See `spec/tui-meetups.md` for the full specification of `MeetupsListView` (implemented in `src/tui-meetups.rs`).
 
+### List View Switcher (`Ctrl+G`)
+- Pressing `Ctrl+G` on any list view (`TodoListView`, `MeetupsListView`, `CompaniesListView`, `EventsListView`, `PeopleListView`) opens a centered **Go to View** popup listing all list views.
+- `Up` / `Down`: Move selection in the popup list.
+- `Enter`: Switch to the selected list view and close the popup.
+- `Esc`: Close the popup without switching views.
+
 ---
 
 ## 5. Screen 2: Person Detail & Edit View (`PersonDetailView`)

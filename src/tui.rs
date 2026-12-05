@@ -444,6 +444,18 @@ pub(crate) enum ListScreen {
     People,
 }
 
+impl ListScreen {
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Todo => "TODOs",
+            Self::Meetups => "Meetups",
+            Self::Companies => "Companies",
+            Self::Events => "Events",
+            Self::People => "People",
+        }
+    }
+}
+
 const LIST_CYCLE: &[ListScreen] = &[
     ListScreen::Todo,
     ListScreen::Meetups,
@@ -519,6 +531,7 @@ pub struct App {
     pub show_help: bool,
     pub postpone_modal: Option<PostponeState>,
     pub delete_person_modal: Option<DeletePersonState>,
+    pub view_jump_modal: Option<usize>,
     pub should_quit: bool,
 }
 
@@ -588,6 +601,7 @@ impl App {
             show_help: false,
             postpone_modal: None,
             delete_person_modal: None,
+            view_jump_modal: None,
             should_quit: false,
         };
         app.normalize_table_selection();
@@ -673,7 +687,10 @@ impl App {
     }
 
     fn is_input_active(&self) -> bool {
-        if self.postpone_modal.is_some() || self.delete_person_modal.is_some() {
+        if self.postpone_modal.is_some()
+            || self.delete_person_modal.is_some()
+            || self.view_jump_modal.is_some()
+        {
             return true;
         }
         match &self.screen {
@@ -728,8 +745,25 @@ impl App {
             self.handle_delete_person_key(key);
             return;
         }
+        if self.view_jump_modal.is_some() {
+            self.handle_view_jump_key(key);
+            return;
+        }
         if !self.is_input_active() && key.code == KeyCode::Char('h') {
             self.show_help = true;
+            return;
+        }
+        if !self.is_input_active()
+            && key.code == KeyCode::Char('g')
+            && key.modifiers.contains(KeyModifiers::CONTROL)
+            && self.screen.as_list().is_some()
+        {
+            let cur_idx = self
+                .screen
+                .as_list()
+                .and_then(|cur| LIST_CYCLE.iter().position(|&s| s == cur))
+                .unwrap_or(0);
+            self.view_jump_modal = Some(cur_idx);
             return;
         }
         if !self.is_input_active()
@@ -1454,12 +1488,70 @@ impl App {
         if let Some(del) = &self.delete_person_modal {
             self.draw_delete_person_popup(frame, del);
         }
+        if let Some(selected) = self.view_jump_modal {
+            self.draw_view_jump_popup(frame, selected);
+        }
         if self.show_help {
             self.draw_help_popup(frame);
         }
         if let Some(err) = &self.error_message {
             self.draw_error_popup(frame, err);
         }
+    }
+
+    fn handle_view_jump_key(&mut self, key: KeyEvent) {
+        let Some(mut selected) = self.view_jump_modal.take() else {
+            return;
+        };
+        match key.code {
+            KeyCode::Esc => {
+                return;
+            }
+            KeyCode::Up => {
+                selected = selected.saturating_sub(1);
+            }
+            KeyCode::Down => {
+                if selected + 1 < LIST_CYCLE.len() {
+                    selected += 1;
+                }
+            }
+            KeyCode::Enter => {
+                let target = LIST_CYCLE[selected];
+                self.status_message = None;
+                self.error_message = None;
+                self.screen = Screen::from_list(target);
+                self.normalize_list(target);
+                return;
+            }
+            _ => {}
+        }
+        self.view_jump_modal = Some(selected);
+    }
+
+    fn draw_view_jump_popup(&self, frame: &mut Frame, selected: usize) {
+        let popup = centered_rect(42, 34, frame.area());
+        frame.render_widget(Clear, popup);
+
+        let items: Vec<ListItem> = LIST_CYCLE
+            .iter()
+            .map(|s| ListItem::new(s.label()))
+            .collect();
+        let list = List::new(items)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" Go to View (Enter: Switch, Esc: Cancel) ")
+                    .border_style(Style::default().fg(Color::Yellow)),
+            )
+            .highlight_style(
+                Style::default()
+                    .bg(Color::Blue)
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            );
+        let mut ls = ListState::default();
+        ls.select(Some(selected.min(LIST_CYCLE.len() - 1)));
+        frame.render_stateful_widget(list, popup, &mut ls);
     }
 
     fn handle_postpone_key(&mut self, key: KeyEvent) {

@@ -3828,3 +3828,45 @@ fn test_tui_person_company_picker_filename_and_free_text() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_view_jump_popup_ctrl_g() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+    let mut app =
+        App::with_today("tests/data/valid", people, None, today).with_companies(companies);
+
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    // Ctrl+G opens Go to View popup with all 5 list views
+    app.handle_key_event(ctrl_key('g'));
+    assert!(app.view_jump_modal.is_some());
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Go to View"));
+    assert!(popup.contains("TODOs"));
+    assert!(popup.contains("Meetups"));
+    assert!(popup.contains("Companies"));
+    assert!(popup.contains("Events"));
+    assert!(popup.contains("People"));
+
+    // Down twice -> Companies -> Enter switches to CompaniesList
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.view_jump_modal.is_none());
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Ctrl+G on CompaniesList starts on Companies (index 2); Down -> Events -> Enter switches to EventsList
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::EventsList));
+
+    // Ctrl+G then Esc cancels without switching
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.view_jump_modal.is_none());
+    assert!(matches!(app.screen, Screen::EventsList));
+}

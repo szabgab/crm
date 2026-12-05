@@ -59,6 +59,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "Tab / Shift+Tab",
                 "Switch to next / previous list view".to_string(),
             ),
+            ("Ctrl+G", "Open view switcher popup".to_string()),
             ("h", "Show / close this help window".to_string()),
             ("q / Ctrl+C", "Quit the application".to_string()),
         ],
