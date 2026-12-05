@@ -231,7 +231,7 @@ pub fn help_entries(
                 ),
                 ("Home / End", "Jump to first / last item".to_string()),
                 ("/", "Filter items (Enter applies, Esc clears)".to_string()),
-                ("a / Ctrl+A", "Add a new value".to_string()),
+                ("Ctrl+A", "Add a new value".to_string()),
                 ("Enter / e", "Rename selected value".to_string()),
                 ("d", "Delete selected value (blocked if in use)".to_string()),
                 ("Esc", "Return to Config overview".to_string()),
@@ -648,14 +648,6 @@ fn handle_list_editor_key(app: &mut App, key: KeyEvent) {
             ed.selected = len.saturating_sub(1);
             ed.clamp(&st.draft);
         }
-        KeyCode::Char('a') => {
-            st.modal = Some(ConfigModal::ListItemInput {
-                field: ed.field,
-                editing_old: None,
-                value: String::new(),
-                cursor: 0,
-            });
-        }
         KeyCode::Enter | KeyCode::Char('e') => {
             if let Some(&item_idx) = indices.get(ed.selected) {
                 let current = ed.field.list(&st.draft)[item_idx].clone();
@@ -921,7 +913,7 @@ pub fn draw_config_view(app: &App, frame: &mut Frame, st: &ConfigState) {
             )
         } else {
             Line::from(
-                "↑/↓: Navigate | /: Filter | a: Add | Enter/e: Rename | d: Delete | h: Help | Esc: Back",
+                "↑/↓: Navigate | /: Filter | Ctrl+A: Add | Enter/e: Rename | d: Delete | h: Help | Esc: Back",
             )
         }
     } else {

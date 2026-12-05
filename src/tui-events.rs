@@ -229,10 +229,7 @@ pub fn help_entries(
                 ("PageUp / PageDown", page_desc),
                 ("Home / End", "Jump to first / last row".to_string()),
                 ("Enter", "Open Event Detail & Checklist view".to_string()),
-                (
-                    "a / Ctrl+A",
-                    "Create a new event file in events/".to_string(),
-                ),
+                ("Ctrl+A", "Create a new event file in events/".to_string()),
                 (
                     "Tab / Shift+Tab",
                     "Switch to next / previous list view".to_string(),
@@ -309,7 +306,7 @@ pub fn handle_events_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::End => {
             table_select_last(&mut app.events_table_state, len);
         }
-        KeyCode::Char('a') => {
+        KeyCode::Char('a') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             app.status_message = None;
             let st = EventDetailState::for_new(&app.cm_path);
             app.screen = Screen::NewEvent(Box::new(st));
@@ -1066,7 +1063,7 @@ pub fn draw_events_list(app: &App, frame: &mut Frame) {
     let step = app.tui_config.effective_page_size();
     let footer_text = app.status_message.clone().unwrap_or_else(|| {
         format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: New | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: New | Tab: TODOs | h: Help | q: Quit"
         )
     });
     frame.render_widget(

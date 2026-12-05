@@ -123,7 +123,7 @@ The full-screen view is divided into navigable sections:
 | `Home` / `End` | Jump focus to the first / last item. |
 | `Tab` / `Shift+Tab` | Jump between sections (Metadata → TODOs → Events). |
 | `Enter` / `e` | Enter **Edit Mode** for the currently focused field, `Todo`, or `Event`. |
-| `a` | Add a new item to the currently focused list section (`todo` or `events`) and immediately enter **Edit Mode** for it. |
+| `Ctrl+A` | Add a new item to the currently focused list section (`todo` or `events`) and immediately enter **Edit Mode** for it. |
 | `d` | Delete the currently focused `Todo` or `Event` item from the draft (with `y/n` confirmation). |
 | `x` | **Complete TODO quick action** (when focused on a `Todo` item): moves the focused `Todo` item into `person.events` keeping its `date`, `how`, and `text` (opening Edit Mode on the new event so the user can refine the note), removes the item from `person.todo`, and updates the draft when leaving Edit Mode. |
 | `p` | Open the **Postpone TODO** popup for the focused `Todo` item, shifting its date to `max(today, todo.date) + N days`, re-sorting, and saving immediately. |
@@ -179,7 +179,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
 
 ## 6. Screen 3: Create New Person View (`NewPersonView`)
 
-Implemented in `src/tui-person.rs`. Pressing `a` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
+Implemented in `src/tui-person.rs`. Pressing `Ctrl+A` in `TodoListView` opens a full-screen form for creating a new YAML file in `<cm>/people/`.
 
 ### Form Fields & Defaults
 | Field | Initial Value | Validation Requirement |

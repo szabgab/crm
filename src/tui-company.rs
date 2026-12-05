@@ -207,7 +207,7 @@ pub fn help_entries(
                     "Jump between Metadata and Meetups sections".to_string(),
                 ),
                 ("Enter / e", "Edit focused field or meetup".to_string()),
-                ("a", "Add a new meetup".to_string()),
+                ("Ctrl+A", "Add a new meetup".to_string()),
                 ("d", "Delete focused meetup (with confirmation)".to_string()),
                 ("Ctrl+S", "Validate and save company YAML file".to_string()),
                 ("Esc / <", "Return to Companies listing".to_string()),
@@ -225,7 +225,7 @@ pub fn help_entries(
                     "Jump between Metadata and Meetups sections".to_string(),
                 ),
                 ("Enter / e", "Edit focused field or meetup".to_string()),
-                ("a", "Add a new meetup".to_string()),
+                ("Ctrl+A", "Add a new meetup".to_string()),
                 ("d", "Delete focused meetup".to_string()),
                 (
                     "Ctrl+S",
@@ -431,7 +431,7 @@ pub fn handle_company_detail_key(app: &mut App, key: KeyEvent) {
                 st.clamp_focus();
             }
         }
-        KeyCode::Char('a') => {
+        KeyCode::Char('a') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             if let Screen::CompanyDetail(st) | Screen::NewCompany(st) = &mut app.screen {
                 let today_str = app.today.format("%Y.%m.%d").to_string();
                 let index = st.draft.meetups.len();
@@ -872,11 +872,11 @@ pub fn draw_company_detail(app: &App, frame: &mut Frame, st: &CompanyDetailState
         Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
     } else if is_new {
         Line::from(
-            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add Meetup | Ctrl+S: Save New | h: Help | Esc: Cancel",
+            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add Meetup | Ctrl+S: Save New | h: Help | Esc: Cancel",
         )
     } else {
         Line::from(
-            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add Meetup | d: Delete Meetup | Ctrl+S: Save | h: Help | Esc: Back",
+            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add Meetup | d: Delete Meetup | Ctrl+S: Save | h: Help | Esc: Back",
         )
     };
     frame.render_widget(

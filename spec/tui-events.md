@@ -104,7 +104,7 @@ When `crm --validate` is run:
 3. **Sorting**:
    - Events are sorted chronologically by `date` ascending, with undated (`TBD`) events placed first (or grouped consistently) and ties broken alphabetically by `title`.
 4. **Footer**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | a: New | Tab: TODOs | h: Help | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | Ctrl+A: New | Tab: TODOs | h: Help | q: Quit`.
 
 #### Keybindings (`EventsView`)
 | Key | Action |
@@ -113,7 +113,7 @@ When `crm --validate` is run:
 | `PageUp` / `PageDown` | Move selection up / down `tui.page_size` rows. |
 | `Home` / `End` | Jump to first / last event. |
 | `Enter` | Open `EventDetailView` for the selected event. |
-| `a` / `Ctrl+A` | Open `NewEventView` to create a new event in `<cm>/events/`. |
+| `Ctrl+A` | Open `NewEventView` to create a new event in `<cm>/events/`. |
 | `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
 | `h` | Open/close the Help popup. |
 | `q` / `Ctrl+C` | Quit the application. |
@@ -163,7 +163,7 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
 
 ### Screen C: `NewEventView`
 
-Opened by pressing `a` in `EventsView`.
+Opened by pressing `Ctrl+A` in `EventsView`.
 
 #### Defaults & Behavior
 - Initialized with:

@@ -237,7 +237,7 @@ pub fn help_entries(
                     "Enter / e",
                     "Edit focused field, TODO, or Event (auto-saves on exit)".to_string(),
                 ),
-                ("a", "Add a new TODO or Event item".to_string()),
+                ("Ctrl+A", "Add a new TODO or Event item".to_string()),
                 (
                     "d",
                     "Delete focused TODO or Event (with confirmation)".to_string(),
@@ -263,7 +263,7 @@ pub fn help_entries(
                 ("Home / End", "Jump to first / last item".to_string()),
                 ("Tab / Shift+Tab", "Jump between sections".to_string()),
                 ("Enter / e", "Edit focused field".to_string()),
-                ("a", "Add a TODO or Event item".to_string()),
+                ("Ctrl+A", "Add a TODO or Event item".to_string()),
                 ("d", "Delete focused TODO or Event".to_string()),
                 (
                     "Ctrl+S",
@@ -376,7 +376,7 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
                 st.clamp_focus();
             }
         }
-        KeyCode::Char('a') => {
+        KeyCode::Char('a') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             let kind = match focused {
                 Some(DetailItem::Event(_)) => ItemKind::Event,
                 _ => ItemKind::Todo,
@@ -916,11 +916,11 @@ pub fn draw_detail_view(app: &App, frame: &mut Frame, st: &DetailState, is_new: 
         Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
     } else if is_new {
         Line::from(
-            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add Todo/Event | Ctrl+S: Save New | h: Help | Esc: Cancel",
+            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add Todo/Event | Ctrl+S: Save New | h: Help | Esc: Cancel",
         )
     } else {
         Line::from(
-            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | a: Add | d: Delete | x: Complete TODO | h: Help | Esc: Back",
+            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add | d: Delete | x: Complete TODO | h: Help | Esc: Back",
         )
     };
     frame.render_widget(

@@ -502,7 +502,7 @@ fn test_tui_create_new_person_file() {
         .with_locations(test_locations())
         .with_people_config(test_people_config());
     // Press 'a' to open NewPersonView
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 
     let rendered = render_to_string(&mut app);
@@ -1347,7 +1347,7 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
     app.handle_key_event(key(KeyCode::Up));
 
     // Press 'a' to add a new Todo and open ItemEditor
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     for ch in "Follow up".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
@@ -1476,7 +1476,7 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
         Screen::PersonDetail(st) => st.draft.events.len(),
         other => panic!("Expected PersonDetail, got {other:?}"),
     };
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     // Currently on Text: type text, Tab -> Date, Tab -> How, BackTab -> Date, BackTab -> Text, BackTab -> How
     app.handle_key_event(key(KeyCode::Char('H')));
     app.handle_key_event(key(KeyCode::Char('i')));
@@ -1628,7 +1628,7 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         st.draft.name = "Alice Smith".to_string();
     }
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     if let Screen::NewPerson(st) = &mut app.screen {
         st.draft.name = "Alice Smith".to_string();
         st.draft_filename = "alice-smith.yaml".to_string();
@@ -1667,7 +1667,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     );
 
     // Open NewPerson form and press 'h' for help popup
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Char('h')));
     assert!(app.show_help);
     let rendered_help = render_to_string(&mut app);
@@ -1784,7 +1784,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.focus_item(DetailItem::Event(0));
     }
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::Left));
     app.handle_key_event(key(KeyCode::Right));
@@ -1892,7 +1892,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     };
 
     // 1. Add Todo with whitespace + fewer than 5 visible chars -> Enter shows error, Esc discards
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     for ch in "  a b c  ".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
@@ -1922,7 +1922,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.focus_item(DetailItem::Event(0));
     }
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     for ch in "hey".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
@@ -1940,7 +1940,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.focus_item(DetailItem::Event(0));
     }
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     for ch in "Met at conf".chars() {
         app.handle_key_event(key(KeyCode::Char(ch)));
     }
@@ -2008,7 +2008,7 @@ fn test_tui_detail_page_and_home_end_navigation() {
 
     // Also test Home / End / PageUp / PageDown on NewPerson
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     let new_total = match &app.screen {
         Screen::NewPerson(st) => st.items().len(),
         other => panic!("Expected NewPerson, got {other:?}"),
@@ -2046,7 +2046,7 @@ fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
     };
 
     // Press 'a' -> opens unified Edit Item window defaulting Status to TODO
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     let modal_default = render_to_string(&mut app);
     assert!(modal_default.contains("Edit Item"));
     assert!(modal_default.contains("TODO"));
@@ -2365,7 +2365,7 @@ fn test_tui_new_person_esc_confirm_popup() {
         .with_people_config(test_people_config());
 
     // 1. Open NewPerson -> Esc opens "Unsaved New Person" popup -> "Keep editing" (Down + Enter)
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Esc));
     let popup = render_to_string(&mut app);
     assert!(popup.contains("Unsaved New Person"));
@@ -2385,7 +2385,7 @@ fn test_tui_new_person_esc_confirm_popup() {
     assert!(matches!(app.screen, Screen::TodoList));
 
     // 3. Open NewPerson, fill required fields, press Esc -> "Save before closing" (Enter on option 0)
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     if let Screen::NewPerson(st) = &mut app.screen {
         st.draft.name = "Eve Stone".to_string();
         st.draft_filename = "eve-stone.yaml".to_string();
@@ -2414,7 +2414,7 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
 
     // Open Alice Smith -> add a new TODO with multi-line text using Enter
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     type_str(&mut app, "Line one");
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Line two");
@@ -3291,8 +3291,16 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // 'a' and Ctrl+A open NewPerson; discarding returns to PeopleList
+    // Plain 'a' does not add; Ctrl+A opens NewPerson and discarding returns to PeopleList
     app.handle_key_event(key(KeyCode::Char('a')));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Unknown key 'a'")));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f')));
@@ -3323,7 +3331,7 @@ fn test_tui_new_person_checks_existing_filename_and_allows_viewing() {
         .with_people_config(test_people_config());
 
     // Open NewPerson form and enter an existing person's name ("Alice Smith" -> alice-smith.yaml)
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 
     app.handle_key_event(key(KeyCode::Enter)); // edit Name
@@ -3413,7 +3421,7 @@ fn test_tui_config_editor_and_renames() {
     assert!(list_view.contains("Editing locations.countries"));
 
     // Adding duplicate "Canada" is rejected
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     type_str(&mut app, "Canada");
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app
@@ -3424,7 +3432,7 @@ fn test_tui_config_editor_and_renames() {
     app.handle_key_event(key(KeyCode::Esc)); // cancel modal
 
     // Add "Brazil"
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     type_str(&mut app, "Brazil");
     app.handle_key_event(key(KeyCode::Enter));
 
@@ -3608,7 +3616,7 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(key(KeyCode::Enter));
 
     // Add a meetup via 'a' (default field is Group*)
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     type_str(&mut app, "Berlin Rust");
     app.handle_key_event(key(KeyCode::Tab)); // Group -> Comments (tui-textarea)
     type_str(&mut app, "Hosted monthly");

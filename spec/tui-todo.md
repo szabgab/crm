@@ -49,7 +49,7 @@
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | a: New | d: Delete | h: Help | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | Ctrl+A: New | d: Delete | h: Help | q: Quit`.
 
 ---
 
@@ -68,7 +68,7 @@
 | `m` | Switch to `MeetupsListView` to view all company meetups. |
 | `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
 | `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
-| `a` / `Ctrl+A` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
+| `Ctrl+A` | Open the `NewPersonView` form to create a new YAML file in `<cm>/people/`. |
 | `d` | Open a **Confirm Delete Person** popup for the selected row's `Person` (no default action; requires pressing `y` to permanently delete the `.yaml` file or `n` / `Esc` to cancel). |
 | `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
 | `q` | Exit the TUI and restore the terminal. |

@@ -111,7 +111,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ),
             ("Home / End", "Jump to first / last row".to_string()),
             ("Enter", "Open Person Detail & Edit view".to_string()),
-            ("a / Ctrl+A", "Add a new person".to_string()),
+            ("Ctrl+A", "Add a new person".to_string()),
             (
                 "/",
                 "Filter by country or status (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
@@ -198,9 +198,6 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('q') => {
             app.should_quit = true;
-        }
-        KeyCode::Char('a') => {
-            open_new_person(app);
         }
         KeyCode::Char('/') => {
             app.people_filter_active = true;
@@ -378,7 +375,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
     } else {
         let step = app.tui_config.effective_page_size();
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | a: Add | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

@@ -204,7 +204,7 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     assert!(matches!(app.screen, Screen::NewEvent(_)));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::EventsList));
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewEvent(_)));
 
     // Edit Title (focus 0)
@@ -280,7 +280,7 @@ fn test_tui_events_speaker_search_filter() {
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
-    app.handle_key_event(key(KeyCode::Char('a')));
+    app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Down));

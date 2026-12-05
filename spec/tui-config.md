@@ -56,7 +56,7 @@
   - `/`: Activate live case-insensitive filter (with `deunicode` matching and substring highlighting); `Enter` applies filter, `Esc` clears filter.
   - `Esc`: Close the list editor (or clear active filter first) and return to `ConfigView`.
 - Editing Actions:
-  - `a` / `Ctrl+A`: Open a text input modal to add a new value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted.
+  - `Ctrl+A`: Open a text input modal to add a new value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted.
   - `Enter` / `e`: Open a text input modal to rename the selected value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted. Records the rename so saving `ConfigView` updates all `Person` records referencing the old value.
   - `d`: Delete the selected value.
     - Checks all loaded `Person` records in `App::people` for references to that value in the corresponding field (`country`, `state`, `city`, `languages`, or `technologies`).

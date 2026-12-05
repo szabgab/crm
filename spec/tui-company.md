@@ -45,7 +45,7 @@
 - `Home` / `End`: Jump to the first / last item.
 - `Tab` / `Shift+Tab`: Jump between Metadata fields and Meetups section.
 - `Enter` / `e`: Open the edit modal for the focused field or meetup (`Date*`, `Group*`, `Comments`).
-- `a`: Add a new meetup entry and immediately open the meetup editor modal.
+- `Ctrl+A`: Add a new meetup entry and immediately open the meetup editor modal.
 - `d`: Delete the focused meetup entry (with confirmation popup).
 - `Ctrl+S`: Validate and save the company YAML file, then return to `CompaniesListView`.
 - `Esc` / `<`: Return to `CompaniesListView` (or open **Unsaved Company** prompt if modified/new).

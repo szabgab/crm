@@ -204,10 +204,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ),
             ("m / Tab", "Switch to Meetups listing".to_string()),
             ("p", "Postpone selected TODO".to_string()),
-            (
-                "a / Ctrl+A",
-                "Create a new person file in people/".to_string(),
-            ),
+            ("Ctrl+A", "Create a new person file in people/".to_string()),
             (
                 "d",
                 "Delete selected person (with confirmation)".to_string(),
@@ -295,9 +292,6 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
         }
         KeyCode::Char('/') => {
             app.search_active = true;
-        }
-        KeyCode::Char('a') => {
-            open_new_person(app);
         }
         KeyCode::Char('d') => {
             let rows = due_todos(app);
@@ -503,7 +497,7 @@ pub fn draw_todo_list(app: &mut App, frame: &mut Frame) {
     } else {
         let step = app.tui_config.effective_page_size();
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | a: New | d: Delete | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | Ctrl+A: New | d: Delete | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
