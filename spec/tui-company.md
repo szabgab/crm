@@ -30,9 +30,9 @@
   - `Filename*` (`NewCompanyView` only): `<slug>.yaml` under `<cm>/companies/`.
   - `URL*`: `company.url` (required).
   - `Address`: `company.address` (optional).
-  - `Comments`: `company.comments` (optional; edited in a multi-line `tui-textarea::TextArea` modal where `Enter` inserts a newline, `Ctrl+S` saves, and `Esc` cancels).
+  - `Comments`: `company.comments` (optional; edited in a multi-line `tui-textarea::TextArea` modal where `Enter` inserts a newline, `Ctrl+S` saves, and `Esc` cancels; rendered across multiple lines with continuation lines aligned to the same starting column).
 - **Meetups Section**:
-  - Lists each `Meetup` entry (`[MEETUP] <date> — <group>` with optional `(<comments>)`).
+  - Lists each `Meetup` entry (`[MEETUP] <date> — <group>`, with any `comments` rendered on indented continuation lines starting at the same column).
   - Inside the meetup editor modal, `Comments` is edited in a multi-line `tui-textarea::TextArea` (`Enter` inserts a newline, `Tab` switches fields, `Ctrl+S` saves, `Esc` cancels).
 
 ---

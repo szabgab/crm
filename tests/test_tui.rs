@@ -3623,13 +3623,25 @@ fn test_tui_company_detail_create_and_edit() {
         );
     }
 
-    // Edit Comments (tui-textarea), then press Esc -> Unsaved Company -> 'f' discards
+    // Edit multiline Comments, then press Esc -> Unsaved Company -> 'f' discards
     app.handle_key_event(key(KeyCode::Down)); // URL
     app.handle_key_event(key(KeyCode::Down)); // Address
     app.handle_key_event(key(KeyCode::Down)); // Comments
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Temp note");
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Temp line two");
     app.handle_key_event(ctrl_key('s'));
+    let rendered_multiline = render_to_string(&mut app);
+    let cmt_line1 = rendered_multiline
+        .lines()
+        .find(|l| l.contains("Temp note"))
+        .expect("Temp note line");
+    let cmt_line2 = rendered_multiline
+        .lines()
+        .find(|l| l.contains("Temp line two"))
+        .expect("Temp line two");
+    assert_eq!(cmt_line1.find("Temp note"), cmt_line2.find("Temp line two"));
     app.handle_key_event(key(KeyCode::Esc));
     let confirm = render_to_string(&mut app);
     assert!(confirm.contains("Unsaved Company"));

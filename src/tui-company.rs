@@ -9,6 +9,7 @@ use ratatui::Frame;
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::tui::{centered_rect, insert_cursor_marker, App, Screen};
+use crate::tui_person::wrap_text_lines;
 use crate::{
     save_company, slugify_person_filename, validate_company, validate_person_filename, Company,
     Meetup,
@@ -807,10 +808,11 @@ pub fn draw_company_detail(app: &App, frame: &mut Frame, st: &CompanyDetailState
         .block(Block::default().borders(Borders::ALL).title(title));
     frame.render_widget(header, chunks[0]);
 
+    let inner_width = chunks[1].width.saturating_sub(2) as usize;
     let list_items: Vec<ListItem> = st
         .items()
         .iter()
-        .map(|item| ListItem::new(format_company_item(st, *item)))
+        .map(|item| build_company_list_item(st, *item, inner_width))
         .collect();
 
     let list = List::new(list_items)
@@ -849,24 +851,63 @@ pub fn draw_company_detail(app: &App, frame: &mut Frame, st: &CompanyDetailState
     }
 }
 
-fn format_company_item(st: &CompanyDetailState, item: CompanyDetailItem) -> String {
+fn indented_lines(
+    first_prefix: &str,
+    cont_indent: &str,
+    text: &str,
+    inner_width: usize,
+) -> ListItem<'static> {
+    let col_width = first_prefix.chars().count();
+    let avail = inner_width.saturating_sub(col_width).max(1);
+    let wrapped = wrap_text_lines(text, avail);
+    let lines: Vec<Line<'static>> = wrapped
+        .into_iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let pfx = if i == 0 { first_prefix } else { cont_indent };
+            Line::from(format!("{pfx}{line}"))
+        })
+        .collect();
+    ListItem::new(lines)
+}
+
+fn build_company_list_item(
+    st: &CompanyDetailState,
+    item: CompanyDetailItem,
+    inner_width: usize,
+) -> ListItem<'static> {
     let c = &st.draft;
     match item {
-        CompanyDetailItem::Name => format!("Name*     : {}", c.name),
-        CompanyDetailItem::Filename => format!("Filename* : {}", st.draft_filename),
-        CompanyDetailItem::Url => format!("URL*      : {}", c.url),
-        CompanyDetailItem::Address => format!("Address   : {}", c.address.as_deref().unwrap_or("")),
+        CompanyDetailItem::Name => ListItem::new(format!("Name*     : {}", c.name)),
+        CompanyDetailItem::Filename => ListItem::new(format!("Filename* : {}", st.draft_filename)),
+        CompanyDetailItem::Url => ListItem::new(format!("URL*      : {}", c.url)),
+        CompanyDetailItem::Address => ListItem::new(format!(
+            "Address   : {}",
+            c.address.as_deref().unwrap_or("")
+        )),
         CompanyDetailItem::Comments => {
-            format!("Comments  : {}", c.comments.as_deref().unwrap_or(""))
+            let prefix = "Comments  : ";
+            let indent = " ".repeat(prefix.chars().count());
+            indented_lines(
+                prefix,
+                &indent,
+                c.comments.as_deref().unwrap_or(""),
+                inner_width,
+            )
         }
         CompanyDetailItem::Meetup(idx) => {
             let m = &c.meetups[idx];
-            match m.comments.as_deref() {
-                Some(cmt) if !cmt.is_empty() => {
-                    format!("  [MEETUP] {} — {} ({})", m.date, m.group, cmt)
+            let mut lines = vec![Line::from(format!("  [MEETUP] {} — {}", m.date, m.group))];
+            if let Some(cmt) = m.comments.as_deref() {
+                if !cmt.is_empty() {
+                    let indent = "           ";
+                    let avail = inner_width.saturating_sub(indent.chars().count()).max(1);
+                    for line in wrap_text_lines(cmt, avail) {
+                        lines.push(Line::from(format!("{indent}{line}")));
+                    }
                 }
-                _ => format!("  [MEETUP] {} — {}", m.date, m.group),
             }
+            ListItem::new(lines)
         }
     }
 }

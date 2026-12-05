@@ -942,7 +942,7 @@ fn todo_date_style(date: &str, today: NaiveDate) -> Style {
     todo_date_style_from_flags(is_overdue, is_future)
 }
 
-fn wrap_text_lines(text: &str, avail: usize) -> Vec<String> {
+pub(crate) fn wrap_text_lines(text: &str, avail: usize) -> Vec<String> {
     let mut out_lines: Vec<String> = Vec::new();
     for raw_line in text.split('\n') {
         let mut current = String::new();
