@@ -15,7 +15,7 @@ use crate::tui::{
 };
 use crate::{
     find_company, save_person, validate_person, validate_person_filename, Channel, Company, Event,
-    Person, Relationship, Status, Todo,
+    Person, Status, Todo,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -636,7 +636,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                 )
             }
             DetailItem::Relationships => {
-                let chosen = selected_indices(Relationship::ALL, |r| {
+                let chosen = selected_indices(&app.people_config.relationships, |r| {
                     st.draft
                         .relationships
                         .as_ref()
@@ -1085,8 +1085,8 @@ fn format_detail_item(st: &DetailState, item: DetailItem, companies: &[Company])
         DetailItem::Relationships => {
             let list: Vec<&str> = p
                 .relationships
-                .as_ref()
-                .map(|r| r.iter().map(Relationship::as_str).collect())
+                .as_deref()
+                .map(|r| r.iter().map(String::as_str).collect())
                 .unwrap_or_default();
             format!("Relationships : [{}]", list.join(", "))
         }

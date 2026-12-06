@@ -235,7 +235,7 @@ Implemented in `src/tui-person.rs`. Pressing `Ctrl+A` in `TodoListView` opens a 
 To ensure files created or modified by the TUI remain 100% compatible with `read_people` and `#[serde(deny_unknown_fields)]`:
 
 1. **`Serialize` Derive**:
-   - `serde::Serialize` is derived on `Relationship`, `Status`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, `languages`, and `technologies` entries are serialized directly as strings).
+   - `serde::Serialize` is derived on `Status`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, `languages`, `technologies`, and `relationships` entries are serialized directly as strings).
 2. **Exclude Runtime-Only `filename`**:
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
 3. **Include Empty & Optional Fields**:

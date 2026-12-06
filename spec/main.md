@@ -44,10 +44,9 @@ Configuration is split into two TOML files:
 
 #### `[people]` Table (`PeopleConfig`)
 
-| Field | Type | Required | Default | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `languages` | `Vec<String>` | No | `[]` | Allowed language names for `Person::languages`. |
-| `technologies` | `Vec<String>` | No | `[]` | Allowed technology names for `Person::technologies`. |
+- `languages` (`Vec<String>`, optional, default `[]`): Allowed language names for `Person::languages`.
+- `technologies` (`Vec<String>`, optional, default `[]`): Allowed technology names for `Person::technologies`.
+- `relationships` (`Vec<String>`, optional, default `[]`): Allowed relationship names for `Person::relationships`.
 
 Example `~/.crm.toml`:
 ```toml
@@ -111,7 +110,7 @@ Represents an individual contact in the CRM.
 | `crates` | `String` | No | `None` | crates.io profile/username. |
 | `facebook` | `String` | No | `None` | Optional Facebook URL matching `^https://www.facebook.com/[a-zA-Z0-9.]+$`. Omitted from YAML when `None`. |
 | `technologies` | `Vec<String>` | Yes | — | List of technologies associated with the person (validated against `[people].technologies`). |
-| `relationships` | `Vec<Relationship>` | No | `None` | List of relationship types with the user. |
+| `relationships` | `Vec<String>` | No | `None` | List of relationship types with the user (validated against `[people].relationships`). |
 | `status` | `Status` (Enum) | Yes | — | Current contact status. |
 | `languages` | `Vec<String>` | No | `[]` | Spoken/written languages (validated against `[people].languages`). |
 | `todo` | `Vec<Todo>` | No | `[]` | Scheduled follow-ups or tasks for this person. |
@@ -156,15 +155,6 @@ Represents an organization or company in the CRM.
 
 All enums are deserialized strictly from their variant names unless renamed via `#[serde(rename = "...")]`.
 
-- **`Relationship`**:
-  - `Client`
-  - `Family`
-  - `Friend`
-  - `Hosting`
-  - `Organizer`
-  - `Speaker`
-  - `Sponsor`
-  - `Student`
 - **`Status`**:
   - `Active`
   - `Bad`

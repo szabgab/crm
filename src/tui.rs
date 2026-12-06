@@ -20,7 +20,7 @@ use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
     save_person, slugify_person_filename, Channel, Company, Event, GoogleContact, LocationsConfig,
-    PeopleConfig, Person, Relationship, Status, Todo, TuiConfig,
+    PeopleConfig, Person, Status, Todo, TuiConfig,
 };
 
 pub use crate::tui_meetups::MeetupRow;
@@ -2668,7 +2668,7 @@ fn apply_single_enum_target(
 fn multi_enum_len(target: MultiEnumTarget, people_config: &PeopleConfig) -> usize {
     match target {
         MultiEnumTarget::Technologies => people_config.technologies.len(),
-        MultiEnumTarget::Relationships => Relationship::ALL.len(),
+        MultiEnumTarget::Relationships => people_config.relationships.len(),
         MultiEnumTarget::Languages => people_config.languages.len(),
     }
 }
@@ -2680,9 +2680,11 @@ fn multi_enum_names(target: MultiEnumTarget, people_config: &PeopleConfig) -> Ve
             .iter()
             .map(String::as_str)
             .collect(),
-        MultiEnumTarget::Relationships => {
-            Relationship::ALL.iter().map(Relationship::as_str).collect()
-        }
+        MultiEnumTarget::Relationships => people_config
+            .relationships
+            .iter()
+            .map(String::as_str)
+            .collect(),
         MultiEnumTarget::Languages => people_config.languages.iter().map(String::as_str).collect(),
     }
 }
@@ -2701,7 +2703,10 @@ fn apply_multi_enum_target(
                 .collect();
         }
         MultiEnumTarget::Relationships => {
-            let rels: Vec<Relationship> = chosen.iter().map(|&i| Relationship::ALL[i]).collect();
+            let rels: Vec<String> = chosen
+                .iter()
+                .filter_map(|&i| people_config.relationships.get(i).cloned())
+                .collect();
             person.relationships = if rels.is_empty() { None } else { Some(rels) };
         }
         MultiEnumTarget::Languages => {

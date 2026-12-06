@@ -1,7 +1,7 @@
 use crm::{
     read_companies, read_people, validate_person_birthday, validate_person_languages,
-    validate_person_locations, validate_person_technologies, Channel, LocationsConfig,
-    PeopleConfig, Person, Relationship, Status,
+    validate_person_locations, validate_person_relationships, validate_person_technologies,
+    Channel, LocationsConfig, PeopleConfig, Person, Status,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
@@ -13,6 +13,7 @@ cities = ["New York", "San Francisco", "Tel Aviv"]
 [people]
 languages = ["English", "Hebrew", "Hungarian", "Spanish"]
 technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
+relationships = ["Client", "Family", "Friend", "Hosting", "Organizer", "Speaker", "Sponsor", "Student"]
 "#;
 
 #[test]
@@ -53,9 +54,10 @@ fn test_read_valid_people() {
         .relationships
         .as_ref()
         .expect("Alice has relationships");
-    assert_eq!(alice_rels.len(), 2);
-    assert!(matches!(alice_rels[0], Relationship::Client));
-    assert!(matches!(alice_rels[1], Relationship::Speaker));
+    assert_eq!(
+        alice_rels,
+        &vec!["Client".to_string(), "Speaker".to_string()]
+    );
     assert!(matches!(alice.status, Status::Active));
     assert_eq!(alice.languages, vec!["English", "Spanish"]);
     assert_eq!(alice.todo.len(), 2);
@@ -215,6 +217,7 @@ fn test_error_person_invalid_enum_variant() {
     let people_config = PeopleConfig {
         languages: vec![],
         technologies: vec!["Rust".to_string(), "Python".to_string()],
+        relationships: vec![],
     };
     let err = validate_person_technologies(&people[0], &people_config)
         .expect_err("Should fail on technology not listed in [people].technologies");
@@ -579,6 +582,7 @@ fn test_validate_person_languages_against_config() {
             "Spanish".to_string(),
         ],
         technologies: vec![],
+        relationships: vec![],
     };
 
     for person in &people {
@@ -607,6 +611,7 @@ fn test_validate_person_technologies_against_config() {
             "Rust".to_string(),
             "TypeScript".to_string(),
         ],
+        relationships: vec![],
     };
 
     for person in &people {
@@ -618,6 +623,35 @@ fn test_validate_person_technologies_against_config() {
     bad_tech.technologies.push("COBOL".to_string());
     let err = validate_person_technologies(&bad_tech, &people_config).unwrap_err();
     assert!(err.to_string().contains("Invalid technology 'COBOL'"));
+}
+
+#[test]
+fn test_validate_person_relationships_against_config() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let people_config = PeopleConfig {
+        languages: vec![],
+        technologies: vec![],
+        relationships: vec![
+            "Client".to_string(),
+            "Family".to_string(),
+            "Friend".to_string(),
+            "Hosting".to_string(),
+            "Organizer".to_string(),
+            "Speaker".to_string(),
+            "Sponsor".to_string(),
+            "Student".to_string(),
+        ],
+    };
+
+    for person in &people {
+        validate_person_relationships(person, &people_config).expect("valid relationships");
+    }
+
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+    let mut bad_rel = alice.clone();
+    bad_rel.relationships = Some(vec!["Mentor".to_string()]);
+    let err = validate_person_relationships(&bad_rel, &people_config).unwrap_err();
+    assert!(err.to_string().contains("Invalid relationship 'Mentor'"));
 }
 
 #[test]
@@ -644,26 +678,13 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
             .expect("valid fixture should pass skeleton config languages");
         validate_person_technologies(person, &config.people)
             .expect("valid fixture should pass skeleton config technologies");
+        validate_person_relationships(person, &config.people)
+            .expect("valid fixture should pass skeleton config relationships");
     }
 }
 
 #[test]
 fn test_enum_as_str_and_validation_errors() {
-    let rel_strs: Vec<&str> = Relationship::ALL.iter().map(|r| r.as_str()).collect();
-    assert_eq!(
-        rel_strs,
-        vec![
-            "Client",
-            "Family",
-            "Friend",
-            "Hosting",
-            "Organizer",
-            "Speaker",
-            "Sponsor",
-            "Student",
-        ]
-    );
-
     let status_strs: Vec<&str> = Status::ALL.iter().map(|s| s.as_str()).collect();
     assert_eq!(
         status_strs,

@@ -67,6 +67,8 @@ pub struct PeopleConfig {
     pub languages: Vec<String>,
     #[serde(default)]
     pub technologies: Vec<String>,
+    #[serde(default)]
+    pub relationships: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -112,44 +114,6 @@ pub fn save_app_config(cm_path: &Path, config: &Config) -> anyhow::Result<()> {
     std::fs::write(&tmp_path, toml_str)?;
     std::fs::rename(&tmp_path, &path)?;
     Ok(())
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Relationship {
-    Client,
-    Family,
-    Friend,
-    Hosting,
-    Organizer,
-    Speaker,
-    Sponsor,
-    Student,
-}
-
-impl Relationship {
-    pub const ALL: &'static [Self] = &[
-        Self::Client,
-        Self::Family,
-        Self::Friend,
-        Self::Hosting,
-        Self::Organizer,
-        Self::Speaker,
-        Self::Sponsor,
-        Self::Student,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Client => "Client",
-            Self::Family => "Family",
-            Self::Friend => "Friend",
-            Self::Hosting => "Hosting",
-            Self::Organizer => "Organizer",
-            Self::Speaker => "Speaker",
-            Self::Sponsor => "Sponsor",
-            Self::Student => "Student",
-        }
-    }
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -276,7 +240,7 @@ pub struct Person {
     pub technologies: Vec<String>,
     #[serde(default = "get_default_languages")]
     pub languages: Vec<String>,
-    pub relationships: Option<Vec<Relationship>>,
+    pub relationships: Option<Vec<String>>,
     pub events: Vec<Event>,
     pub status: Status,
     #[serde(default = "get_default_todo")]
@@ -486,6 +450,19 @@ pub fn validate_person_technologies(
     )
 }
 
+pub fn validate_person_relationships(
+    person: &Person,
+    people_config: &PeopleConfig,
+) -> anyhow::Result<()> {
+    validate_all_in_list(
+        person.relationships.as_deref().unwrap_or(&[]),
+        &people_config.relationships,
+        "relationship",
+        "[people].relationships",
+        &person.filename,
+    )
+}
+
 fn validate_date_sequence<'a>(
     dates: impl IntoIterator<Item = &'a str>,
     item_label: &str,
@@ -641,6 +618,7 @@ pub fn validate_person(
     validate_person_locations(person, locations)?;
     validate_person_languages(person, people_config)?;
     validate_person_technologies(person, people_config)?;
+    validate_person_relationships(person, people_config)?;
     validate_person_dates_and_order(person, today)?;
     Ok(())
 }

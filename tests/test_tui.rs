@@ -50,6 +50,16 @@ fn test_people_config() -> PeopleConfig {
             "Rust".to_string(),
             "TypeScript".to_string(),
         ],
+        relationships: vec![
+            "Client".to_string(),
+            "Family".to_string(),
+            "Friend".to_string(),
+            "Hosting".to_string(),
+            "Organizer".to_string(),
+            "Speaker".to_string(),
+            "Sponsor".to_string(),
+            "Student".to_string(),
+        ],
     }
 }
 
@@ -155,7 +165,7 @@ fn test_save_and_reload_person_roundtrip() {
         crates: Some("janedoe_crates".to_string()),
         facebook: Some("https://www.facebook.com/jane.doe".to_string()),
         technologies: vec!["Rust".to_string(), "Python".to_string()],
-        relationships: Some(vec![crm::Relationship::Client]),
+        relationships: Some(vec!["Client".to_string()]),
         status: Status::Active,
         languages: vec!["English".to_string()],
         todo: vec![Todo {

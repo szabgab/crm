@@ -197,3 +197,15 @@ technologies = [
     "Zig",
     "Web3",
 ]
+
+# Allowed relationship types for `Person::relationships`.
+relationships = [
+    "Client",
+    "Family",
+    "Friend",
+    "Hosting",
+    "Organizer",
+    "Speaker",
+    "Sponsor",
+    "Student",
+]

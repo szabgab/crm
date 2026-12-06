@@ -18,6 +18,7 @@ pub enum ConfigField {
     Cities,
     Languages,
     Technologies,
+    Relationships,
 }
 
 impl ConfigField {
@@ -28,6 +29,7 @@ impl ConfigField {
         Self::Cities,
         Self::Languages,
         Self::Technologies,
+        Self::Relationships,
     ];
 }
 
@@ -38,6 +40,7 @@ pub enum ConfigListField {
     Cities,
     Languages,
     Technologies,
+    Relationships,
 }
 
 impl ConfigListField {
@@ -48,6 +51,7 @@ impl ConfigListField {
             Self::Cities => "locations.cities",
             Self::Languages => "people.languages",
             Self::Technologies => "people.technologies",
+            Self::Relationships => "people.relationships",
         }
     }
 
@@ -58,6 +62,7 @@ impl ConfigListField {
             Self::Cities => &cfg.locations.cities,
             Self::Languages => &cfg.people.languages,
             Self::Technologies => &cfg.people.technologies,
+            Self::Relationships => &cfg.people.relationships,
         }
     }
 
@@ -68,6 +73,7 @@ impl ConfigListField {
             Self::Cities => &mut cfg.locations.cities,
             Self::Languages => &mut cfg.people.languages,
             Self::Technologies => &mut cfg.people.technologies,
+            Self::Relationships => &mut cfg.people.relationships,
         }
     }
 }
@@ -316,6 +322,12 @@ fn count_people_using(
                 .technologies
                 .iter()
                 .any(|t| apply_renames_to_value(renames, field, t) == value),
+            ConfigListField::Relationships => p
+                .relationships
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .any(|r| apply_renames_to_value(renames, field, r) == value),
         })
         .count()
 }
@@ -358,6 +370,15 @@ fn apply_renames_to_person(
         if &updated != tech {
             *tech = updated;
             changed = true;
+        }
+    }
+    if let Some(rels) = &mut person.relationships {
+        for rel in rels {
+            let updated = apply_renames_to_value(renames, ConfigListField::Relationships, rel);
+            if &updated != rel {
+                *rel = updated;
+                changed = true;
+            }
         }
     }
     changed
@@ -521,6 +542,11 @@ pub fn handle_config_key(app: &mut App, key: KeyEvent) {
                     }
                     ConfigField::Technologies => {
                         let mut ed = ConfigListEditorState::new(ConfigListField::Technologies);
+                        ed.clamp(&st.draft);
+                        st.list_editor = Some(ed);
+                    }
+                    ConfigField::Relationships => {
+                        let mut ed = ConfigListEditorState::new(ConfigListField::Relationships);
                         ed.clamp(&st.draft);
                         st.list_editor = Some(ed);
                     }
@@ -965,6 +991,10 @@ fn draw_main_config_list(frame: &mut Frame, area: Rect, st: &ConfigState) {
                 ConfigField::Technologies => format!(
                     "people.technologies   : {}",
                     format_list_preview(&st.draft.people.technologies)
+                ),
+                ConfigField::Relationships => format!(
+                    "people.relationships  : {}",
+                    format_list_preview(&st.draft.people.relationships)
                 ),
             };
             ListItem::new(line)
