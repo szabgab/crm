@@ -4275,10 +4275,13 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     }
     app.handle_key_event(key(KeyCode::Esc));
 
-    // NewPerson: add a TODO with Ctrl+A, postpone it with 'p' -> 'a', then discard ('f')
+    // NewPerson: add a TODO with Ctrl+A (Status -> Todo), postpone it with 'p' -> 'a', then discard ('f')
     app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(ctrl_key('a')); // add TODO in NewPerson
+    app.handle_key_event(ctrl_key('a')); // opens ItemEditor (starts on Date, or Status)
+    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Status
+    app.handle_key_event(key(KeyCode::Char(' '))); // Done -> Todo
+    app.handle_key_event(key(KeyCode::Tab)); // Status -> Date
     type_str(&mut app, "2026.11.25");
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
@@ -4289,6 +4292,50 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Char('a'))); // +1 day in NewPerson
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f')));
+
+    // NewPerson -> PersonAlreadyExists from disk (unloaded valid & corrupt files)
+    let mut disk_person = make_person(&tmp, "disk-only.yaml", "Disk Only", vec![], vec![]);
+    disk_person.facebook = Some("https://www.facebook.com/diskonly".to_string());
+    disk_person.comment = Some("x".repeat(120)); // triggers char-wrap in wrap_text_lines
+    save_person(
+        &disk_person,
+        today,
+        &test_locations(),
+        &test_people_config(),
+    )
+    .unwrap();
+    fs::write(tmp.join("people/corrupt-file.yaml"), "name: [unclosed").unwrap();
+
+    // Load disk-only.yaml via PersonAlreadyExists ('v')
+    app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Disk Only");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter)); // selected == 0 -> ViewExistingPerson from disk
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+    let detail_wrap = render_to_string(&mut app);
+    assert!(detail_wrap.contains("Facebook"));
+    // Edit Facebook field (idx 12: Name, Birthday, Title, City, State, Country, Company, Home, LinkedIn, GitHub, GitLab, Crates, Facebook)
+    for _ in 0..12 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc)); // back to NewPerson
+
+    // Corrupt file on disk -> PersonAlreadyExists -> 'v' sets error_message, then 'f' DiscardNewPerson
+    app.handle_key_event(key(KeyCode::Down)); // Filename
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..16 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "corrupt-file.yaml");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('v')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f'))); // DiscardNewPerson
+    assert!(matches!(app.screen, Screen::TodoList));
 
     let _ = fs::remove_dir_all(&tmp);
 }

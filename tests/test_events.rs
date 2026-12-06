@@ -547,9 +547,16 @@ fn test_tui_events_coverage_modals_edit_and_help() {
     type_str(&mut app, "Event");
     app.handle_key_event(key(KeyCode::Enter));
 
-    // Edit Filename manually to existing "alpha-talk.yaml" -> error on save
+    // Edit Filename manually to invalid -> error, then existing "alpha-talk.yaml" -> error on save
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..15 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "Bad_Name.yaml");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
     for _ in 0..15 {
         app.handle_key_event(key(KeyCode::Backspace));
     }
@@ -559,8 +566,25 @@ fn test_tui_events_coverage_modals_edit_and_help() {
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Speakers modal: Down, Up, End, Home, Esc
+    // Set invalid Date -> error on save_new_event, then clear Date
     app.handle_key_event(key(KeyCode::Down)); // Date
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "bad-date");
+    app.handle_key_event(key(KeyCode::Enter));
+    // Change filename to unused "new-ev.yaml" so validate_organized_event runs
+    app.handle_key_event(key(KeyCode::Up)); // Filename
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..15 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "new-ev.yaml");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down)); // Date
+
+    // Speakers modal: Down, Up, End, Home, Esc
     app.handle_key_event(key(KeyCode::Down)); // Speakers
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Down));
