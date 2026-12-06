@@ -14,8 +14,8 @@ use crate::tui::{
     ItemKind, MultiEnumTarget, PostponeState, Screen, SingleEnumTarget, TextTarget,
 };
 use crate::{
-    company_display_name, save_person, validate_person, validate_person_filename, Channel, Company,
-    Event, Person, Relationship, Status, Todo,
+    find_company, save_person, validate_person, validate_person_filename, Channel, Company, Event,
+    Person, Relationship, Status, Todo,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1036,7 +1036,13 @@ fn format_detail_item(st: &DetailState, item: DetailItem, companies: &[Company])
             let display = p
                 .company
                 .as_deref()
-                .map(|c| company_display_name(c, companies))
+                .map(|c| match find_company(c, companies) {
+                    Some(company) if !company.url.trim().is_empty() => {
+                        format!("{} ({})", company.name, company.url.trim())
+                    }
+                    Some(company) => company.name.clone(),
+                    None => c.to_string(),
+                })
                 .unwrap_or_default();
             format!("Company       : {display}")
         }

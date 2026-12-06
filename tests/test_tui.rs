@@ -3751,7 +3751,7 @@ fn test_tui_person_company_picker_filename_and_free_text() {
         panic!("Expected PersonDetail");
     }
     let detail_rendered = render_to_string(&mut app);
-    assert!(detail_rendered.contains("Company       : Acme Corp"));
+    assert!(detail_rendered.contains("Company       : Acme Corp (https://acme.example.com)"));
     assert!(!detail_rendered.contains("Company       : acme-corp.yaml"));
 
     // Save and return to TodoList -> TodoList displays 🏢 and "Acme Corp"
