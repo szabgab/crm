@@ -116,7 +116,7 @@ When `crm --validate` is run:
 | `Ctrl+A` | Open `NewEventView` to create a new event in `<cm>/events/`. |
 | `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
 | `h` | Open/close the Help popup. |
-| `q` / `Ctrl+C` | Quit the application. |
+| `q` | Quit the application. |
 
 ---
 

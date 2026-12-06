@@ -51,4 +51,4 @@
 - `/`: Activate live filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears while typing).
 - `Tab` / `Shift+Tab`: Switch to the next / previous list view (see `spec/tui.md`).
 - `h`: Open/close the Help popup.
-- `q` / `Ctrl+C`: Quit the application.
+- `q`: Quit the application.

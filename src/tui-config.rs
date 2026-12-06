@@ -260,7 +260,7 @@ pub fn help_entries(
                 "Return to previous list (prompts if unsaved)".to_string(),
             ),
             ("h", "Show / close this help window".to_string()),
-            ("q / Ctrl+C", "Quit the application".to_string()),
+            ("q", "Quit the application".to_string()),
         ],
     ))
 }

@@ -42,7 +42,7 @@
   - `Ctrl+S`: Save `<cm>/config.toml` (and any renamed values in `people/*.yaml`) and return.
   - `Esc`: Return to originating list (or prompt if unsaved changes exist).
   - `h`: Open/close the Help popup.
-  - `q` / `Ctrl+C`: Quit the application.
+  - `q`: Quit the application.
 
 ---
 

@@ -50,4 +50,4 @@
 - `Ctrl+S`: Validate and save the company YAML file, then return to `CompaniesListView`.
 - `Esc` / `<`: Return to `CompaniesListView` (or open **Unsaved Company** prompt if modified/new).
 - `h`: Open/close the Help popup.
-- `q` / `Ctrl+C`: Quit the application.
+- `q`: Quit the application.

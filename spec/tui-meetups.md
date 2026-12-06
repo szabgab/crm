@@ -33,4 +33,4 @@
 - `Tab` / `Shift+Tab`: Switch to the next / previous list view (see `spec/tui.md`).
 - `t` / `m`: Switch back to `TodoListView`.
 - `h`: Open/close the **Help** popup window.
-- `q` / `Ctrl+C`: Exit the TUI and restore the terminal.
+- `q`: Exit the TUI and restore the terminal.

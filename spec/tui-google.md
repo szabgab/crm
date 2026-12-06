@@ -32,7 +32,7 @@ First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonet
 - `Tab` / `Shift+Tab`: Cycle to next/previous list view.
 - `Ctrl+G`: Open the view switcher popup (`[g] Google Contacts`).
 - `h`: Open/close help window.
-- `q` / `Ctrl+C`: Quit.
+- `q`: Quit.
 
 ---
 
@@ -51,4 +51,4 @@ Implemented in `src/tui-google.rs` as a read-only viewer for individual contacts
 - `Home` / `End`: Jump to top/bottom.
 - `Esc` / `<`: Return to `GoogleContactsListView`.
 - `h`: Open/close help window.
-- `q` / `Ctrl+C`: Quit.
+- `q`: Quit.

@@ -1644,9 +1644,9 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         .as_deref()
         .is_some_and(|m| m.contains("already exists")));
 
-    // Ctrl+C quits the app
+    // Ctrl+C does NOT quit the app
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
-    assert!(app.should_quit);
+    assert!(!app.should_quit);
 
     let _ = fs::remove_dir_all(&tmp);
 }

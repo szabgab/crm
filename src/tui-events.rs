@@ -236,7 +236,7 @@ pub fn help_entries(
                 ),
                 ("Ctrl+G", "Open view switcher popup".to_string()),
                 ("h", "Show / close this help window".to_string()),
-                ("q / Ctrl+C", "Quit the application".to_string()),
+                ("q", "Quit the application".to_string()),
             ],
         )),
         Screen::EventDetail(_) | Screen::NewEvent(_) => Some((

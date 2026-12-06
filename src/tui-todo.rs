@@ -211,7 +211,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
                 "Delete selected person (with confirmation)".to_string(),
             ),
             ("h", "Show / close this help window".to_string()),
-            ("q / Ctrl+C", "Quit the application".to_string()),
+            ("q", "Quit the application".to_string()),
         ],
     )
 }
