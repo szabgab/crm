@@ -163,6 +163,10 @@ pub fn handle_google_contacts_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::Char('/') => {
             app.google_contacts_filter_active = true;
         }
+        KeyCode::Esc if !app.google_contacts_filter.is_empty() => {
+            app.google_contacts_filter.clear();
+            normalize_google_contacts_selection(app);
+        }
         KeyCode::Tab => {
             app.cycle_list(true);
         }

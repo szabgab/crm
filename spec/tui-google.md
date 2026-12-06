@@ -28,6 +28,7 @@ First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonet
 - `Home` / `End`: Jump to first/last row.
 - `Enter`: Open the read-only `GoogleContactDetailView` for the selected contact.
 - `/`: Enter search mode (matches across `First Name`, `Middle Name`, and `Last Name`, case-insensitive & deunicoded; `Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing, `Enter` applies, `Esc` clears).
+- `Esc`: When a search filter is applied, clears the filter and restores the full list.
 - `Tab` / `Shift+Tab`: Cycle to next/previous list view.
 - `Ctrl+G`: Open the view switcher popup (`[g] Google Contacts`).
 - `h`: Open/close help window.

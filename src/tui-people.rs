@@ -203,6 +203,10 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::Char('/') => {
             app.people_filter_active = true;
         }
+        KeyCode::Esc if !app.people_country_filter.is_empty() => {
+            app.people_country_filter.clear();
+            normalize_people_selection(app);
+        }
         KeyCode::Tab => {
             app.cycle_list(true);
         }

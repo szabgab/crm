@@ -165,6 +165,10 @@ pub fn handle_companies_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::Char('/') => {
             app.companies_filter_active = true;
         }
+        KeyCode::Esc if !app.companies_filter.is_empty() => {
+            app.companies_filter.clear();
+            normalize_companies_selection(app);
+        }
         KeyCode::Tab => {
             app.cycle_list(true);
         }

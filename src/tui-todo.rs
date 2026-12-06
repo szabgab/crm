@@ -294,6 +294,10 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::Char('/') => {
             app.search_active = true;
         }
+        KeyCode::Esc if !app.search_query.is_empty() => {
+            app.search_query.clear();
+            app.normalize_table_selection();
+        }
         KeyCode::Char('d') => {
             let rows = due_todos(app);
             if let Some(selected) = app.table_state.selected() {

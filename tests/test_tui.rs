@@ -339,16 +339,12 @@ fn test_tui_list_navigation_days_and_search() {
     assert!(rendered.contains("Follow up on Rust workshop proposal"));
     assert!(!rendered.contains("+/-: Days"));
 
-    // Pressing Esc in normal TodoList mode does NOT clear the filter or quit; '/' -> Esc clears it
+    // Pressing Esc in normal TodoList mode clears the applied filter without quitting
     assert!(!app.search_active);
     assert_eq!(app.search_query, "workshop");
     app.handle_key_event(key(KeyCode::Esc));
     assert!(!app.should_quit);
-    assert!(app.error_message.is_some());
-    app.handle_key_event(key(KeyCode::Esc)); // dismiss error popup
-    app.handle_key_event(key(KeyCode::Char('/')));
-    app.handle_key_event(key(KeyCode::Esc));
-    assert!(!app.should_quit);
+    assert!(app.error_message.is_none());
     assert!(app.search_query.is_empty());
     assert_eq!(app.due_todos().len(), 4);
 
@@ -4683,4 +4679,73 @@ fn test_tui_google_contacts_list_navigation_and_search() {
     assert!(matches!(app.screen, Screen::GoogleContactsList));
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
+}
+
+#[test]
+fn test_tui_esc_clears_applied_search_in_list_views() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let companies = read_companies("tests/data/valid");
+    let contacts = vec![
+        crm::GoogleContact {
+            first_name: "Alice".to_string(),
+            last_name: "Smith".to_string(),
+            ..Default::default()
+        },
+        crm::GoogleContact {
+            first_name: "Bob".to_string(),
+            last_name: "Jones".to_string(),
+            ..Default::default()
+        },
+    ];
+    let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
+    let mut app = App::with_today("tests/data/valid", people, None, today)
+        .with_companies(companies)
+        .with_google_contacts(contacts);
+
+    // 1. TodoList: '/' -> type -> Enter -> Esc clears filter
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "alice");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(!app.search_active);
+    assert_eq!(app.search_query, "alice");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.search_query, "");
+    assert!(app.error_message.is_none());
+
+    // 2. CompaniesList: '/' -> type -> Enter -> Esc clears filter
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "acme");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(!app.companies_filter_active);
+    assert_eq!(app.companies_filter, "acme");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.companies_filter, "");
+    assert!(app.error_message.is_none());
+
+    // 3. PeopleList: '/' -> type -> Enter -> Esc clears filter
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "germany");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(!app.people_filter_active);
+    assert_eq!(app.people_country_filter, "germany");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.people_country_filter, "");
+    assert!(app.error_message.is_none());
+
+    // 4. GoogleContactsList: '/' -> type -> Enter -> Esc clears filter
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('g')));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "alice");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(!app.google_contacts_filter_active);
+    assert_eq!(app.google_contacts_filter, "alice");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.google_contacts_filter, "");
+    assert_eq!(crm::tui_google::google_contact_rows(&app).len(), 2);
+    assert!(app.error_message.is_none());
 }
