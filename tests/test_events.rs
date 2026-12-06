@@ -528,5 +528,69 @@ fn test_tui_events_coverage_modals_edit_and_help() {
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::EventsList));
 
+    // NewEvent: cursor editing, manual filename, validation errors, Speakers nav, Notes ConfirmClose
+    app.handle_key_event(ctrl_key('a'));
+    // Submit empty -> invalid filename error
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Edit Title with cursor keys (Left, Right, Home, End, Backspace, Delete)
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Myy");
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Delete));
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::End));
+    type_str(&mut app, "Event");
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Edit Filename manually to existing "alpha-talk.yaml" -> error on save
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..15 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "alpha-talk.yaml");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Speakers modal: Down, Up, End, Home, Esc
+    app.handle_key_event(key(KeyCode::Down)); // Date
+    app.handle_key_event(key(KeyCode::Down)); // Speakers
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Notes multiline: type, Esc -> PromptConfirmNotes -> Keep editing -> Esc -> Save ('s')
+    app.handle_key_event(key(KeyCode::Down)); // Url
+    app.handle_key_event(key(KeyCode::Down)); // Permalink
+    app.handle_key_event(key(KeyCode::Down)); // Notes
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Draft note");
+    app.handle_key_event(key(KeyCode::Esc)); // PromptConfirmNotes
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // Keep editing Notes
+    app.handle_key_event(key(KeyCode::Esc)); // PromptConfirmNotes again
+    app.handle_key_event(key(KeyCode::Char('s'))); // Save Notes back to NewEvent
+
+    // Edit Notes again and discard ('f')
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " discarded");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+
+    // Discard NewEvent
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::EventsList));
+
     let _ = fs::remove_dir_all(&tmp);
 }

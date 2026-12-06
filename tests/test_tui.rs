@@ -3914,10 +3914,17 @@ fn test_tui_company_coverage_modals_and_validation() {
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Enter Name modal and submit empty -> error
+    // Enter Name modal, exercise cursor keys (Left, Right, Home, End, Delete), submit empty -> error
     app.handle_key_event(key(KeyCode::Enter));
     let text_modal = render_to_string(&mut app);
     assert!(text_modal.contains("Edit Name"));
+    type_str(&mut app, "ab");
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Delete));
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Backspace));
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
@@ -3960,8 +3967,20 @@ fn test_tui_company_coverage_modals_and_validation() {
     type_str(&mut app, "https://acme2.example.com");
     app.handle_key_event(key(KeyCode::Enter));
 
-    // Add meetup via Ctrl+A, exercise Tab/BackTab/Up/Down and render modal, then Esc to cancel
+    // Add meetup via Ctrl+A, exercise Tab/BackTab/Up/Down, empty group/date errors on Enter/Ctrl+S, then Esc
     app.handle_key_event(ctrl_key('a'));
+    // Group* is empty -> Enter gives error
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    // Clear Date* via BackTab -> Backspace -> Ctrl+S gives error
+    app.handle_key_event(key(KeyCode::BackTab)); // Group -> Date
+    for _ in 0..10 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::BackTab));
     app.handle_key_event(key(KeyCode::Down));
