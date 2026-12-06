@@ -4232,8 +4232,43 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Alice");
     app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char('v')));
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+    app.handle_key_event(key(KeyCode::Esc)); // returns to NewPerson
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::TodoList));
+
+    // Unknown key formatting in TodoList (F1, Insert, Delete, Backspace, Left, Right)
+    for code in [
+        KeyCode::F(1),
+        KeyCode::Insert,
+        KeyCode::Delete,
+        KeyCode::Backspace,
+        KeyCode::Left,
+        KeyCode::Right,
+    ] {
+        app.handle_key_event(key(code));
+        assert!(app.error_message.is_some());
+        app.handle_key_event(key(KeyCode::Esc));
+    }
+
+    // NewPerson: add a TODO and postpone it with 'p'
+    app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(ctrl_key('t')); // add TODO
+    type_str(&mut app, "2026.11.25");
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
+    type_str(&mut app, "Check in");
+    app.handle_key_event(ctrl_key('s'));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Char('a'))); // +1 day in NewPerson
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -4328,11 +4363,19 @@ technologies = ["Rust", "Python"]
     type_str(&mut app, " North");
     app.handle_key_event(key(KeyCode::Enter));
 
-    // Add a new state with Ctrl+A, render Add modal, then delete it with 'd'
+    // Add a new state with Ctrl+A, exercise empty error and cursor keys, then delete it with 'd'
     app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::Enter)); // empty value error
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
     let add_view = render_to_string(&mut app);
     assert!(add_view.contains("Add"));
-    type_str(&mut app, "Texas");
+    type_str(&mut app, "Texass");
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Delete));
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::Char('d')));
@@ -4376,14 +4419,27 @@ technologies = ["Rust", "Python"]
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Esc with unsaved changes -> ConfirmClose popup: render, Keep editing, then Save
+    // Esc with unsaved changes -> ConfirmClose popup: render, Keep editing, then Save (Enter on 0)
     app.handle_key_event(key(KeyCode::Esc));
     let confirm_cfg = render_to_string(&mut app);
     assert!(confirm_cfg.contains("Save before closing"));
     app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter)); // Keep editing
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('s'))); // Save before closing
+    app.handle_key_event(key(KeyCode::Enter)); // Save before closing (selected == 0)
+    assert!(matches!(app.screen, Screen::TodoList));
+
+    // Re-open Config, edit page_size, Esc -> ConfirmClose -> Down twice -> Enter (Forget about it)
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "1");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // DiscardAndClose
     assert!(matches!(app.screen, Screen::TodoList));
 
     let _ = fs::remove_dir_all(&tmp);
