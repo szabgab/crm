@@ -187,6 +187,20 @@ pub fn is_input_active(screen: &Screen) -> bool {
     )
 }
 
+pub fn is_textarea_active(screen: &Screen) -> bool {
+    match screen {
+        Screen::CompanyDetail(st) | Screen::NewCompany(st) => matches!(
+            st.modal,
+            Some(CompanyModal::MultiLineText { .. })
+                | Some(CompanyModal::MeetupEditor {
+                    field: MeetupField::Comments,
+                    ..
+                })
+        ),
+        _ => false,
+    }
+}
+
 pub fn help_entries(
     screen: &Screen,
     page_size: usize,

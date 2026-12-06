@@ -2860,10 +2860,23 @@ fn test_tui_comment_multiline_textarea() {
         assert!(st.edit_modal.is_none());
     }
 
-    // Open Comment editor, add newline + text, move Up to first line, edit first line, Ctrl+S save
+    // Open Comment editor, add newline + text, move Up to first line, edit first line, test Ctrl+C copy, Ctrl+S save
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Enter)); // newline
     type_str(&mut app, "Second line");
+    // Select "line" with Shift+Left and press Ctrl+C -> passes through to TextArea (does not quit)
+    for _ in 0..4 {
+        app.handle_key_event(KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT));
+    }
+    app.handle_key_event(ctrl_key('c'));
+    assert!(!app.should_quit);
+    if let Screen::PersonDetail(st) = &app.screen {
+        if let Some(crm::tui::EditModal::MultiLineText { textarea, .. }) = st.edit_modal.as_ref() {
+            assert_eq!(textarea.yank_text(), "line");
+        } else {
+            panic!("Expected MultiLineText modal");
+        }
+    }
     app.handle_key_event(key(KeyCode::Up));
     app.handle_key_event(key(KeyCode::End));
     type_str(&mut app, " (edited)");

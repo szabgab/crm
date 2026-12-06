@@ -745,11 +745,39 @@ impl App {
         }
     }
 
+    pub(crate) fn is_textarea_active(&self) -> bool {
+        if self.show_help
+            || self.error_message.is_some()
+            || self.postpone_modal.is_some()
+            || self.delete_person_modal.is_some()
+            || self.view_jump_modal.is_some()
+        {
+            return false;
+        }
+        match &self.screen {
+            Screen::PersonDetail(st) | Screen::NewPerson(st) => matches!(
+                st.edit_modal,
+                Some(EditModal::MultiLineText { .. })
+                    | Some(EditModal::ItemEditor {
+                        field: ItemField::Text,
+                        ..
+                    })
+            ),
+            Screen::CompanyDetail(_) | Screen::NewCompany(_) => {
+                crate::tui_company::is_textarea_active(&self.screen)
+            }
+            _ => false,
+        }
+    }
+
     pub fn handle_key_event(&mut self, key: KeyEvent) {
         if key.kind != KeyEventKind::Press {
             return;
         }
-        if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+        if key.code == KeyCode::Char('c')
+            && key.modifiers.contains(KeyModifiers::CONTROL)
+            && !self.is_textarea_active()
+        {
             return;
         }
         self.status_message = None;
