@@ -26,8 +26,28 @@ First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonet
 - `Up` / `k`, `Down` / `j`: Move selection up/down one row.
 - `PageUp` / `PageDown`: Jump `page_size` rows up/down.
 - `Home` / `End`: Jump to first/last row.
+- `Enter`: Open the read-only `GoogleContactDetailView` for the selected contact.
 - `/`: Enter search mode (matches across `First Name`, `Middle Name`, and `Last Name`, case-insensitive & deunicoded; `Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing, `Enter` applies, `Esc` clears).
 - `Tab` / `Shift+Tab`: Cycle to next/previous list view.
 - `Ctrl+G`: Open the view switcher popup (`[g] Google Contacts`).
+- `h`: Open/close help window.
+- `q` / `Ctrl+C`: Quit.
+
+---
+
+# Google Contact Detail View (`GoogleContactDetailView`)
+
+Implemented in `src/tui-google.rs` as a read-only viewer for individual contacts.
+
+## Layout
+- **Header**: Displays `Google Contact: <display_name> | Read-Only` (falling back to `Nickname`, `Organization Name`, or `(Unnamed Contact)` if all name parts are empty).
+- **Body**: Displays all non-empty CSV fields for the contact (names, phonetic names, prefix/suffix, nickname, file-as, organization/title/department, birthday, labels, e-mails 1–4, phones 1–5, addresses 1–2, relation, website, event, custom field, notes, photo). Multi-line values such as `Notes` are indented cleanly across lines.
+- **Footer**: Shows scrolling and navigation shortcuts.
+
+## Keybindings
+- `Up` / `k`, `Down` / `j`: Scroll up/down one line.
+- `PageUp` / `PageDown`: Scroll `page_size` lines up/down.
+- `Home` / `End`: Jump to top/bottom.
+- `Esc` / `<`: Return to `GoogleContactsListView`.
 - `h`: Open/close help window.
 - `q` / `Ctrl+C`: Quit.

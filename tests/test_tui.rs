@@ -4547,16 +4547,29 @@ fn test_tui_google_contacts_list_navigation_and_search() {
             first_name: "Éva".to_string(),
             middle_name: "Katalin".to_string(),
             last_name: "Nagy".to_string(),
+            ..Default::default()
         },
         crm::GoogleContact {
             first_name: "Alice".to_string(),
             middle_name: "Marie".to_string(),
             last_name: "Smith".to_string(),
+            organization_name: "Acme Corp".to_string(),
+            organization_title: "Engineer".to_string(),
+            email_1_label: "Work".to_string(),
+            email_1_value: "alice@acme.example".to_string(),
+            phone_1_label: "Mobile".to_string(),
+            phone_1_value: "+1-555-0100".to_string(),
+            address_1_label: "Home".to_string(),
+            address_1_city: "Berlin".to_string(),
+            address_1_country: "Germany".to_string(),
+            notes: "First line\nSecond line".to_string(),
+            ..Default::default()
         },
         crm::GoogleContact {
             first_name: "Bob".to_string(),
             middle_name: String::new(),
             last_name: "Jones".to_string(),
+            ..Default::default()
         },
     ];
     let mut app =
@@ -4627,6 +4640,47 @@ fn test_tui_google_contacts_list_navigation_and_search() {
     app.handle_key_event(key(KeyCode::Char('x')));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
+
+    // Enter on first sorted row ("Alice Marie Smith") opens read-only GoogleContactDetail
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::GoogleContactDetail(_)));
+    let detail = render_to_string(&mut app);
+    assert!(detail.contains("Google Contact: Alice Marie Smith | Read-Only"));
+    assert!(detail.contains("Organization: Acme Corp"));
+    assert!(detail.contains("Title: Engineer"));
+    assert!(detail.contains("E-mail 1 (Work): alice@acme.example"));
+    assert!(detail.contains("Phone 1 (Mobile): +1-555-0100"));
+    assert!(detail.contains("Address 1 (Home): Berlin, Germany"));
+    assert!(detail.contains("Notes: First line"));
+    assert!(detail.contains("Second line"));
+
+    // Scrolling & help on GoogleContactDetail
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Char('j')));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char('k')));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Char('h')));
+    let detail_help = render_to_string(&mut app);
+    assert!(detail_help.contains("Google Contact Details (Read-Only)"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Unknown key in detail shows error, '<' returns to GoogleContactsList
+    app.handle_key_event(key(KeyCode::Char('x')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('<')));
+    assert!(matches!(app.screen, Screen::GoogleContactsList));
+
+    // Re-enter detail and return with Esc, then quit
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::GoogleContactDetail(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::GoogleContactsList));
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
 }

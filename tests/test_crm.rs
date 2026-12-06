@@ -1059,11 +1059,13 @@ fn test_root_config_and_read_google_contacts() {
                 first_name: "Alice".to_string(),
                 middle_name: "Marie".to_string(),
                 last_name: "Smith".to_string(),
+                ..Default::default()
             },
             crm::GoogleContact {
                 first_name: "Bob".to_string(),
                 middle_name: String::new(),
                 last_name: "Jones".to_string(),
+                ..Default::default()
             },
         ]
     );

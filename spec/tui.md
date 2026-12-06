@@ -73,9 +73,9 @@ See `spec/tui-todo.md` for the full specification of `TodoListView` (data, filte
 
 See `spec/tui-meetups.md` for the full specification of `MeetupsListView` (implemented in `src/tui-meetups.rs`).
 
-## 4c. Google Contacts List View (`GoogleContactsListView`)
+## 4c. Google Contacts List & Detail Views (`GoogleContactsListView`, `GoogleContactDetailView`)
 
-See `spec/tui-google.md` for the full specification of `GoogleContactsListView` (implemented in `src/tui-google.rs`).
+See `spec/tui-google.md` for the full specification of `GoogleContactsListView` and the read-only `GoogleContactDetailView` (implemented in `src/tui-google.rs`).
 
 ### List View Switcher (`Ctrl+G`)
 - Pressing `Ctrl+G` on any list view (`TodoListView`, `MeetupsListView`, `CompaniesListView`, `EventsListView`, `PeopleListView`, `GoogleContactsListView`) opens a centered **Go to View** popup listing all list views with hotkeys:

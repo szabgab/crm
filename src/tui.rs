@@ -485,6 +485,7 @@ pub enum Screen {
     CompaniesList,
     PeopleList,
     GoogleContactsList,
+    GoogleContactDetail(Box<crate::tui_google::GoogleContactDetailState>),
     PersonDetail(Box<DetailState>),
     NewPerson(Box<DetailState>),
     CompanyDetail(Box<crate::tui_company::CompanyDetailState>),
@@ -732,7 +733,7 @@ impl App {
             Screen::CompaniesList => self.companies_filter_active,
             Screen::PeopleList => self.people_filter_active,
             Screen::GoogleContactsList => self.google_contacts_filter_active,
-            Screen::MeetupsList | Screen::EventsList => false,
+            Screen::MeetupsList | Screen::EventsList | Screen::GoogleContactDetail(_) => false,
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
             Screen::CompanyDetail(_) | Screen::NewCompany(_) => {
                 crate::tui_company::is_input_active(&self.screen)
@@ -816,6 +817,9 @@ impl App {
             Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
             Screen::GoogleContactsList => {
                 crate::tui_google::handle_google_contacts_list_key(self, key)
+            }
+            Screen::GoogleContactDetail(_) => {
+                crate::tui_google::handle_google_contact_detail_key(self, key)
             }
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::handle_detail_key(self, key)
@@ -1504,6 +1508,9 @@ impl App {
             Screen::CompaniesList => crate::tui_companies::draw_companies_list(self, frame),
             Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
             Screen::GoogleContactsList => crate::tui_google::draw_google_contacts_list(self, frame),
+            Screen::GoogleContactDetail(st) => {
+                crate::tui_google::draw_google_contact_detail(self, frame, &st)
+            }
             Screen::PersonDetail(st) => {
                 crate::tui_person::draw_detail_view(self, frame, &st, false)
             }
@@ -1862,6 +1869,9 @@ impl App {
             }
             Screen::GoogleContactsList => {
                 crate::tui_google::help_entries(self.tui_config.effective_page_size())
+            }
+            Screen::GoogleContactDetail(_) => {
+                crate::tui_google::detail_help_entries(self.tui_config.effective_page_size())
             }
             Screen::EventsList | Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::help_entries(&self.screen, self.tui_config.effective_page_size())
