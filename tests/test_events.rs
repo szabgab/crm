@@ -592,5 +592,25 @@ fn test_tui_events_coverage_modals_edit_and_help() {
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::EventsList));
 
+    // Open EventDetail -> Notes -> Esc -> PromptConfirmNotes -> Save ('s') and Discard ('f')
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Tab)); // Tasks
+    app.handle_key_event(key(KeyCode::BackTab)); // Metadata
+    app.handle_key_event(key(KeyCode::Down)); // Date
+    app.handle_key_event(key(KeyCode::Down)); // Speakers
+    app.handle_key_event(key(KeyCode::Down)); // Url
+    app.handle_key_event(key(KeyCode::Down)); // Permalink
+    app.handle_key_event(key(KeyCode::Down)); // Notes
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " +detail");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s'))); // Save Notes on EventDetail
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, " +discard");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f'))); // Discard Notes on EventDetail
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::EventsList));
+
     let _ = fs::remove_dir_all(&tmp);
 }

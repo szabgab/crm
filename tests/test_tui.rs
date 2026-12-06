@@ -3967,27 +3967,41 @@ fn test_tui_company_coverage_modals_and_validation() {
     type_str(&mut app, "https://acme2.example.com");
     app.handle_key_event(key(KeyCode::Enter));
 
-    // Add meetup via Ctrl+A, exercise Tab/BackTab/Up/Down, empty group/date errors on Enter/Ctrl+S, then Esc
+    // Add meetup via Ctrl+A, exercise full Tab/BackTab/Up/Down cycle, empty errors on Enter/Ctrl+S, then valid Enter save
     app.handle_key_event(ctrl_key('a'));
-    // Group* is empty -> Enter gives error
+    // Group* is empty -> Enter and Ctrl+S give error
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
-    // Clear Date* via BackTab -> Backspace -> Ctrl+S gives error
-    app.handle_key_event(key(KeyCode::BackTab)); // Group -> Date
-    for _ in 0..10 {
-        app.handle_key_event(key(KeyCode::Backspace));
-    }
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Tab));
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Up));
+    // Cycle Tab/BackTab through all 3 fields (Group -> Comments -> Date -> Group)
+    app.handle_key_event(key(KeyCode::Tab)); // Group -> Comments
+    app.handle_key_event(key(KeyCode::Tab)); // Comments -> Date
+    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Comments
+    app.handle_key_event(key(KeyCode::BackTab)); // Comments -> Group
+    app.handle_key_event(key(KeyCode::BackTab)); // Group -> Date
+                                                 // Clear Date* -> Enter gives error
+    for _ in 0..10 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    // Fill Date* and Group*, save with Enter on Date*, then delete meetup with 'd' + 'y'
+    type_str(&mut app, "2026.12.15");
+    app.handle_key_event(key(KeyCode::Down)); // Date -> Group
+    type_str(&mut app, "Temp Meetup");
     let meetup_modal = render_to_string(&mut app);
     assert!(meetup_modal.contains("Edit Meetup"));
+    app.handle_key_event(key(KeyCode::Up)); // Group -> Date
+    app.handle_key_event(key(KeyCode::Enter)); // saves meetup
+    app.handle_key_event(ctrl_key('a')); // open another new meetup and Esc to cancel
     app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Char('y')));
 
     // Esc on NewCompany -> ConfirmClose popup: render, navigate, Keep editing, then Forget
     app.handle_key_event(key(KeyCode::Esc));
@@ -4241,8 +4255,13 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Unknown key formatting in TodoList (F1, Insert, Delete, Backspace, Left, Right)
+    // Unknown key formatting in ConfigScreen overview (PageUp, PageDown, Tab, BackTab, Insert, Delete, Backspace, Left, Right)
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
     for code in [
+        KeyCode::PageUp,
+        KeyCode::PageDown,
+        KeyCode::Tab,
+        KeyCode::BackTab,
         KeyCode::F(1),
         KeyCode::Insert,
         KeyCode::Delete,
@@ -4254,11 +4273,12 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
         assert!(app.error_message.is_some());
         app.handle_key_event(key(KeyCode::Esc));
     }
+    app.handle_key_event(key(KeyCode::Esc));
 
-    // NewPerson: add a TODO and postpone it with 'p'
+    // NewPerson: add a TODO with Ctrl+A, postpone it with 'p' -> 'a', then discard ('f')
     app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(ctrl_key('t')); // add TODO
+    app.handle_key_event(ctrl_key('a')); // add TODO in NewPerson
     type_str(&mut app, "2026.11.25");
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
