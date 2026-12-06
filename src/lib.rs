@@ -14,6 +14,8 @@ pub mod tui_company;
 pub mod tui_config;
 #[path = "tui-events.rs"]
 pub mod tui_events;
+#[path = "tui-google.rs"]
+pub mod tui_google;
 #[path = "tui-meetups.rs"]
 pub mod tui_meetups;
 #[path = "tui-people.rs"]
@@ -71,6 +73,8 @@ pub struct PeopleConfig {
 #[serde(deny_unknown_fields)]
 pub struct RootConfig {
     pub cm: String,
+    #[serde(default)]
+    pub google_contacts: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
@@ -843,4 +847,27 @@ pub fn read_companies(path: &str) -> Vec<Company> {
             company
         })
         .collect()
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct GoogleContact {
+    #[serde(rename = "First Name", default)]
+    pub first_name: String,
+    #[serde(rename = "Middle Name", default)]
+    pub middle_name: String,
+    #[serde(rename = "Last Name", default)]
+    pub last_name: String,
+}
+
+/// Reads contacts from a Google Contacts CSV export in read-only mode.
+pub fn read_google_contacts(path: &str) -> anyhow::Result<Vec<GoogleContact>> {
+    let mut reader = csv::Reader::from_path(path)
+        .map_err(|err| anyhow::anyhow!("Failed to open Google Contacts CSV '{path}': {err}"))?;
+    let mut contacts = Vec::new();
+    for result in reader.deserialize() {
+        let contact: GoogleContact =
+            result.map_err(|err| anyhow::anyhow!("Invalid Google Contacts CSV '{path}': {err}"))?;
+        contacts.push(contact);
+    }
+    Ok(contacts)
 }

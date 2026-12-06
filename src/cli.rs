@@ -2,7 +2,7 @@ use clap::Parser;
 
 use crate::{
     collect_free_text_company_warnings, collect_missing_how_warnings, events, format_birthday_task,
-    next_birthday_info, read_app_config, read_companies, read_people, tui,
+    next_birthday_info, read_app_config, read_companies, read_google_contacts, read_people, tui,
     validate_person_dates_and_order, validate_person_languages, validate_person_locations,
     validate_person_technologies, Company, Meetup, Person, RootConfig,
 };
@@ -49,6 +49,10 @@ pub fn run() -> anyhow::Result<()> {
 
     let companies = read_companies(root_config.cm.as_str());
     let people = read_people(root_config.cm.as_str())?;
+    let google_contacts = match root_config.google_contacts.as_deref() {
+        Some(path) => read_google_contacts(path)?,
+        None => Vec::new(),
+    };
     let event_tasks_config = events::read_event_tasks_config(root_config.cm.as_str())?;
     let organized_events = events::read_organized_events(root_config.cm.as_str())?;
     for event in &organized_events {
@@ -80,6 +84,7 @@ pub fn run() -> anyhow::Result<()> {
             root_config.cm.as_str(),
             people,
             companies,
+            google_contacts,
             None,
             config.tui,
             config.locations,

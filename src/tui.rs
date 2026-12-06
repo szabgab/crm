@@ -19,8 +19,8 @@ use ratatui::{Frame, Terminal};
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
-    save_person, slugify_person_filename, Channel, Company, Event, LocationsConfig, PeopleConfig,
-    Person, Relationship, Status, Todo, TuiConfig,
+    save_person, slugify_person_filename, Channel, Company, Event, GoogleContact, LocationsConfig,
+    PeopleConfig, Person, Relationship, Status, Todo, TuiConfig,
 };
 
 pub use crate::tui_meetups::MeetupRow;
@@ -442,6 +442,7 @@ pub(crate) enum ListScreen {
     Companies,
     Events,
     People,
+    GoogleContacts,
 }
 
 impl ListScreen {
@@ -452,6 +453,7 @@ impl ListScreen {
             Self::Companies => "Companies",
             Self::Events => "Events",
             Self::People => "People",
+            Self::GoogleContacts => "Google Contacts",
         }
     }
 
@@ -462,6 +464,7 @@ impl ListScreen {
             Self::Companies => 'c',
             Self::Events => 'e',
             Self::People => 'p',
+            Self::GoogleContacts => 'g',
         }
     }
 }
@@ -472,6 +475,7 @@ const LIST_CYCLE: &[ListScreen] = &[
     ListScreen::Companies,
     ListScreen::Events,
     ListScreen::People,
+    ListScreen::GoogleContacts,
 ];
 
 #[derive(Debug, Clone)]
@@ -480,6 +484,7 @@ pub enum Screen {
     MeetupsList,
     CompaniesList,
     PeopleList,
+    GoogleContactsList,
     PersonDetail(Box<DetailState>),
     NewPerson(Box<DetailState>),
     CompanyDetail(Box<crate::tui_company::CompanyDetailState>),
@@ -498,6 +503,7 @@ impl Screen {
             Self::CompaniesList => Some(ListScreen::Companies),
             Self::EventsList => Some(ListScreen::Events),
             Self::PeopleList => Some(ListScreen::People),
+            Self::GoogleContactsList => Some(ListScreen::GoogleContacts),
             _ => None,
         }
     }
@@ -509,6 +515,7 @@ impl Screen {
             ListScreen::Companies => Self::CompaniesList,
             ListScreen::Events => Self::EventsList,
             ListScreen::People => Self::PeopleList,
+            ListScreen::GoogleContacts => Self::GoogleContactsList,
         }
     }
 }
@@ -532,6 +539,10 @@ pub struct App {
     pub people_table_state: TableState,
     pub people_country_filter: String,
     pub people_filter_active: bool,
+    pub google_contacts: Vec<GoogleContact>,
+    pub google_contacts_table_state: TableState,
+    pub google_contacts_filter: String,
+    pub google_contacts_filter_active: bool,
     pub events: Vec<crate::events::OrganizedEvent>,
     pub event_tasks_config: crate::events::EventTasksConfig,
     pub events_table_state: TableState,
@@ -602,6 +613,10 @@ impl App {
             people_table_state: TableState::default(),
             people_country_filter: String::new(),
             people_filter_active: false,
+            google_contacts: Vec::new(),
+            google_contacts_table_state: TableState::default(),
+            google_contacts_filter: String::new(),
+            google_contacts_filter_active: false,
             events: Vec::new(),
             event_tasks_config: crate::events::EventTasksConfig::default(),
             events_table_state: TableState::default(),
@@ -645,6 +660,12 @@ impl App {
         self
     }
 
+    pub fn with_google_contacts(mut self, google_contacts: Vec<GoogleContact>) -> Self {
+        self.google_contacts = google_contacts;
+        crate::tui_google::normalize_google_contacts_selection(&mut self);
+        self
+    }
+
     pub fn meetup_rows(&self) -> Vec<MeetupRow> {
         crate::tui_meetups::meetup_rows(self)
     }
@@ -668,6 +689,9 @@ impl App {
             ListScreen::Companies => crate::tui_companies::normalize_companies_selection(self),
             ListScreen::Events => crate::tui_events::normalize_events_selection(self),
             ListScreen::People => crate::tui_people::normalize_people_selection(self),
+            ListScreen::GoogleContacts => {
+                crate::tui_google::normalize_google_contacts_selection(self)
+            }
         }
     }
 
@@ -707,6 +731,7 @@ impl App {
             Screen::TodoList => self.search_active,
             Screen::CompaniesList => self.companies_filter_active,
             Screen::PeopleList => self.people_filter_active,
+            Screen::GoogleContactsList => self.google_contacts_filter_active,
             Screen::MeetupsList | Screen::EventsList => false,
             Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
             Screen::CompanyDetail(_) | Screen::NewCompany(_) => {
@@ -789,6 +814,9 @@ impl App {
             Screen::MeetupsList => crate::tui_meetups::handle_meetups_list_key(self, key),
             Screen::CompaniesList => crate::tui_companies::handle_companies_list_key(self, key),
             Screen::PeopleList => crate::tui_people::handle_people_list_key(self, key),
+            Screen::GoogleContactsList => {
+                crate::tui_google::handle_google_contacts_list_key(self, key)
+            }
             Screen::PersonDetail(_) | Screen::NewPerson(_) => {
                 crate::tui_person::handle_detail_key(self, key)
             }
@@ -1475,6 +1503,7 @@ impl App {
             Screen::MeetupsList => crate::tui_meetups::draw_meetups_list(self, frame),
             Screen::CompaniesList => crate::tui_companies::draw_companies_list(self, frame),
             Screen::PeopleList => crate::tui_people::draw_people_list(self, frame),
+            Screen::GoogleContactsList => crate::tui_google::draw_google_contacts_list(self, frame),
             Screen::PersonDetail(st) => {
                 crate::tui_person::draw_detail_view(self, frame, &st, false)
             }
@@ -1830,6 +1859,9 @@ impl App {
             .unwrap(),
             Screen::PeopleList => {
                 crate::tui_people::help_entries(self.tui_config.effective_page_size())
+            }
+            Screen::GoogleContactsList => {
+                crate::tui_google::help_entries(self.tui_config.effective_page_size())
             }
             Screen::EventsList | Screen::EventDetail(_) | Screen::NewEvent(_) => {
                 crate::tui_events::help_entries(&self.screen, self.tui_config.effective_page_size())
@@ -2757,10 +2789,12 @@ fn cycle_channel(current: Option<Channel>, delta: isize) -> Option<Channel> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn run_tui(
     cm_path: &str,
     people: Vec<Person>,
     companies: Vec<Company>,
+    google_contacts: Vec<GoogleContact>,
     todo_days: Option<u8>,
     tui_config: TuiConfig,
     locations: LocationsConfig,
@@ -2783,7 +2817,8 @@ pub fn run_tui(
         locations,
         people_config,
     )
-    .with_events(events, event_tasks);
+    .with_events(events, event_tasks)
+    .with_google_contacts(google_contacts);
     let result = run_event_loop(&mut terminal, &mut app);
 
     disable_raw_mode()?;

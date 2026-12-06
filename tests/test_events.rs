@@ -171,7 +171,7 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
     let mut app = App::with_today(&tmp, people, None, today).with_events(vec![], cfg);
 
-    // Tab cycles TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> TodoList
+    // Tab cycles TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> GoogleContactsList -> TodoList
     assert!(matches!(app.screen, Screen::TodoList));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::MeetupsList));
@@ -182,9 +182,13 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::PeopleList));
     app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::GoogleContactsList));
+    app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::TodoList));
 
-    // Shift+Tab cycles backward TodoList -> PeopleList -> EventsList -> CompaniesList -> MeetupsList -> TodoList
+    // Shift+Tab cycles backward TodoList -> GoogleContactsList -> PeopleList -> EventsList -> CompaniesList -> MeetupsList -> TodoList
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::GoogleContactsList));
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::PeopleList));
     app.handle_key_event(key(KeyCode::BackTab));
@@ -427,7 +431,8 @@ fn test_tui_events_coverage_modals_edit_and_help() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
     let mut app = App::with_today(&tmp, people, None, today).with_events(vec![ev1, ev2], cfg);
 
-    // Switch to EventsList via Shift+Tab twice (Todo -> People -> Events)
+    // Switch to EventsList via Shift+Tab three times (Todo -> GoogleContacts -> People -> Events)
+    app.handle_key_event(key(KeyCode::BackTab));
     app.handle_key_event(key(KeyCode::BackTab));
     app.handle_key_event(key(KeyCode::BackTab));
     assert!(matches!(app.screen, Screen::EventsList));

@@ -73,11 +73,21 @@ See `spec/tui-todo.md` for the full specification of `TodoListView` (data, filte
 
 See `spec/tui-meetups.md` for the full specification of `MeetupsListView` (implemented in `src/tui-meetups.rs`).
 
+## 4c. Google Contacts List View (`GoogleContactsListView`)
+
+See `spec/tui-google.md` for the full specification of `GoogleContactsListView` (implemented in `src/tui-google.rs`).
+
 ### List View Switcher (`Ctrl+G`)
-- Pressing `Ctrl+G` on any list view (`TodoListView`, `MeetupsListView`, `CompaniesListView`, `EventsListView`, `PeopleListView`) opens a centered **Go to View** popup listing all list views with hotkeys (`[t] TODOs`, `[m] Meetups`, `[c] Companies`, `[e] Events`, `[p] People`).
+- Pressing `Ctrl+G` on any list view (`TodoListView`, `MeetupsListView`, `CompaniesListView`, `EventsListView`, `PeopleListView`, `GoogleContactsListView`) opens a centered **Go to View** popup listing all list views with hotkeys:
+  - `[t] TODOs`
+  - `[m] Meetups`
+  - `[c] Companies`
+  - `[e] Events`
+  - `[p] People`
+  - `[g] Google Contacts`
 - `Up` / `Down`: Move selection in the popup list.
 - `Enter`: Switch to the selected list view and close the popup.
-- `t` / `m` / `c` / `e` / `p`: Immediately switch to the corresponding list view and close the popup.
+- `t` / `m` / `c` / `e` / `p` / `g`: Immediately switch to the corresponding list view and close the popup.
 - `Esc`: Close the popup without switching views.
 
 ---

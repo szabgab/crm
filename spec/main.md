@@ -17,9 +17,8 @@ Configuration is split into two TOML files:
 
 ### Root Configuration (`~/.crm.toml` / `RootConfig`)
 
-| Field | Type | Required | Default | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `cm` | `String` | Yes | — | Path to the base directory holding the CRM data subdirectories (`people/`, `companies/`, `events/`) and `<cm>/config.toml`, `<cm>/events.toml`. |
+- `cm` (`String`, required): Path to the base directory holding the CRM data subdirectories (`people/`, `companies/`, `events/`) and `<cm>/config.toml`, `<cm>/events.toml`.
+- `google_contacts` (`Option<String>`, optional): Path to a read-only Google Contacts CSV export file used to populate the TUI Google Contacts listing view.
 
 ### Data Directory Configuration (`<cm>/config.toml` / `Config`)
 

@@ -13,3 +13,6 @@
 #   <cm>/companies/*.yaml
 #   <cm>/events/*.yaml
 cm = "/path/to/your/cm"
+
+# Optional: Path to a read-only Google Contacts CSV export file.
+# google_contacts = "/path/to/contacts.csv"

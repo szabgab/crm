@@ -1025,3 +1025,53 @@ fn test_lib_error_branches() {
 
     let _ = std::fs::remove_dir_all(&cm_dir);
 }
+
+#[test]
+fn test_root_config_and_read_google_contacts() {
+    let without_google: crm::RootConfig = toml::from_str("cm = \"/tmp/cm\"\n").unwrap();
+    assert_eq!(without_google.cm, "/tmp/cm");
+    assert_eq!(without_google.google_contacts, None);
+
+    let with_google: crm::RootConfig =
+        toml::from_str("cm = \"/tmp/cm\"\ngoogle_contacts = \"/tmp/contacts.csv\"\n").unwrap();
+    assert_eq!(
+        with_google.google_contacts.as_deref(),
+        Some("/tmp/contacts.csv")
+    );
+
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_google_{unique}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let csv_path = dir.join("contacts.csv");
+    let header = "First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonetic Last Name,Name Prefix,Name Suffix,Nickname,File As,Organization Name,Organization Title,Organization Department,Birthday,Notes,Photo,Labels,E-mail 1 - Label,E-mail 1 - Value,E-mail 2 - Label,E-mail 2 - Value,E-mail 3 - Label,E-mail 3 - Value,E-mail 4 - Label,E-mail 4 - Value,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value,Phone 3 - Label,Phone 3 - Value,Phone 4 - Label,Phone 4 - Value,Phone 5 - Label,Phone 5 - Value,Address 1 - Label,Address 1 - Formatted,Address 1 - Street,Address 1 - City,Address 1 - PO Box,Address 1 - Region,Address 1 - Postal Code,Address 1 - Country,Address 1 - Extended Address,Address 2 - Label,Address 2 - Formatted,Address 2 - Street,Address 2 - City,Address 2 - PO Box,Address 2 - Region,Address 2 - Postal Code,Address 2 - Country,Address 2 - Extended Address,Relation 1 - Label,Relation 1 - Value,Website 1 - Label,Website 1 - Value,Event 1 - Label,Event 1 - Value,Custom Field 1 - Label,Custom Field 1 - Value";
+    let pad = ",".repeat(58);
+    let csv_content = format!("{header}\nAlice,Marie,Smith{pad}\nBob,,Jones{pad}\n",);
+    std::fs::write(&csv_path, &csv_content).unwrap();
+
+    let contacts = crm::read_google_contacts(csv_path.to_str().unwrap()).unwrap();
+    assert_eq!(
+        contacts,
+        vec![
+            crm::GoogleContact {
+                first_name: "Alice".to_string(),
+                middle_name: "Marie".to_string(),
+                last_name: "Smith".to_string(),
+            },
+            crm::GoogleContact {
+                first_name: "Bob".to_string(),
+                middle_name: String::new(),
+                last_name: "Jones".to_string(),
+            },
+        ]
+    );
+    // Verify file is never modified
+    assert_eq!(std::fs::read_to_string(&csv_path).unwrap(), csv_content);
+
+    // Missing file returns Err
+    assert!(crm::read_google_contacts(dir.join("missing.csv").to_str().unwrap()).is_err());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
