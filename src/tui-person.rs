@@ -1021,6 +1021,26 @@ fn build_detail_list_item(
                 .collect();
             ListItem::new(lines)
         }
+        DetailItem::Comment => {
+            let prefix = "Comment       : ";
+            let prefix_len = prefix.chars().count();
+            let comment = p.comment.as_deref().unwrap_or("");
+            if comment.is_empty() {
+                return ListItem::new(prefix.to_string());
+            }
+            let avail = inner_width.saturating_sub(prefix_len).max(1);
+            let wrapped = wrap_text_lines(comment, avail);
+            let indent = " ".repeat(prefix_len);
+            let lines: Vec<Line<'static>> = wrapped
+                .into_iter()
+                .enumerate()
+                .map(|(i, line)| {
+                    let pfx = if i == 0 { prefix } else { indent.as_str() };
+                    Line::from(format!("{pfx}{line}"))
+                })
+                .collect();
+            ListItem::new(lines)
+        }
         _ => ListItem::new(format_detail_item(st, item, companies)),
     }
 }

@@ -120,7 +120,7 @@ The full-screen view is divided into navigable sections:
      - `technologies` (from `[people].technologies`)
      - `relationships`
      - `languages` (from `[people].languages`)
-   - **Comment**: `comment` (free-form text).
+   - **Comment**: `comment` (free-form text; multi-line or wrapped lines indent to align with the start of the comment text on the first line).
 3. **TODOs & Events Section (`person.todo` and `person.events`)**:
    - Combined chronological list of all `Todo` and `Event` entries (`date`, `how`, `text`), sorted together **oldest first** by `date`.
    - Entries are prefixed with `[TODO] ` or `[EVENT]` using the same tag width so the date and subsequent values align vertically.

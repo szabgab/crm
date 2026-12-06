@@ -2875,6 +2875,9 @@ fn test_tui_comment_multiline_textarea() {
         let comment = st.draft.comment.as_deref().unwrap_or("");
         assert!(comment.contains("(edited)\nSecond line"));
     }
+    let detail_rendered = render_to_string(&mut app);
+    assert!(detail_rendered.contains("Comment       : "));
+    assert!(detail_rendered.contains(&format!("{}Second line", " ".repeat(16))));
 
     // Leave PersonDetail to persist changes to disk (Esc -> 's' Save before closing)
     app.handle_key_event(key(KeyCode::Esc));
