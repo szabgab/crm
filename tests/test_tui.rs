@@ -4232,7 +4232,8 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::Up)); // Event(0) (older than postponed Todo)
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char(' '))); // Done -> Todo (starts on Status)
+    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Status
+    app.handle_key_event(key(KeyCode::Char(' '))); // Done -> Todo
     app.handle_key_event(ctrl_key('s'));
 
     // Save PersonDetail and return to TodoList, then NewPerson -> duplicate filename -> DiscardNewPerson ('f')
@@ -4294,9 +4295,18 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Char('f')));
 
     // NewPerson -> PersonAlreadyExists from disk (unloaded valid & corrupt files)
-    let mut disk_person = make_person(&tmp, "disk-only.yaml", "Disk Only", vec![], vec![]);
+    let mut disk_person = make_person(
+        &tmp,
+        "disk-only.yaml",
+        "Disk Only",
+        vec![Event {
+            date: "2026.11.01".to_string(),
+            how: Channel::Email,
+            text: "x".repeat(120), // triggers char-wrap in wrap_text_lines
+        }],
+        vec![],
+    );
     disk_person.facebook = Some("https://www.facebook.com/diskonly".to_string());
-    disk_person.comment = Some("x".repeat(120)); // triggers char-wrap in wrap_text_lines
     save_person(
         &disk_person,
         today,
@@ -4315,8 +4325,8 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     assert!(matches!(app.screen, Screen::PersonDetail(_)));
     let detail_wrap = render_to_string(&mut app);
     assert!(detail_wrap.contains("Facebook"));
-    // Edit Facebook field (idx 12: Name, Birthday, Title, City, State, Country, Company, Home, LinkedIn, GitHub, GitLab, Crates, Facebook)
-    for _ in 0..12 {
+    // Edit Facebook field (idx 13: Name, Birthday, Title, Company, Status, City, State, Country, Home, Linkedin, GitHub, GitLab, Crates, Facebook)
+    for _ in 0..13 {
         app.handle_key_event(key(KeyCode::Down));
     }
     app.handle_key_event(key(KeyCode::Enter));
@@ -4409,8 +4419,14 @@ technologies = ["Rust", "Python"]
     assert!(help_list.contains("Config List Editor"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Filter mode in ConfigListEditor: '/', type, Backspace, Up/Down/PageUp/PageDown/Home/End, Enter, Esc
+    // Filter mode in ConfigListEditor: '/', type unmatched to render empty, Backspace, Up/Down/PageUp/PageDown/Home/End, Enter, Esc
     app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "zzzz");
+    let empty_filter_view = render_to_string(&mut app);
+    assert!(empty_filter_view.contains("zzzz"));
+    for _ in 0..4 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
     type_str(&mut app, "cal");
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Up));
