@@ -2910,6 +2910,7 @@ fn test_tui_comment_multiline_textarea() {
             panic!("Expected MultiLineText modal");
         }
     }
+    assert_eq!(app.clipboard, "line");
     app.handle_key_event(key(KeyCode::Up));
     app.handle_key_event(key(KeyCode::End));
     type_str(&mut app, " (edited)");
@@ -2924,6 +2925,19 @@ fn test_tui_comment_multiline_textarea() {
     let detail_rendered = render_to_string(&mut app);
     assert!(detail_rendered.contains("Comment       : "));
     assert!(detail_rendered.contains(&format!("{}Second line", " ".repeat(16))));
+
+    // Open an Event's ItemEditor TextArea and paste ("Ctrl+Y") the text copied from Comment
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Event(0));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::End));
+    type_str(&mut app, " ");
+    app.handle_key_event(ctrl_key('y'));
+    app.handle_key_event(ctrl_key('s'));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert!(st.draft.events[0].text.ends_with(" line"));
+    }
 
     // Leave PersonDetail to persist changes to disk (Esc -> 's' Save before closing)
     app.handle_key_event(key(KeyCode::Esc));

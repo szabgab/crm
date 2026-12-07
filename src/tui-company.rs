@@ -8,7 +8,9 @@ use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragra
 use ratatui::Frame;
 use tui_textarea::{CursorMove, TextArea};
 
-use crate::tui::{centered_rect, insert_cursor_marker, App, EditModal, Screen};
+use crate::tui::{
+    centered_rect, insert_cursor_marker, textarea_input_with_clipboard, App, EditModal, Screen,
+};
 use crate::tui_person::wrap_text_lines;
 use crate::{
     save_company, slugify_company_filename, validate_company, validate_company_filename, Company,
@@ -681,7 +683,7 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                     st.modal = None;
                 }
                 _ => {
-                    textarea.input(key);
+                    textarea_input_with_clipboard(textarea, key, &mut app.clipboard);
                 }
             },
             CompanyModal::MeetupEditor {
@@ -769,7 +771,7 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
                     MeetupField::Date => handle_text_edit_key(date, date_cursor, key),
                     MeetupField::Group => handle_text_edit_key(group, group_cursor, key),
                     MeetupField::Comments => {
-                        comments.input(key);
+                        textarea_input_with_clipboard(comments, key, &mut app.clipboard);
                     }
                 },
             },

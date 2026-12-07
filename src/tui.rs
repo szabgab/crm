@@ -554,6 +554,7 @@ pub struct App {
     pub postpone_modal: Option<PostponeState>,
     pub delete_person_modal: Option<DeletePersonState>,
     pub view_jump_modal: Option<usize>,
+    pub clipboard: String,
     pub should_quit: bool,
 }
 
@@ -628,6 +629,7 @@ impl App {
             postpone_modal: None,
             delete_person_modal: None,
             view_jump_modal: None,
+            clipboard: String::new(),
             should_quit: false,
         };
         app.normalize_table_selection();
@@ -966,7 +968,7 @@ impl App {
                             }
                         }
                         _ => {
-                            textarea.input(key);
+                            textarea_input_with_clipboard(textarea, key, &mut self.clipboard);
                         }
                     },
                     EditModal::SingleEnum {
@@ -1204,7 +1206,7 @@ impl App {
                             }
                         }
                         _ if *field == ItemField::Text => {
-                            text_area.input(key);
+                            textarea_input_with_clipboard(text_area, key, &mut self.clipboard);
                         }
                         KeyCode::Left
                         | KeyCode::Right
@@ -2810,6 +2812,21 @@ fn apply_item_editor(
             });
         }
         _ => {}
+    }
+}
+
+pub(crate) fn textarea_input_with_clipboard(
+    ta: &mut TextArea<'static>,
+    key: KeyEvent,
+    clipboard: &mut String,
+) {
+    if !clipboard.is_empty() && ta.yank_text() != *clipboard {
+        ta.set_yank_text(clipboard.clone());
+    }
+    ta.input(key);
+    let yanked = ta.yank_text();
+    if yanked != *clipboard {
+        *clipboard = yanked;
     }
 }
 
