@@ -15,7 +15,7 @@ use crate::tui::{
 };
 use crate::{
     find_company, save_person, validate_person, validate_person_filename, Company, Event, Person,
-    Status, Todo,
+    Todo,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,7 +110,7 @@ impl DetailState {
             facebook: None,
             technologies: vec![],
             relationships: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             languages: vec![],
             todo: vec![],
             events: vec![],
@@ -588,9 +588,11 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                 filename_snapshot,
             ),
             DetailItem::Status => {
-                let selected = Status::ALL
+                let selected = app
+                    .people_config
+                    .statuses
                     .iter()
-                    .position(|s| *s == st.draft.status)
+                    .position(|s| s == &st.draft.status)
                     .unwrap_or(0);
                 EditModal::single_enum(
                     "Status (required)",
@@ -1066,7 +1068,7 @@ fn format_detail_item(st: &DetailState, item: DetailItem, companies: &[Company])
                 .unwrap_or_default();
             format!("Company       : {display}")
         }
-        DetailItem::Status => format!("Status*       : {}", p.status.as_str()),
+        DetailItem::Status => format!("Status*       : {}", p.status),
         DetailItem::City => format!("City          : {}", p.city.as_deref().unwrap_or("")),
         DetailItem::State => format!("State         : {}", p.state.as_deref().unwrap_or("")),
         DetailItem::Country => format!(

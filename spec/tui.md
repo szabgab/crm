@@ -105,7 +105,7 @@ The full-screen view is divided into navigable sections:
      - `birthday` (`YYYY-MM-DD` or `MM-DD`)
      - `title`
      - `company` (when mapped to a company file that has a non-empty `url`, displays `<name> (<url>)`)
-     - `status` (required, Enum)
+     - `status` (required, from `[people].statuses`)
      - `city` (from `[locations].cities`)
      - `state` (from `[locations].states`)
      - `country` (required, from `[locations].countries`)
@@ -205,7 +205,7 @@ Implemented in `src/tui-person.rs`. Pressing `Ctrl+A` in `TodoListView` opens a 
 | `filename` (stem) | Auto-derived from `name` | Must match `^[a-z-]+\.yaml$`, cannot be `skeleton.yaml`, and must not already exist in `<cm>/people/`. |
 | `country` | `None` | **Required** (`Some(Country)` must be selected). |
 | `linkedin` | `None` | Optional. |
-| `status` | `Status::Active` | **Required** (defaults to `Active`). |
+| `status` | `"Active"` | **Required** (defaults to `"Active"`). |
 | Optional fields | `None` / `[]` | Editable using the same widgets as `PersonDetailView`. |
 
 ### Filename Auto-Generation Rule
@@ -235,7 +235,7 @@ Implemented in `src/tui-person.rs`. Pressing `Ctrl+A` in `TodoListView` opens a 
 To ensure files created or modified by the TUI remain 100% compatible with `read_people` and `#[serde(deny_unknown_fields)]`:
 
 1. **`Serialize` Derive**:
-   - `serde::Serialize` is derived on `Status`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, `languages`, `technologies`, `relationships`, and `how` entries are serialized directly as strings).
+   - `serde::Serialize` is derived on `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, `languages`, `technologies`, `relationships`, `status`, and `how` entries are serialized directly as strings).
 2. **Exclude Runtime-Only `filename`**:
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
 3. **Include Empty & Optional Fields**:

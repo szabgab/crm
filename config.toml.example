@@ -227,3 +227,12 @@ channels = [
     "Zoom",
     "WhatsApp",
 ]
+
+# Allowed contact status values for `Person::status`.
+statuses = [
+    "Active",
+    "Bad",
+    "Dormant",
+    "Scheduled",
+    "Waiting",
+]

@@ -1,7 +1,7 @@
 use crm::{
     read_companies, read_people, validate_person_birthday, validate_person_channels,
     validate_person_languages, validate_person_locations, validate_person_relationships,
-    validate_person_technologies, LocationsConfig, PeopleConfig, Person, Status,
+    validate_person_statuses, validate_person_technologies, LocationsConfig, PeopleConfig, Person,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
@@ -15,6 +15,7 @@ languages = ["English", "Hebrew", "Hungarian", "Spanish"]
 technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
 relationships = ["Client", "Family", "Friend", "Hosting", "Organizer", "Speaker", "Sponsor", "Student"]
 channels = ["Conference", "Course", "Email", "Facebook", "LinkedIn", "Meeting", "Meetup", "Other", "Phone", "Teams", "Telegram", "Twitter", "Zoom", "WhatsApp"]
+statuses = ["Active", "Bad", "Dormant", "Scheduled", "Waiting"]
 "#;
 
 #[test]
@@ -59,7 +60,7 @@ fn test_read_valid_people() {
         alice_rels,
         &vec!["Client".to_string(), "Speaker".to_string()]
     );
-    assert!(matches!(alice.status, Status::Active));
+    assert_eq!(alice.status, "Active");
     assert_eq!(alice.languages, vec!["English", "Spanish"]);
     assert_eq!(alice.todo.len(), 2);
     assert_eq!(alice.todo[0].date, "2026.11.10");
@@ -101,7 +102,7 @@ fn test_read_valid_people() {
     assert!(bob.crates.is_none());
     assert_eq!(bob.technologies, vec!["Golang"]);
     assert!(bob.relationships.is_none());
-    assert!(matches!(bob.status, Status::Dormant));
+    assert_eq!(bob.status, "Dormant");
     assert!(bob.languages.is_empty());
     assert!(bob.todo.is_empty());
     assert!(bob.events.is_empty());
@@ -115,7 +116,7 @@ fn test_read_valid_people() {
     assert_eq!(charlie.name, "Charlie Brown");
     assert_eq!(charlie.city.as_deref(), Some("Tel Aviv"));
     assert_eq!(charlie.country.as_deref(), Some("Israel"));
-    assert!(matches!(charlie.status, Status::Scheduled));
+    assert_eq!(charlie.status, "Scheduled");
     assert_eq!(charlie.languages.len(), 3);
     assert_eq!(charlie.todo.len(), 1);
     assert_eq!(charlie.todo[0].how, "LinkedIn");
@@ -220,6 +221,7 @@ fn test_error_person_invalid_enum_variant() {
         technologies: vec!["Rust".to_string(), "Python".to_string()],
         relationships: vec![],
         channels: vec![],
+        statuses: vec![],
     };
     let err = validate_person_technologies(&people[0], &people_config)
         .expect_err("Should fail on technology not listed in [people].technologies");
@@ -585,6 +587,7 @@ fn test_validate_person_languages_against_config() {
         technologies: vec![],
         relationships: vec![],
         channels: vec![],
+        statuses: vec![],
     };
 
     for person in &people {
@@ -615,6 +618,7 @@ fn test_validate_person_technologies_against_config() {
         ],
         relationships: vec![],
         channels: vec![],
+        statuses: vec![],
     };
 
     for person in &people {
@@ -645,6 +649,7 @@ fn test_validate_person_relationships_against_config() {
             "Student".to_string(),
         ],
         channels: vec![],
+        statuses: vec![],
     };
 
     for person in &people {
@@ -672,6 +677,7 @@ fn test_validate_person_channels_against_config() {
             "Meetup".to_string(),
             "Zoom".to_string(),
         ],
+        statuses: vec![],
     };
 
     for person in &people {
@@ -683,6 +689,34 @@ fn test_validate_person_channels_against_config() {
     bad_chan.todo[0].how = "CarrierPigeon".to_string();
     let err = validate_person_channels(&bad_chan, &people_config).unwrap_err();
     assert!(err.to_string().contains("Invalid channel 'CarrierPigeon'"));
+}
+
+#[test]
+fn test_validate_person_statuses_against_config() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let people_config = PeopleConfig {
+        languages: vec![],
+        technologies: vec![],
+        relationships: vec![],
+        channels: vec![],
+        statuses: vec![
+            "Active".to_string(),
+            "Bad".to_string(),
+            "Dormant".to_string(),
+            "Scheduled".to_string(),
+            "Waiting".to_string(),
+        ],
+    };
+
+    for person in &people {
+        validate_person_statuses(person, &people_config).expect("valid statuses");
+    }
+
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+    let mut bad_status = alice.clone();
+    bad_status.status = "Retired".to_string();
+    let err = validate_person_statuses(&bad_status, &people_config).unwrap_err();
+    assert!(err.to_string().contains("Invalid status 'Retired'"));
 }
 
 #[test]
@@ -713,17 +747,13 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
             .expect("valid fixture should pass skeleton config relationships");
         validate_person_channels(person, &config.people)
             .expect("valid fixture should pass skeleton config channels");
+        validate_person_statuses(person, &config.people)
+            .expect("valid fixture should pass skeleton config statuses");
     }
 }
 
 #[test]
 fn test_enum_as_str_and_validation_errors() {
-    let status_strs: Vec<&str> = Status::ALL.iter().map(|s| s.as_str()).collect();
-    assert_eq!(
-        status_strs,
-        vec!["Active", "Bad", "Dormant", "Scheduled", "Waiting"]
-    );
-
     let people = read_people("tests/data/valid").expect("read valid people");
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let config: crm::Config =
@@ -821,7 +851,7 @@ fn test_validate_person_birthday() {
         facebook: None,
         technologies: vec![],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec![],
         todo: vec![],
         events: vec![],
@@ -1001,7 +1031,7 @@ fn test_cli_show_meetups_and_todo_with_birthdays() {
         facebook: None,
         technologies: vec![],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec!["English".to_string()],
         todo: vec![
             crm::Todo {

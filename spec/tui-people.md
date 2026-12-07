@@ -16,7 +16,7 @@
   - `Name`: `person.name`
   - `Company`: resolved `Company::name` prefixed with `🏢 ` when `person.company` matches a loaded company filename, or the raw `person.company` string (or `-` if unset)
   - `Country`: `person.country` (or `-` if unset)
-  - `Status`: `person.status` (`Active`, `Bad`, `Dormant`, `Scheduled`, or `Waiting`)
+  - `Status`: `person.status` (configured under `[people].statuses`)
   - `How`:
     - The `how` field of the person's next `Todo` item (earliest `date`),
     - Or, if the person has no `Todo` items, the `how` field of the person's last `Event` item (latest `date`),

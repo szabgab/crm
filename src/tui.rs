@@ -20,7 +20,7 @@ use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
     save_person, slugify_person_filename, Company, Event, GoogleContact, LocationsConfig,
-    PeopleConfig, Person, Status, Todo, TuiConfig,
+    PeopleConfig, Person, Todo, TuiConfig,
 };
 
 pub use crate::tui_meetups::MeetupRow;
@@ -982,6 +982,7 @@ impl App {
                             *allow_none,
                             filter,
                             &self.locations,
+                            &self.people_config,
                         );
                         match key.code {
                             KeyCode::Up => {
@@ -1007,6 +1008,7 @@ impl App {
                                         *target,
                                         *opt_idx,
                                         &self.locations,
+                                        &self.people_config,
                                     );
                                     action = ModalAction::Commit;
                                 }
@@ -2021,7 +2023,13 @@ pub(crate) fn draw_edit_modal(
             allow_none,
             ..
         } => {
-            let options = filtered_single_enum_options(*target, *allow_none, filter, locations);
+            let options = filtered_single_enum_options(
+                *target,
+                *allow_none,
+                filter,
+                locations,
+                people_config,
+            );
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([Constraint::Length(3), Constraint::Min(3)])
@@ -2621,13 +2629,14 @@ fn filtered_single_enum_options(
     allow_none: bool,
     filter: &str,
     locations: &LocationsConfig,
+    people_config: &PeopleConfig,
 ) -> Vec<(Option<usize>, String)> {
     let mut out = Vec::new();
     if allow_none && (filter.is_empty() || search_matches("<none>", filter)) {
         out.push((None, "<None>".to_string()));
     }
     let items: Vec<&str> = match target {
-        SingleEnumTarget::Status => Status::ALL.iter().map(Status::as_str).collect(),
+        SingleEnumTarget::Status => people_config.statuses.iter().map(String::as_str).collect(),
         SingleEnumTarget::City => locations.cities.iter().map(String::as_str).collect(),
         SingleEnumTarget::State => locations.states.iter().map(String::as_str).collect(),
         SingleEnumTarget::Country => locations.countries.iter().map(String::as_str).collect(),
@@ -2645,11 +2654,12 @@ fn apply_single_enum_target(
     target: SingleEnumTarget,
     selected_idx: Option<usize>,
     locations: &LocationsConfig,
+    people_config: &PeopleConfig,
 ) {
     match target {
         SingleEnumTarget::Status => {
-            if let Some(i) = selected_idx {
-                person.status = Status::ALL[i];
+            if let Some(s) = selected_idx.and_then(|i| people_config.statuses.get(i).cloned()) {
+                person.status = s;
             }
         }
         SingleEnumTarget::City => {

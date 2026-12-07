@@ -20,6 +20,7 @@ pub enum ConfigField {
     Technologies,
     Relationships,
     Channels,
+    Statuses,
 }
 
 impl ConfigField {
@@ -32,6 +33,7 @@ impl ConfigField {
         Self::Technologies,
         Self::Relationships,
         Self::Channels,
+        Self::Statuses,
     ];
 }
 
@@ -44,6 +46,7 @@ pub enum ConfigListField {
     Technologies,
     Relationships,
     Channels,
+    Statuses,
 }
 
 impl ConfigListField {
@@ -56,6 +59,7 @@ impl ConfigListField {
             Self::Technologies => "people.technologies",
             Self::Relationships => "people.relationships",
             Self::Channels => "people.channels",
+            Self::Statuses => "people.statuses",
         }
     }
 
@@ -68,6 +72,7 @@ impl ConfigListField {
             Self::Technologies => &cfg.people.technologies,
             Self::Relationships => &cfg.people.relationships,
             Self::Channels => &cfg.people.channels,
+            Self::Statuses => &cfg.people.statuses,
         }
     }
 
@@ -80,6 +85,7 @@ impl ConfigListField {
             Self::Technologies => &mut cfg.people.technologies,
             Self::Relationships => &mut cfg.people.relationships,
             Self::Channels => &mut cfg.people.channels,
+            Self::Statuses => &mut cfg.people.statuses,
         }
     }
 }
@@ -342,6 +348,7 @@ fn count_people_using(
                         .iter()
                         .any(|e| apply_renames_to_value(renames, field, &e.how) == value)
             }
+            ConfigListField::Statuses => apply_renames_to_value(renames, field, &p.status) == value,
         })
         .count()
 }
@@ -408,6 +415,11 @@ fn apply_renames_to_person(
             ev.how = updated;
             changed = true;
         }
+    }
+    let updated_status = apply_renames_to_value(renames, ConfigListField::Statuses, &person.status);
+    if updated_status != person.status {
+        person.status = updated_status;
+        changed = true;
     }
     changed
 }
@@ -580,6 +592,11 @@ pub fn handle_config_key(app: &mut App, key: KeyEvent) {
                     }
                     ConfigField::Channels => {
                         let mut ed = ConfigListEditorState::new(ConfigListField::Channels);
+                        ed.clamp(&st.draft);
+                        st.list_editor = Some(ed);
+                    }
+                    ConfigField::Statuses => {
+                        let mut ed = ConfigListEditorState::new(ConfigListField::Statuses);
                         ed.clamp(&st.draft);
                         st.list_editor = Some(ed);
                     }
@@ -1032,6 +1049,10 @@ fn draw_main_config_list(frame: &mut Frame, area: Rect, st: &ConfigState) {
                 ConfigField::Channels => format!(
                     "people.channels       : {}",
                     format_list_preview(&st.draft.people.channels)
+                ),
+                ConfigField::Statuses => format!(
+                    "people.statuses       : {}",
+                    format_list_preview(&st.draft.people.statuses)
                 ),
             };
             ListItem::new(line)

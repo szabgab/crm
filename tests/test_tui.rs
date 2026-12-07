@@ -12,7 +12,7 @@ use crm::tui::{App, DetailItem, Screen};
 use crm::{
     read_companies, read_people, save_person, slugify_company_filename, slugify_person_filename,
     validate_company_filename, validate_person, validate_person_filename, Config, Event,
-    LocationsConfig, PeopleConfig, Person, Status, Todo, TuiConfig,
+    LocationsConfig, PeopleConfig, Person, Todo, TuiConfig,
 };
 
 fn test_locations() -> LocationsConfig {
@@ -75,6 +75,13 @@ fn test_people_config() -> PeopleConfig {
             "Twitter".to_string(),
             "Zoom".to_string(),
             "WhatsApp".to_string(),
+        ],
+        statuses: vec![
+            "Active".to_string(),
+            "Bad".to_string(),
+            "Dormant".to_string(),
+            "Scheduled".to_string(),
+            "Waiting".to_string(),
         ],
     }
 }
@@ -182,7 +189,7 @@ fn test_save_and_reload_person_roundtrip() {
         facebook: Some("https://www.facebook.com/jane.doe".to_string()),
         technologies: vec!["Rust".to_string(), "Python".to_string()],
         relationships: Some(vec!["Client".to_string()]),
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec!["English".to_string()],
         todo: vec![Todo {
             date: "2026.11.20".to_string(),
@@ -599,7 +606,7 @@ fn test_tui_create_new_person_file() {
         dana.linkedin.as_deref(),
         Some("https://www.linkedin.com/in/danawhite")
     );
-    assert_eq!(dana.status, Status::Active);
+    assert_eq!(dana.status, "Active");
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -645,7 +652,7 @@ fn test_tui_list_page_up_and_page_down() {
         facebook: None,
         technologies: vec!["Rust".to_string()],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec![],
         todo: todos,
         events: vec![],
@@ -733,7 +740,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
         facebook: None,
         technologies: vec!["Rust".to_string()],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec![],
         todo: todos,
         events: vec![],
@@ -788,7 +795,7 @@ fn test_save_person_stores_empty_fields() {
             how: "Email".to_string(),
             text: "Met online".to_string(),
         }],
-        status: Status::Active,
+        status: "Active".to_string(),
         todo: vec![],
     };
 
@@ -971,7 +978,7 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
         languages: vec![],
         relationships: None,
         events: vec![],
-        status: Status::Active,
+        status: "Active".to_string(),
         todo: todos,
     };
 
@@ -1041,7 +1048,7 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
         languages: vec![],
         relationships: None,
         events: vec![],
-        status: Status::Active,
+        status: "Active".to_string(),
         todo: vec![
             Todo {
                 date: "2026.11.17".to_string(),
@@ -1206,7 +1213,7 @@ fn test_tui_lists_and_searches_people_without_todos() {
         languages: vec![],
         relationships: None,
         events: vec![],
-        status: Status::Active,
+        status: "Active".to_string(),
         todo: todos,
     };
 
@@ -2662,7 +2669,7 @@ fn test_tui_search_deunicode_ascii_letters() {
         facebook: None,
         technologies: vec![],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec![],
         todo: vec![Todo {
             date: "2026.11.20".to_string(),
@@ -2728,7 +2735,7 @@ fn test_tui_shows_birthdays_among_todo_items() {
             facebook: None,
             technologies: vec![],
             relationships: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             languages: vec![],
             todo: vec![Todo {
                 date: "2026.11.25".to_string(),
@@ -2758,7 +2765,7 @@ fn test_tui_shows_birthdays_among_todo_items() {
             facebook: None,
             technologies: vec![],
             relationships: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             languages: vec![],
             todo: vec![],
             events: vec![],
@@ -3001,7 +3008,7 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
             birthday: None,
             title: None,
             company: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             city: None,
             state: None,
             country: Some("USA".to_string()),
@@ -3040,7 +3047,7 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
             birthday: None,
             title: None,
             company: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             city: None,
             state: None,
             country: Some("USA".to_string()),
@@ -3079,7 +3086,7 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
             birthday: None,
             title: None,
             company: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             city: None,
             state: None,
             country: Some("USA".to_string()),
@@ -3131,7 +3138,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             birthday: Some("1990-05-14".to_string()),
             title: None,
             company: Some("Acme Corp".to_string()),
-            status: Status::Active,
+            status: "Active".to_string(),
             city: None,
             state: None,
             country: Some("Germany".to_string()),
@@ -3170,7 +3177,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             birthday: Some("03-21".to_string()),
             title: None,
             company: Some("Beta LLC".to_string()),
-            status: Status::Dormant,
+            status: "Dormant".to_string(),
             city: None,
             state: None,
             country: Some("France".to_string()),
@@ -3205,7 +3212,7 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             birthday: None,
             title: None,
             company: None,
-            status: Status::Active,
+            status: "Active".to_string(),
             city: None,
             state: None,
             country: Some("Germany".to_string()),
@@ -4126,7 +4133,7 @@ fn make_person(
         facebook: None,
         technologies: vec![],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec!["English".to_string()],
         todo,
         events,
@@ -4413,6 +4420,7 @@ cities = ["San Francisco", "Berlin"]
 [people]
 languages = ["English", "German"]
 technologies = ["Rust", "Python"]
+statuses = ["Active", "Dormant"]
 "#;
     fs::write(tmp.join("config.toml"), config_toml).unwrap();
     let cfg: Config = toml::from_str(config_toml).unwrap();

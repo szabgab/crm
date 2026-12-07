@@ -7,7 +7,7 @@ use crm::events::{
     validate_event_filename, validate_organized_event, EventTasksConfig, OrganizedEvent,
 };
 use crm::tui::{App, Screen};
-use crm::{Person, Status};
+use crm::Person;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
@@ -66,7 +66,7 @@ fn sample_person(name: &str) -> Person {
         facebook: None,
         technologies: vec![],
         relationships: None,
-        status: Status::Active,
+        status: "Active".to_string(),
         languages: vec![],
         todo: vec![],
         events: vec![],

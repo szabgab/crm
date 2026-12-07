@@ -68,7 +68,7 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
                 .as_deref()
                 .is_some_and(|c| is_company_mapped(c, &app.companies)),
             country: person.country.as_deref().unwrap_or("-").to_string(),
-            status: person.status.as_str().to_string(),
+            status: person.status.clone(),
             how: person_next_or_last_how(person),
             has_birthday: person
                 .birthday

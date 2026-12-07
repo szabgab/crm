@@ -48,6 +48,7 @@ Configuration is split into two TOML files:
 - `technologies` (`Vec<String>`, optional, default `[]`): Allowed technology names for `Person::technologies`.
 - `relationships` (`Vec<String>`, optional, default `[]`): Allowed relationship names for `Person::relationships`.
 - `channels` (`Vec<String>`, optional, default `[]`): Allowed channel names for `Todo::how` and `Event::how`.
+- `statuses` (`Vec<String>`, optional, default `[]`): Allowed status names for `Person::status`.
 
 Example `~/.crm.toml`:
 ```toml
@@ -112,7 +113,7 @@ Represents an individual contact in the CRM.
 | `facebook` | `String` | No | `None` | Optional Facebook URL matching `^https://www.facebook.com/[a-zA-Z0-9.]+$`. Omitted from YAML when `None`. |
 | `technologies` | `Vec<String>` | Yes | — | List of technologies associated with the person (validated against `[people].technologies`). |
 | `relationships` | `Vec<String>` | No | `None` | List of relationship types with the user (validated against `[people].relationships`). |
-| `status` | `Status` (Enum) | Yes | — | Current contact status. |
+| `status` | `String` | Yes | — | Current contact status (validated against `[people].statuses`). |
 | `languages` | `Vec<String>` | No | `[]` | Spoken/written languages (validated against `[people].languages`). |
 | `todo` | `Vec<Todo>` | No | `[]` | Scheduled follow-ups or tasks for this person. |
 | `events` | `Vec<Event>` | Yes | — | Log of past interactions/events with this person. |
@@ -152,18 +153,9 @@ Represents an organization or company in the CRM.
 
 ---
 
-## Enumerated Types
+## Configured Value Lists
 
-All enums are deserialized strictly from their variant names unless renamed via `#[serde(rename = "...")]`.
-
-- **`Status`**:
-  - `Active`
-  - `Bad`
-  - `Dormant`
-  - `Scheduled`
-  - `Waiting`
-
-*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages`, `technologies`, `relationships`, and `channels` values are configured under `[people]` in `<cm>/config.toml`.)*
+Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages`, `technologies`, `relationships`, `channels`, and `statuses` values are configured under `[people]` in `<cm>/config.toml`.
 
 ---
 
