@@ -26,7 +26,7 @@
 
 ## 3. Main `ConfigView` Screen
 
-- Displays the 7 configurable fields as a selectable list:
+- Displays the 8 configurable fields as a selectable list:
   - `tui.page_size`: integer `usize >= 1`
   - `locations.countries`: item count and preview
   - `locations.states`: item count and preview
@@ -34,6 +34,7 @@
   - `people.languages`: item count and preview
   - `people.technologies`: item count and preview
   - `people.relationships`: item count and preview
+  - `people.channels`: item count and preview
 - Navigation & Actions:
   - `Up` / `k`, `Down` / `j`: Move selection up/down.
   - `Home` / `End`: Jump to first/last field.

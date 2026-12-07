@@ -47,6 +47,7 @@ Configuration is split into two TOML files:
 - `languages` (`Vec<String>`, optional, default `[]`): Allowed language names for `Person::languages`.
 - `technologies` (`Vec<String>`, optional, default `[]`): Allowed technology names for `Person::technologies`.
 - `relationships` (`Vec<String>`, optional, default `[]`): Allowed relationship names for `Person::relationships`.
+- `channels` (`Vec<String>`, optional, default `[]`): Allowed channel names for `Todo::how` and `Event::how`.
 
 Example `~/.crm.toml`:
 ```toml
@@ -120,13 +121,13 @@ Represents an individual contact in the CRM.
 #### `Event` Structure
 Represents a past interaction with a person.
 - `date` (`String`, required): Date of the event in `YYYY.MM.DD` format (`%Y.%m.%d`). Must not be in the future relative to the current local date.
-- `how` (`Channel`, required): Communication channel used.
+- `how` (`String`, required): Communication channel used (validated against `[people].channels`).
 - `text` (`String`, required): Description of the interaction.
 
 #### `Todo` Structure
 Represents an action item or follow-up associated with a person.
 - `date` (`String`, required): Due date in `YYYY.MM.DD` format (`%Y.%m.%d`). Overdue dates (in the past) are permitted.
-- `how` (`Channel`, required): Planned communication channel.
+- `how` (`String`, required): Planned communication channel (validated against `[people].channels`).
 - `text` (`String`, required): Description of the task.
 
 ---
@@ -161,23 +162,8 @@ All enums are deserialized strictly from their variant names unless renamed via 
   - `Dormant`
   - `Scheduled`
   - `Waiting`
-- **`Channel`**:
-  - `Conference`
-  - `Course`
-  - `Email`
-  - `Facebook`
-  - `LinkedIn`
-  - `Meeting`
-  - `Meetup`
-  - `Other`
-  - `Phone`
-  - `Teams`
-  - `Telegram`
-  - `Twitter`
-  - `Zoom`
-  - `WhatsApp`
 
-*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages` and `technologies` values are configured under `[people]` in `<cm>/config.toml`.)*
+*(Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages`, `technologies`, `relationships`, and `channels` values are configured under `[people]` in `<cm>/config.toml`.)*
 
 ---
 

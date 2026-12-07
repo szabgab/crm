@@ -19,6 +19,7 @@ pub enum ConfigField {
     Languages,
     Technologies,
     Relationships,
+    Channels,
 }
 
 impl ConfigField {
@@ -30,6 +31,7 @@ impl ConfigField {
         Self::Languages,
         Self::Technologies,
         Self::Relationships,
+        Self::Channels,
     ];
 }
 
@@ -41,6 +43,7 @@ pub enum ConfigListField {
     Languages,
     Technologies,
     Relationships,
+    Channels,
 }
 
 impl ConfigListField {
@@ -52,6 +55,7 @@ impl ConfigListField {
             Self::Languages => "people.languages",
             Self::Technologies => "people.technologies",
             Self::Relationships => "people.relationships",
+            Self::Channels => "people.channels",
         }
     }
 
@@ -63,6 +67,7 @@ impl ConfigListField {
             Self::Languages => &cfg.people.languages,
             Self::Technologies => &cfg.people.technologies,
             Self::Relationships => &cfg.people.relationships,
+            Self::Channels => &cfg.people.channels,
         }
     }
 
@@ -74,6 +79,7 @@ impl ConfigListField {
             Self::Languages => &mut cfg.people.languages,
             Self::Technologies => &mut cfg.people.technologies,
             Self::Relationships => &mut cfg.people.relationships,
+            Self::Channels => &mut cfg.people.channels,
         }
     }
 }
@@ -328,6 +334,14 @@ fn count_people_using(
                 .unwrap_or(&[])
                 .iter()
                 .any(|r| apply_renames_to_value(renames, field, r) == value),
+            ConfigListField::Channels => {
+                p.todo
+                    .iter()
+                    .any(|t| apply_renames_to_value(renames, field, &t.how) == value)
+                    || p.events
+                        .iter()
+                        .any(|e| apply_renames_to_value(renames, field, &e.how) == value)
+            }
         })
         .count()
 }
@@ -379,6 +393,20 @@ fn apply_renames_to_person(
                 *rel = updated;
                 changed = true;
             }
+        }
+    }
+    for todo in &mut person.todo {
+        let updated = apply_renames_to_value(renames, ConfigListField::Channels, &todo.how);
+        if updated != todo.how {
+            todo.how = updated;
+            changed = true;
+        }
+    }
+    for ev in &mut person.events {
+        let updated = apply_renames_to_value(renames, ConfigListField::Channels, &ev.how);
+        if updated != ev.how {
+            ev.how = updated;
+            changed = true;
         }
     }
     changed
@@ -547,6 +575,11 @@ pub fn handle_config_key(app: &mut App, key: KeyEvent) {
                     }
                     ConfigField::Relationships => {
                         let mut ed = ConfigListEditorState::new(ConfigListField::Relationships);
+                        ed.clamp(&st.draft);
+                        st.list_editor = Some(ed);
+                    }
+                    ConfigField::Channels => {
+                        let mut ed = ConfigListEditorState::new(ConfigListField::Channels);
                         ed.clamp(&st.draft);
                         st.list_editor = Some(ed);
                     }
@@ -995,6 +1028,10 @@ fn draw_main_config_list(frame: &mut Frame, area: Rect, st: &ConfigState) {
                 ConfigField::Relationships => format!(
                     "people.relationships  : {}",
                     format_list_preview(&st.draft.people.relationships)
+                ),
+                ConfigField::Channels => format!(
+                    "people.channels       : {}",
+                    format_list_preview(&st.draft.people.channels)
                 ),
             };
             ListItem::new(line)

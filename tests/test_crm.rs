@@ -1,7 +1,7 @@
 use crm::{
-    read_companies, read_people, validate_person_birthday, validate_person_languages,
-    validate_person_locations, validate_person_relationships, validate_person_technologies,
-    Channel, LocationsConfig, PeopleConfig, Person, Status,
+    read_companies, read_people, validate_person_birthday, validate_person_channels,
+    validate_person_languages, validate_person_locations, validate_person_relationships,
+    validate_person_technologies, LocationsConfig, PeopleConfig, Person, Status,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
@@ -14,6 +14,7 @@ cities = ["New York", "San Francisco", "Tel Aviv"]
 languages = ["English", "Hebrew", "Hungarian", "Spanish"]
 technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
 relationships = ["Client", "Family", "Friend", "Hosting", "Organizer", "Speaker", "Sponsor", "Student"]
+channels = ["Conference", "Course", "Email", "Facebook", "LinkedIn", "Meeting", "Meetup", "Other", "Phone", "Teams", "Telegram", "Twitter", "Zoom", "WhatsApp"]
 "#;
 
 #[test]
@@ -62,17 +63,17 @@ fn test_read_valid_people() {
     assert_eq!(alice.languages, vec!["English", "Spanish"]);
     assert_eq!(alice.todo.len(), 2);
     assert_eq!(alice.todo[0].date, "2026.11.10");
-    assert!(matches!(alice.todo[0].how, Channel::Email));
+    assert_eq!(alice.todo[0].how, "Email");
     assert_eq!(alice.todo[0].text, "Send invoice");
     assert_eq!(alice.todo[1].date, "2026.11.20");
-    assert!(matches!(alice.todo[1].how, Channel::Email));
+    assert_eq!(alice.todo[1].how, "Email");
     assert_eq!(alice.todo[1].text, "Follow up on Rust workshop proposal");
     assert_eq!(alice.events.len(), 2);
     assert_eq!(alice.events[0].date, "2026.09.01");
-    assert!(matches!(alice.events[0].how, Channel::Conference));
+    assert_eq!(alice.events[0].how, "Conference");
     assert_eq!(alice.events[0].text, "Met at RustConf");
     assert_eq!(alice.events[1].date, "2026.10.15");
-    assert!(matches!(alice.events[1].how, Channel::Zoom));
+    assert_eq!(alice.events[1].how, "Zoom");
     assert_eq!(alice.events[1].text, "Discussed Q4 training requirements");
     assert_eq!(
         alice.comment.as_deref(),
@@ -117,9 +118,9 @@ fn test_read_valid_people() {
     assert!(matches!(charlie.status, Status::Scheduled));
     assert_eq!(charlie.languages.len(), 3);
     assert_eq!(charlie.todo.len(), 1);
-    assert!(matches!(charlie.todo[0].how, Channel::LinkedIn));
+    assert_eq!(charlie.todo[0].how, "LinkedIn");
     assert_eq!(charlie.events.len(), 1);
-    assert!(matches!(charlie.events[0].how, Channel::Meetup));
+    assert_eq!(charlie.events[0].how, "Meetup");
 }
 
 #[test]
@@ -218,6 +219,7 @@ fn test_error_person_invalid_enum_variant() {
         languages: vec![],
         technologies: vec!["Rust".to_string(), "Python".to_string()],
         relationships: vec![],
+        channels: vec![],
     };
     let err = validate_person_technologies(&people[0], &people_config)
         .expect_err("Should fail on technology not listed in [people].technologies");
@@ -474,8 +476,7 @@ todo:
 "#;
     fs::write(cm_dir.join("people/warn-person.yaml"), valid_yaml).expect("write valid person");
     let people = read_people(cm_dir.to_str().unwrap()).expect("read people");
-    assert_eq!(people[0].events[0].how, Channel::Other);
-    assert_eq!(Channel::Other.as_str(), "Other");
+    assert_eq!(people[0].events[0].how, "Other");
     assert!(crm::collect_missing_how_warnings(&people).is_empty());
 
     let output = Command::new(bin)
@@ -583,6 +584,7 @@ fn test_validate_person_languages_against_config() {
         ],
         technologies: vec![],
         relationships: vec![],
+        channels: vec![],
     };
 
     for person in &people {
@@ -612,6 +614,7 @@ fn test_validate_person_technologies_against_config() {
             "TypeScript".to_string(),
         ],
         relationships: vec![],
+        channels: vec![],
     };
 
     for person in &people {
@@ -641,6 +644,7 @@ fn test_validate_person_relationships_against_config() {
             "Sponsor".to_string(),
             "Student".to_string(),
         ],
+        channels: vec![],
     };
 
     for person in &people {
@@ -652,6 +656,33 @@ fn test_validate_person_relationships_against_config() {
     bad_rel.relationships = Some(vec!["Mentor".to_string()]);
     let err = validate_person_relationships(&bad_rel, &people_config).unwrap_err();
     assert!(err.to_string().contains("Invalid relationship 'Mentor'"));
+}
+
+#[test]
+fn test_validate_person_channels_against_config() {
+    let people = read_people("tests/data/valid").expect("read valid people");
+    let people_config = PeopleConfig {
+        languages: vec![],
+        technologies: vec![],
+        relationships: vec![],
+        channels: vec![
+            "Conference".to_string(),
+            "Email".to_string(),
+            "LinkedIn".to_string(),
+            "Meetup".to_string(),
+            "Zoom".to_string(),
+        ],
+    };
+
+    for person in &people {
+        validate_person_channels(person, &people_config).expect("valid channels");
+    }
+
+    let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
+    let mut bad_chan = alice.clone();
+    bad_chan.todo[0].how = "CarrierPigeon".to_string();
+    let err = validate_person_channels(&bad_chan, &people_config).unwrap_err();
+    assert!(err.to_string().contains("Invalid channel 'CarrierPigeon'"));
 }
 
 #[test]
@@ -680,6 +711,8 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
             .expect("valid fixture should pass skeleton config technologies");
         validate_person_relationships(person, &config.people)
             .expect("valid fixture should pass skeleton config relationships");
+        validate_person_channels(person, &config.people)
+            .expect("valid fixture should pass skeleton config channels");
     }
 }
 
@@ -690,11 +723,6 @@ fn test_enum_as_str_and_validation_errors() {
         status_strs,
         vec!["Active", "Bad", "Dormant", "Scheduled", "Waiting"]
     );
-
-    let channel_strs: Vec<&str> = Channel::ALL.iter().map(|c| c.as_str()).collect();
-    assert_eq!(channel_strs.len(), 14);
-    assert!(channel_strs.contains(&"Conference"));
-    assert!(channel_strs.contains(&"WhatsApp"));
 
     let people = read_people("tests/data/valid").expect("read valid people");
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
@@ -979,12 +1007,12 @@ fn test_cli_show_meetups_and_todo_with_birthdays() {
             crm::Todo {
                 date: in_5_days,
                 text: "Ping Alice".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
             },
             crm::Todo {
                 date: in_100_days,
                 text: "Far future".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
             },
         ],
         events: vec![],

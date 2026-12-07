@@ -14,8 +14,8 @@ use crate::tui::{
     ItemKind, MultiEnumTarget, PostponeState, Screen, SingleEnumTarget, TextTarget,
 };
 use crate::{
-    find_company, save_person, validate_person, validate_person_filename, Channel, Company, Event,
-    Person, Status, Todo,
+    find_company, save_person, validate_person, validate_person_filename, Company, Event, Person,
+    Status, Todo,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -434,7 +434,7 @@ fn add_and_edit_item(app: &mut App, kind: ItemKind) {
                 let index = st.draft.todo.len();
                 st.draft.todo.push(Todo {
                     date: today_str.clone(),
-                    how: Channel::Other,
+                    how: String::new(),
                     text: String::new(),
                 });
                 st.focus_item(DetailItem::Todo(index));
@@ -453,7 +453,7 @@ fn add_and_edit_item(app: &mut App, kind: ItemKind) {
                 let index = st.draft.events.len();
                 st.draft.events.push(Event {
                     date: today_str.clone(),
-                    how: Channel::Other,
+                    how: String::new(),
                     text: String::new(),
                 });
                 st.focus_item(DetailItem::Event(index));
@@ -481,7 +481,7 @@ fn complete_todo_item(app: &mut App, todo_idx: usize) {
         let todo = st.draft.todo.remove(todo_idx);
         let event = Event {
             date: todo.date.clone(),
-            how: todo.how,
+            how: todo.how.clone(),
             text: todo.text.clone(),
         };
         let index = st.draft.events.len();
@@ -667,7 +667,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                         idx,
                         ItemKind::Todo,
                         todo.date.clone(),
-                        Some(todo.how),
+                        Some(todo.how.clone()),
                         todo.text.clone(),
                         snapshot,
                         false,
@@ -683,7 +683,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                         idx,
                         ItemKind::Event,
                         ev.date.clone(),
-                        Some(ev.how),
+                        Some(ev.how.clone()),
                         ev.text.clone(),
                         snapshot,
                         false,

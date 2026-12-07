@@ -30,10 +30,10 @@ pub struct PeopleRow {
 /// is no TODO, the last event item (latest `date`), or an empty string.
 pub fn person_next_or_last_how(person: &Person) -> String {
     if let Some(next_todo) = person.todo.iter().min_by(|a, b| a.date.cmp(&b.date)) {
-        return next_todo.how.as_str().to_string();
+        return next_todo.how.clone();
     }
     if let Some(last_event) = person.events.iter().max_by(|a, b| a.date.cmp(&b.date)) {
-        return last_event.how.as_str().to_string();
+        return last_event.how.clone();
     }
     String::new()
 }

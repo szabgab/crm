@@ -11,7 +11,7 @@ use ratatui::Terminal;
 use crm::tui::{App, DetailItem, Screen};
 use crm::{
     read_companies, read_people, save_person, slugify_company_filename, slugify_person_filename,
-    validate_company_filename, validate_person, validate_person_filename, Channel, Config, Event,
+    validate_company_filename, validate_person, validate_person_filename, Config, Event,
     LocationsConfig, PeopleConfig, Person, Status, Todo, TuiConfig,
 };
 
@@ -59,6 +59,22 @@ fn test_people_config() -> PeopleConfig {
             "Speaker".to_string(),
             "Sponsor".to_string(),
             "Student".to_string(),
+        ],
+        channels: vec![
+            "Conference".to_string(),
+            "Course".to_string(),
+            "Email".to_string(),
+            "Facebook".to_string(),
+            "LinkedIn".to_string(),
+            "Meeting".to_string(),
+            "Meetup".to_string(),
+            "Other".to_string(),
+            "Phone".to_string(),
+            "Teams".to_string(),
+            "Telegram".to_string(),
+            "Twitter".to_string(),
+            "Zoom".to_string(),
+            "WhatsApp".to_string(),
         ],
     }
 }
@@ -170,12 +186,12 @@ fn test_save_and_reload_person_roundtrip() {
         languages: vec!["English".to_string()],
         todo: vec![Todo {
             date: "2026.11.20".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: "Send proposal".to_string(),
         }],
         events: vec![Event {
             date: "2026.11.10".to_string(),
-            how: Channel::Zoom,
+            how: "Zoom".to_string(),
             text: "Intro call".to_string(),
         }],
         comment: Some("Great conversation".to_string()),
@@ -242,7 +258,7 @@ fn test_save_and_reload_person_roundtrip() {
     let mut future_ev = person.clone();
     future_ev.events.push(Event {
         date: "2026.11.25".to_string(),
-        how: Channel::Email,
+        how: "Email".to_string(),
         text: "Future event".to_string(),
     });
     assert!(validate_person(&future_ev, today, &locations, &people_config).is_err());
@@ -255,7 +271,7 @@ fn test_save_and_reload_person_roundtrip() {
     let mut unsorted_ev = person.clone();
     unsorted_ev.events.push(Event {
         date: "2026.11.01".to_string(),
-        how: Channel::Email,
+        how: "Email".to_string(),
         text: "Earlier event after later event".to_string(),
     });
     assert!(validate_person(&unsorted_ev, today, &locations, &people_config).is_err());
@@ -263,7 +279,7 @@ fn test_save_and_reload_person_roundtrip() {
     let mut equal_ev = person.clone();
     equal_ev.events.push(Event {
         date: "2026.11.10".to_string(),
-        how: Channel::Email,
+        how: "Email".to_string(),
         text: "Same day second event".to_string(),
     });
     assert!(validate_person(&equal_ev, today, &locations, &people_config).is_ok());
@@ -272,7 +288,7 @@ fn test_save_and_reload_person_roundtrip() {
     let mut unsorted_todo = person.clone();
     unsorted_todo.todo.push(Todo {
         date: "2026.11.15".to_string(),
-        how: Channel::Email,
+        how: "Email".to_string(),
         text: "Earlier todo after later todo".to_string(),
     });
     assert!(validate_person(&unsorted_todo, today, &locations, &people_config).is_err());
@@ -280,7 +296,7 @@ fn test_save_and_reload_person_roundtrip() {
     let mut equal_todo = person.clone();
     equal_todo.todo.push(Todo {
         date: "2026.11.20".to_string(),
-        how: Channel::Email,
+        how: "Email".to_string(),
         text: "Same day second todo".to_string(),
     });
     assert!(validate_person(&equal_todo, today, &locations, &people_config).is_ok());
@@ -603,7 +619,7 @@ fn test_tui_list_page_up_and_page_down() {
     let todos: Vec<Todo> = (0..50)
         .map(|i| Todo {
             date: "2026.11.18".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: format!("Task {i:02}"),
         })
         .collect();
@@ -692,7 +708,7 @@ fn test_config_tui_page_size_parsing_and_paging() {
     let todos: Vec<Todo> = (0..25)
         .map(|i| Todo {
             date: "2026.11.18".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: format!("Item {i:02}"),
         })
         .collect();
@@ -769,7 +785,7 @@ fn test_save_person_stores_empty_fields() {
         relationships: None,
         events: vec![Event {
             date: "2026.11.18".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: "Met online".to_string(),
         }],
         status: Status::Active,
@@ -919,14 +935,14 @@ fn test_tui_search_mode_allows_up_down_and_page_navigation() {
     for i in 0..30 {
         todos.push(Todo {
             date: "2026.11.18".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: format!("Alpha task {i:02}"),
         });
     }
     for i in 0..10 {
         todos.push(Todo {
             date: "2026.11.18".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: format!("Beta task {i:02}"),
         });
     }
@@ -1029,27 +1045,27 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
         todo: vec![
             Todo {
                 date: "2026.11.17".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Overdue task".to_string(),
             },
             Todo {
                 date: "2026.11.18".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Today task".to_string(),
             },
             Todo {
                 date: "2026.11.19".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Tomorrow task".to_string(),
             },
             Todo {
                 date: "2026.11.20".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Two days future task".to_string(),
             },
             Todo {
                 date: "2027.01.15".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Far future task".to_string(),
             },
         ],
@@ -1202,7 +1218,7 @@ fn test_tui_lists_and_searches_people_without_todos() {
             Some("Acme Corp"),
             vec![Todo {
                 date: "2026.11.18".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Send update".to_string(),
             }],
         ),
@@ -2168,17 +2184,17 @@ fn test_tui_detail_colors_todo_dates() {
         st.draft.todo = vec![
             Todo {
                 date: "2026.11.17".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Overdue item".to_string(),
             },
             Todo {
                 date: "2026.11.18".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Today item".to_string(),
             },
             Todo {
                 date: "2026.11.20".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Future item".to_string(),
             },
         ];
@@ -2220,24 +2236,24 @@ fn test_tui_detail_sorts_events_and_todos_together_oldest_first() {
         st.draft.events = vec![
             Event {
                 date: "2026.09.01".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "First event".to_string(),
             },
             Event {
                 date: "2026.10.15".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Second event".to_string(),
             },
         ];
         st.draft.todo = vec![
             Todo {
                 date: "2026.10.01".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Middle todo".to_string(),
             },
             Todo {
                 date: "2026.11.20".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Last todo".to_string(),
             },
         ];
@@ -2650,7 +2666,7 @@ fn test_tui_search_deunicode_ascii_letters() {
         languages: vec![],
         todo: vec![Todo {
             date: "2026.11.20".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: "Send résumé draft".to_string(),
         }],
         events: vec![],
@@ -2716,7 +2732,7 @@ fn test_tui_shows_birthdays_among_todo_items() {
             languages: vec![],
             todo: vec![Todo {
                 date: "2026.11.25".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Send follow up".to_string(),
             }],
             events: vec![],
@@ -3002,17 +3018,17 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
             todo: vec![
                 Todo {
                     date: "2026.11.10".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Overdue task 1".to_string(),
                 },
                 Todo {
                     date: "2026.11.17".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Overdue task 2".to_string(),
                 },
                 Todo {
                     date: "2026.11.18".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Today task".to_string(),
                 },
             ],
@@ -3041,17 +3057,17 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
             todo: vec![
                 Todo {
                     date: "2026.11.19".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Later task 1".to_string(),
                 },
                 Todo {
                     date: "2026.11.25".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Later task 2".to_string(),
                 },
                 Todo {
                     date: "2026.12.01".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Later task 3".to_string(),
                 },
             ],
@@ -3132,18 +3148,18 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             todo: vec![
                 Todo {
                     date: "2026.12.01".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Later todo".to_string(),
                 },
                 Todo {
                     date: "2026.11.20".to_string(),
-                    how: Channel::Phone,
+                    how: "Phone".to_string(),
                     text: "Next todo".to_string(),
                 },
             ],
             events: vec![Event {
                 date: "2026.10.01".to_string(),
-                how: Channel::Email,
+                how: "Email".to_string(),
                 text: "Old event".to_string(),
             }],
         },
@@ -3172,12 +3188,12 @@ fn test_tui_people_list_columns_how_and_country_filter() {
             events: vec![
                 Event {
                     date: "2026.09.01".to_string(),
-                    how: Channel::Email,
+                    how: "Email".to_string(),
                     text: "Earlier event".to_string(),
                 },
                 Event {
                     date: "2026.11.15".to_string(),
-                    how: Channel::LinkedIn,
+                    how: "LinkedIn".to_string(),
                     text: "Latest event".to_string(),
                 },
             ],
@@ -4204,12 +4220,12 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
         "Alice",
         vec![Event {
             date: "2026.11.01".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: "Past event".to_string(),
         }],
         vec![Todo {
             date: "2026.11.21".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: "Follow up".to_string(),
         }],
     );
@@ -4334,7 +4350,7 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
         "Disk Only",
         vec![Event {
             date: "2026.11.01".to_string(),
-            how: Channel::Email,
+            how: "Email".to_string(),
             text: "x".repeat(120), // triggers char-wrap in wrap_text_lines
         }],
         vec![],

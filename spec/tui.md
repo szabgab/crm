@@ -166,7 +166,7 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
   - Displays:
     - `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs)
     - `Date` (`YYYY.MM.DD`)
-    - `How` (`Channel`)
+    - `How` (`[people].channels`)
     - `Text` (powered by `tui-textarea::TextArea`)
   - Keybindings & editing:
     - In `Text`, `Enter` inserts a newline and `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines
@@ -184,7 +184,7 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
    - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
-   - When committing a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid `Channel` selected (`Some(...)`); otherwise it is not committed (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
+   - When committing a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid channel selected (`Some(...)` from `[people].channels`); otherwise it is not committed (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
 2. **Error Handling**:
    - If validation or saving fails, the TUI displays a centered **Error** popup window in the middle of the screen; pressing `Esc` dismisses the error popup (and pressing `Esc` again in Edit Mode reverts the invalid edit).
 3. **Persistence**:
@@ -235,7 +235,7 @@ Implemented in `src/tui-person.rs`. Pressing `Ctrl+A` in `TodoListView` opens a 
 To ensure files created or modified by the TUI remain 100% compatible with `read_people` and `#[serde(deny_unknown_fields)]`:
 
 1. **`Serialize` Derive**:
-   - `serde::Serialize` is derived on `Status`, `Channel`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, `languages`, `technologies`, and `relationships` entries are serialized directly as strings).
+   - `serde::Serialize` is derived on `Status`, `Event`, `Todo`, and `Person` in `src/lib.rs` (`city`, `state`, `country`, `languages`, `technologies`, `relationships`, and `how` entries are serialized directly as strings).
 2. **Exclude Runtime-Only `filename`**:
    - Annotate `Person::filename` with `#[serde(skip_serializing)]` so the file path is never written into the YAML content.
 3. **Include Empty & Optional Fields**:

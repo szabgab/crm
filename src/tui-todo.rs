@@ -119,7 +119,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 company: company_str.to_string(),
                 company_mapped,
                 country: country_str.to_string(),
-                how: todo.how.as_str().to_string(),
+                how: todo.how.clone(),
                 text: todo.text.clone(),
                 is_overdue,
                 is_future,

@@ -69,6 +69,8 @@ pub struct PeopleConfig {
     pub technologies: Vec<String>,
     #[serde(default)]
     pub relationships: Vec<String>,
+    #[serde(default)]
+    pub channels: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -145,67 +147,11 @@ impl Status {
     }
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Channel {
-    Conference,
-    Course,
-    Email,
-    Facebook,
-    LinkedIn,
-    Meeting,
-    Meetup,
-    Other,
-    Phone,
-    Teams,
-    Telegram,
-    Twitter,
-    Zoom,
-    WhatsApp,
-}
-
-impl Channel {
-    pub const ALL: &'static [Self] = &[
-        Self::Conference,
-        Self::Course,
-        Self::Email,
-        Self::Facebook,
-        Self::LinkedIn,
-        Self::Meeting,
-        Self::Meetup,
-        Self::Other,
-        Self::Phone,
-        Self::Teams,
-        Self::Telegram,
-        Self::Twitter,
-        Self::Zoom,
-        Self::WhatsApp,
-    ];
-
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Conference => "Conference",
-            Self::Course => "Course",
-            Self::Email => "Email",
-            Self::Facebook => "Facebook",
-            Self::LinkedIn => "LinkedIn",
-            Self::Meeting => "Meeting",
-            Self::Meetup => "Meetup",
-            Self::Other => "Other",
-            Self::Phone => "Phone",
-            Self::Teams => "Teams",
-            Self::Telegram => "Telegram",
-            Self::Twitter => "Twitter",
-            Self::Zoom => "Zoom",
-            Self::WhatsApp => "WhatsApp",
-        }
-    }
-}
-
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
     pub date: String,
-    pub how: Channel,
+    pub how: String,
     pub text: String,
 }
 
@@ -213,7 +159,7 @@ pub struct Event {
 #[serde(deny_unknown_fields)]
 pub struct Todo {
     pub date: String,
-    pub how: Channel,
+    pub how: String,
     pub text: String,
 }
 
@@ -463,6 +409,25 @@ pub fn validate_person_relationships(
     )
 }
 
+pub fn validate_person_channels(
+    person: &Person,
+    people_config: &PeopleConfig,
+) -> anyhow::Result<()> {
+    let all_how: Vec<String> = person
+        .todo
+        .iter()
+        .map(|t| t.how.clone())
+        .chain(person.events.iter().map(|e| e.how.clone()))
+        .collect();
+    validate_all_in_list(
+        &all_how,
+        &people_config.channels,
+        "channel",
+        "[people].channels",
+        &person.filename,
+    )
+}
+
 fn validate_date_sequence<'a>(
     dates: impl IntoIterator<Item = &'a str>,
     item_label: &str,
@@ -619,6 +584,7 @@ pub fn validate_person(
     validate_person_languages(person, people_config)?;
     validate_person_technologies(person, people_config)?;
     validate_person_relationships(person, people_config)?;
+    validate_person_channels(person, people_config)?;
     validate_person_dates_and_order(person, today)?;
     Ok(())
 }

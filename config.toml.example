@@ -209,3 +209,21 @@ relationships = [
     "Sponsor",
     "Student",
 ]
+
+# Allowed communication channels for `Todo::how` and `Event::how`.
+channels = [
+    "Conference",
+    "Course",
+    "Email",
+    "Facebook",
+    "LinkedIn",
+    "Meeting",
+    "Meetup",
+    "Other",
+    "Phone",
+    "Teams",
+    "Telegram",
+    "Twitter",
+    "Zoom",
+    "WhatsApp",
+]

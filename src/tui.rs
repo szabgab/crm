@@ -19,7 +19,7 @@ use ratatui::{Frame, Terminal};
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
-    save_person, slugify_person_filename, Channel, Company, Event, GoogleContact, LocationsConfig,
+    save_person, slugify_person_filename, Company, Event, GoogleContact, LocationsConfig,
     PeopleConfig, Person, Status, Todo, TuiConfig,
 };
 
@@ -136,11 +136,11 @@ pub enum EditModal {
         item_status: ItemKind,
         date: String,
         date_cursor: usize,
-        how: Option<Channel>,
+        how: Option<String>,
         text_area: Box<TextArea<'static>>,
         initial_item_status: ItemKind,
         initial_date: String,
-        initial_how: Option<Channel>,
+        initial_how: Option<String>,
         initial_text: String,
         snapshot: Person,
         had_validation_error: bool,
@@ -295,7 +295,7 @@ impl EditModal {
         index: usize,
         item_status: ItemKind,
         date: String,
-        how: Option<Channel>,
+        how: Option<String>,
         text: String,
         snapshot: Person,
         is_new: bool,
@@ -316,7 +316,7 @@ impl EditModal {
             item_status,
             date: date.clone(),
             date_cursor,
-            how,
+            how: how.clone(),
             text_area: Box::new(text_area),
             initial_item_status: item_status,
             initial_date: date,
@@ -1137,7 +1137,7 @@ impl App {
                                 *index,
                                 *item_status,
                                 date,
-                                *how,
+                                how.as_deref(),
                                 &text_val,
                                 *is_new,
                             ) {
@@ -1173,12 +1173,12 @@ impl App {
                             };
                         }
                         KeyCode::Up | KeyCode::Left if *field == ItemField::How => {
-                            *how = cycle_channel(*how, -1);
+                            *how = cycle_channel(how.as_deref(), &self.people_config.channels, -1);
                         }
                         KeyCode::Down | KeyCode::Right | KeyCode::Char(' ')
                             if *field == ItemField::How =>
                         {
-                            *how = cycle_channel(*how, 1);
+                            *how = cycle_channel(how.as_deref(), &self.people_config.channels, 1);
                         }
                         KeyCode::Backspace if *field == ItemField::How => {
                             *how = None;
@@ -1193,13 +1193,12 @@ impl App {
                         KeyCode::Char(c) if *field == ItemField::How => {
                             // Jump to first channel starting with typed character
                             let lower = c.to_ascii_lowercase();
-                            if let Some(ch) = Channel::ALL.iter().find(|ch| {
-                                ch.as_str()
-                                    .chars()
+                            if let Some(ch) = self.people_config.channels.iter().find(|ch| {
+                                ch.chars()
                                     .next()
                                     .is_some_and(|fc| fc.to_ascii_lowercase() == lower)
                             }) {
-                                *how = Some(*ch);
+                                *how = Some(ch.clone());
                             }
                         }
                         _ if *field == ItemField::Text => {
@@ -1367,7 +1366,7 @@ impl App {
                                 *index,
                                 *item_status,
                                 date,
-                                *how,
+                                how.as_deref(),
                                 &text_val,
                                 *is_new,
                             );
@@ -2156,7 +2155,7 @@ pub(crate) fn draw_edit_modal(
                 ItemKind::Todo => "TODO",
                 ItemKind::Event => "DONE",
             };
-            let how_str = how.map(|h| h.as_str()).unwrap_or("<None>");
+            let how_str = how.as_deref().unwrap_or("<None>");
             let date_display = if *field == ItemField::Date {
                 insert_cursor_marker(date, *date_cursor)
             } else {
@@ -2725,7 +2724,7 @@ fn validate_and_apply_item_editor(
     index: usize,
     target_kind: ItemKind,
     date: &str,
-    how: Option<Channel>,
+    how: Option<&str>,
     text: &str,
     _is_new: bool,
 ) -> Result<(), String> {
@@ -2739,7 +2738,15 @@ fn validate_and_apply_item_editor(
     let Some(channel) = how else {
         return Err("Please select a channel for 'How' (press Esc to cancel)".to_string());
     };
-    apply_item_editor(person, kind, index, target_kind, date, channel, text);
+    apply_item_editor(
+        person,
+        kind,
+        index,
+        target_kind,
+        date,
+        channel.to_string(),
+        text,
+    );
     Ok(())
 }
 
@@ -2749,7 +2756,7 @@ fn apply_item_editor(
     index: usize,
     target_kind: ItemKind,
     date: &str,
-    how: Channel,
+    how: String,
     text: &str,
 ) {
     let trimmed_date = date.trim().to_string();
@@ -2813,13 +2820,13 @@ pub(crate) fn sort_person_items_if_valid(person: &mut Person) {
     }
 }
 
-fn cycle_channel(current: Option<Channel>, delta: isize) -> Option<Channel> {
-    let total = (Channel::ALL.len() + 1) as isize;
+fn cycle_channel(current: Option<&str>, channels: &[String], delta: isize) -> Option<String> {
+    let total = (channels.len() + 1) as isize;
     let cur_idx: isize = match current {
         None => 0,
-        Some(c) => Channel::ALL
+        Some(c) => channels
             .iter()
-            .position(|x| *x == c)
+            .position(|x| x == c)
             .map(|i| (i + 1) as isize)
             .unwrap_or(0),
     };
@@ -2827,7 +2834,7 @@ fn cycle_channel(current: Option<Channel>, delta: isize) -> Option<Channel> {
     if next_idx == 0 {
         None
     } else {
-        Some(Channel::ALL[next_idx - 1])
+        channels.get(next_idx - 1).cloned()
     }
 }
 
