@@ -157,11 +157,11 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
 - **Multi-Line Comment Field** (`comment`):
   - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified). Text copied (`Ctrl+C`) or cut (`Ctrl+X`) in any `TextArea` is stored in an app-level clipboard so it can be pasted (`Ctrl+Y`) into another `TextArea`.
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
-  - Filterable popup picker listing all valid enum variants (or configured `[locations]` entries for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`, `how`).
-  - Typing filters options; `Up`/`Down` selects; `Enter` confirms selection and exits Edit Mode.
+  - Filterable popup picker listing all valid configured entries (`[people].statuses` for `status`, `[locations]` for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`).
+  - Typing filters options; `Up`/`Down`/`PageUp`/`PageDown` selects; `Enter` confirms selection and exits Edit Mode.
 - **Multi-Value Lists** (`technologies`, `relationships`, `languages`):
-  - Multi-select checklist popup of all valid variants (or configured `[people].technologies` / `[people].languages` entries).
-  - `Space` toggles a variant on/off; `Enter` or `Esc` exits Edit Mode and updates the draft.
+  - Multi-select checklist popup of all configured entries (`[people].technologies`, `[people].relationships`, `[people].languages`).
+  - `Up`/`Down`/`j`/`k`/`PageUp`/`PageDown` moves selection; `Space` toggles an entry on/off; `Enter` or `Esc` exits Edit Mode and updates the draft.
 - **Unified Item Editor (`Edit Item`)** (`Todo` and `Event` items):
   - Displays:
     - `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs)

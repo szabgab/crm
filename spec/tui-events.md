@@ -131,7 +131,7 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
    - `Date` (optional `YYYY.MM.DD` text input)
    - `Speakers` (filterable multi-select checklist popup populated from loaded `Person::name` values):
      - Type to search with `deunicode`-aware matching
-     - `Up`/`Down` selects
+     - `Up`/`Down`/`PageUp`/`PageDown` selects
      - `Space` toggles
      - `Enter`/`Esc` saves
    - `URL` (text input)

@@ -556,6 +556,7 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
         ConfirmChoice(usize, Option<(String, usize, OrganizedEvent)>),
     }
 
+    let step = app.tui_config.effective_page_size();
     let action = match &mut app.screen {
         Screen::EventDetail(st) | Screen::NewEvent(st) => {
             let Some(modal) = &mut st.edit_modal else {
@@ -657,6 +658,16 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
                         }
                         KeyCode::Up => {
                             *cursor = cursor.saturating_sub(1);
+                            ModalAction::None
+                        }
+                        KeyCode::PageUp => {
+                            *cursor = cursor.saturating_sub(step);
+                            ModalAction::None
+                        }
+                        KeyCode::PageDown => {
+                            if !filtered.is_empty() {
+                                *cursor = (*cursor + step).min(filtered.len() - 1);
+                            }
                             ModalAction::None
                         }
                         KeyCode::Home => {

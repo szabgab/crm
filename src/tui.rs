@@ -888,6 +888,7 @@ impl App {
         }
 
         let mut action = ModalAction::None;
+        let step = self.tui_config.effective_page_size();
 
         if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
             if let Some(modal) = &mut st.edit_modal {
@@ -995,6 +996,14 @@ impl App {
                                     *selected += 1;
                                 }
                             }
+                            KeyCode::PageUp => {
+                                *selected = selected.saturating_sub(step);
+                            }
+                            KeyCode::PageDown => {
+                                if !options.is_empty() {
+                                    *selected = (*selected + step).min(options.len() - 1);
+                                }
+                            }
                             KeyCode::Backspace => {
                                 filter.pop();
                                 *selected = 0;
@@ -1038,6 +1047,14 @@ impl App {
                                     *selected += 1;
                                 }
                             }
+                            KeyCode::PageUp => {
+                                *selected = selected.saturating_sub(step);
+                            }
+                            KeyCode::PageDown => {
+                                if !rows.is_empty() {
+                                    *selected = (*selected + step).min(rows.len() - 1);
+                                }
+                            }
                             KeyCode::Backspace => {
                                 filter.pop();
                                 *selected = 0;
@@ -1076,6 +1093,14 @@ impl App {
                             KeyCode::Down | KeyCode::Char('j') => {
                                 if *selected + 1 < total {
                                     *selected += 1;
+                                }
+                            }
+                            KeyCode::PageUp => {
+                                *selected = selected.saturating_sub(step);
+                            }
+                            KeyCode::PageDown => {
+                                if total > 0 {
+                                    *selected = (*selected + step).min(total - 1);
                                 }
                             }
                             KeyCode::Char(' ') => {

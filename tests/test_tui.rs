@@ -1474,6 +1474,8 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     assert!(rendered_single.contains("City"));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
     app.handle_key_event(key(KeyCode::Char('T')));
     app.handle_key_event(key(KeyCode::Char('e')));
     app.handle_key_event(key(KeyCode::Backspace));
@@ -1496,6 +1498,18 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
     assert!(rendered_multi.contains("Technologies"));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::PageDown));
+    if let Screen::PersonDetail(st) = &app.screen {
+        if let Some(crm::tui::EditModal::MultiEnum { selected, .. }) = st.edit_modal.as_ref() {
+            assert_eq!(*selected, 7);
+        }
+    }
+    app.handle_key_event(key(KeyCode::PageUp));
+    if let Screen::PersonDetail(st) = &app.screen {
+        if let Some(crm::tui::EditModal::MultiEnum { selected, .. }) = st.edit_modal.as_ref() {
+            assert_eq!(*selected, 0);
+        }
+    }
     app.handle_key_event(key(KeyCode::Char(' ')));
     app.handle_key_event(key(KeyCode::Enter));
 
@@ -3796,6 +3810,8 @@ fn test_tui_person_company_picker_filename_and_free_text() {
 
     // Open Company picker, filter "acme", press Enter -> stores "acme-corp.yaml", displays "Acme Corp"
     app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
     let modal = render_to_string(&mut app);
     assert!(modal.contains("Acme Corp (acme-corp.yaml)"));
     // Clear existing filter ("Acme Corp") by backspacing or select directly; let's select Acme Corp

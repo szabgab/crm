@@ -289,6 +289,8 @@ fn test_tui_events_speaker_search_filter() {
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
 
     // Type "jose" (ASCII) to match "José García"
     type_str(&mut app, "jose");
