@@ -546,198 +546,223 @@ fn open_event_edit_modal(
     st.edit_modal = Some(modal);
 }
 
-fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
-    enum ModalAction {
-        None,
-        SaveText(EventTextTarget, String, OrganizedEvent, String),
-        SaveSpeakers(Vec<String>, OrganizedEvent),
-        PromptConfirmNotes(String, usize, OrganizedEvent),
-        Revert(OrganizedEvent, Option<String>),
-        ConfirmChoice(usize, Option<(String, usize, OrganizedEvent)>),
-    }
+enum EventModalAction {
+    None,
+    SaveText(EventTextTarget, String, OrganizedEvent, String),
+    SaveSpeakers(Vec<String>, OrganizedEvent),
+    PromptConfirmNotes(String, usize, OrganizedEvent),
+    Revert(OrganizedEvent, Option<String>),
+    ConfirmChoice(usize, Option<(String, usize, OrganizedEvent)>),
+}
 
+fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
+    let action = dispatch_event_modal_key(app, key);
+    apply_event_modal_action(app, action);
+}
+
+fn dispatch_event_modal_key(app: &mut App, key: KeyEvent) -> EventModalAction {
     let step = app.tui_config.effective_page_size();
-    let action = match &mut app.screen {
-        Screen::EventDetail(st) | Screen::NewEvent(st) => {
-            let Some(modal) = &mut st.edit_modal else {
-                return;
-            };
-            match modal {
-                EventEditModal::Text {
-                    target,
-                    buffer,
-                    cursor,
-                    multiline,
-                    snapshot,
-                    filename_snapshot,
-                    ..
-                } => match key.code {
-                    KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        ModalAction::SaveText(
-                            *target,
-                            buffer.clone(),
-                            snapshot.clone(),
-                            filename_snapshot.clone(),
-                        )
-                    }
-                    KeyCode::Enter if *multiline => {
-                        insert_char_at(buffer, *cursor, '\n');
-                        *cursor += 1;
-                        ModalAction::None
-                    }
-                    KeyCode::Enter => ModalAction::SaveText(
-                        *target,
-                        buffer.clone(),
-                        snapshot.clone(),
-                        filename_snapshot.clone(),
-                    ),
-                    KeyCode::Esc => {
-                        if *multiline && *buffer != snapshot.notes.clone().unwrap_or_default() {
-                            ModalAction::PromptConfirmNotes(
-                                buffer.clone(),
-                                *cursor,
-                                snapshot.clone(),
-                            )
-                        } else {
-                            ModalAction::Revert(snapshot.clone(), Some(filename_snapshot.clone()))
-                        }
-                    }
-                    KeyCode::Left => {
-                        *cursor = cursor.saturating_sub(1);
-                        ModalAction::None
-                    }
-                    KeyCode::Right => {
-                        let len = buffer.chars().count();
-                        if *cursor < len {
-                            *cursor += 1;
-                        }
-                        ModalAction::None
-                    }
-                    KeyCode::Home => {
-                        *cursor = 0;
-                        ModalAction::None
-                    }
-                    KeyCode::End => {
-                        *cursor = buffer.chars().count();
-                        ModalAction::None
-                    }
-                    KeyCode::Backspace => {
-                        if *cursor > 0 {
-                            *cursor -= 1;
-                            remove_char_at(buffer, *cursor);
-                        }
-                        ModalAction::None
-                    }
-                    KeyCode::Delete => {
-                        if *cursor < buffer.chars().count() {
-                            remove_char_at(buffer, *cursor);
-                        }
-                        ModalAction::None
-                    }
-                    KeyCode::Char(c) => {
-                        insert_char_at(buffer, *cursor, c);
-                        *cursor += 1;
-                        ModalAction::None
-                    }
-                    _ => ModalAction::None,
-                },
-                EventEditModal::Speakers {
-                    options,
-                    chosen,
-                    filter,
-                    cursor,
-                    snapshot,
-                } => {
-                    let filtered = filtered_speaker_indices(options, filter);
-                    match key.code {
-                        KeyCode::Down => {
-                            if !filtered.is_empty() && *cursor + 1 < filtered.len() {
-                                *cursor += 1;
-                            }
-                            ModalAction::None
-                        }
-                        KeyCode::Up => {
-                            *cursor = cursor.saturating_sub(1);
-                            ModalAction::None
-                        }
-                        KeyCode::PageUp => {
-                            *cursor = cursor.saturating_sub(step);
-                            ModalAction::None
-                        }
-                        KeyCode::PageDown => {
-                            if !filtered.is_empty() {
-                                *cursor = (*cursor + step).min(filtered.len() - 1);
-                            }
-                            ModalAction::None
-                        }
-                        KeyCode::Home => {
-                            *cursor = 0;
-                            ModalAction::None
-                        }
-                        KeyCode::End => {
-                            *cursor = filtered.len().saturating_sub(1);
-                            ModalAction::None
-                        }
-                        KeyCode::Char(' ') => {
-                            if let Some(&opt_idx) = filtered.get(*cursor) {
-                                if let Some(val) = chosen.get_mut(opt_idx) {
-                                    *val = !*val;
-                                }
-                            }
-                            ModalAction::None
-                        }
-                        KeyCode::Backspace => {
-                            filter.pop();
-                            let new_len = filtered_speaker_indices(options, filter).len();
-                            *cursor = (*cursor).min(new_len.saturating_sub(1));
-                            ModalAction::None
-                        }
-                        KeyCode::Char(c) => {
-                            filter.push(c);
-                            *cursor = 0;
-                            ModalAction::None
-                        }
-                        KeyCode::Enter | KeyCode::Esc => {
-                            let selected: Vec<String> = options
-                                .iter()
-                                .zip(chosen.iter())
-                                .filter(|&(_, &on)| on)
-                                .map(|((fname, _), _)| fname.clone())
-                                .collect();
-                            ModalAction::SaveSpeakers(selected, snapshot.clone())
-                        }
-                        _ => ModalAction::None,
-                    }
-                }
-                EventEditModal::ConfirmClose {
-                    selected,
-                    resume_notes,
-                    ..
-                } => match key.code {
-                    KeyCode::Up | KeyCode::Char('k') => {
-                        *selected = selected.saturating_sub(1);
-                        ModalAction::None
-                    }
-                    KeyCode::Down | KeyCode::Char('j') => {
-                        if *selected < 2 {
-                            *selected += 1;
-                        }
-                        ModalAction::None
-                    }
-                    KeyCode::Char('s') => ModalAction::ConfirmChoice(0, resume_notes.clone()),
-                    KeyCode::Esc => ModalAction::ConfirmChoice(1, resume_notes.clone()),
-                    KeyCode::Char('f') => ModalAction::ConfirmChoice(2, resume_notes.clone()),
-                    KeyCode::Enter => ModalAction::ConfirmChoice(*selected, resume_notes.clone()),
-                    _ => ModalAction::None,
-                },
+    let (Screen::EventDetail(st) | Screen::NewEvent(st)) = &mut app.screen else {
+        return EventModalAction::None;
+    };
+    let Some(modal) = &mut st.edit_modal else {
+        return EventModalAction::None;
+    };
+    match modal {
+        EventEditModal::Text { .. } => handle_event_text_modal_key(modal, key),
+        EventEditModal::Speakers { .. } => handle_event_speakers_modal_key(modal, key, step),
+        EventEditModal::ConfirmClose { .. } => handle_event_confirm_close_key(modal, key),
+    }
+}
+
+fn handle_event_text_modal_key(modal: &mut EventEditModal, key: KeyEvent) -> EventModalAction {
+    let EventEditModal::Text {
+        target,
+        buffer,
+        cursor,
+        multiline,
+        snapshot,
+        filename_snapshot,
+        ..
+    } = modal
+    else {
+        return EventModalAction::None;
+    };
+    match key.code {
+        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            EventModalAction::SaveText(
+                *target,
+                buffer.clone(),
+                snapshot.clone(),
+                filename_snapshot.clone(),
+            )
+        }
+        KeyCode::Enter if *multiline => {
+            insert_char_at(buffer, *cursor, '\n');
+            *cursor += 1;
+            EventModalAction::None
+        }
+        KeyCode::Enter => EventModalAction::SaveText(
+            *target,
+            buffer.clone(),
+            snapshot.clone(),
+            filename_snapshot.clone(),
+        ),
+        KeyCode::Esc => {
+            if *multiline && *buffer != snapshot.notes.clone().unwrap_or_default() {
+                EventModalAction::PromptConfirmNotes(buffer.clone(), *cursor, snapshot.clone())
+            } else {
+                EventModalAction::Revert(snapshot.clone(), Some(filename_snapshot.clone()))
             }
         }
+        KeyCode::Left => {
+            *cursor = cursor.saturating_sub(1);
+            EventModalAction::None
+        }
+        KeyCode::Right => {
+            if *cursor < buffer.chars().count() {
+                *cursor += 1;
+            }
+            EventModalAction::None
+        }
+        KeyCode::Home => {
+            *cursor = 0;
+            EventModalAction::None
+        }
+        KeyCode::End => {
+            *cursor = buffer.chars().count();
+            EventModalAction::None
+        }
+        KeyCode::Backspace => {
+            if *cursor > 0 {
+                *cursor -= 1;
+                remove_char_at(buffer, *cursor);
+            }
+            EventModalAction::None
+        }
+        KeyCode::Delete => {
+            if *cursor < buffer.chars().count() {
+                remove_char_at(buffer, *cursor);
+            }
+            EventModalAction::None
+        }
+        KeyCode::Char(c) => {
+            insert_char_at(buffer, *cursor, c);
+            *cursor += 1;
+            EventModalAction::None
+        }
+        _ => EventModalAction::None,
+    }
+}
+
+fn handle_event_speakers_modal_key(
+    modal: &mut EventEditModal,
+    key: KeyEvent,
+    step: usize,
+) -> EventModalAction {
+    let EventEditModal::Speakers {
+        options,
+        chosen,
+        filter,
+        cursor,
+        snapshot,
+    } = modal
+    else {
+        return EventModalAction::None;
+    };
+    let filtered = filtered_speaker_indices(options, filter);
+    match key.code {
+        KeyCode::Down if !filtered.is_empty() && *cursor + 1 < filtered.len() => *cursor += 1,
+        KeyCode::Up => *cursor = cursor.saturating_sub(1),
+        KeyCode::PageUp => *cursor = cursor.saturating_sub(step),
+        KeyCode::PageDown if !filtered.is_empty() => {
+            *cursor = (*cursor + step).min(filtered.len() - 1);
+        }
+        KeyCode::Home => *cursor = 0,
+        KeyCode::End => *cursor = filtered.len().saturating_sub(1),
+        KeyCode::Char(' ') => {
+            if let Some(&opt_idx) = filtered.get(*cursor) {
+                if let Some(val) = chosen.get_mut(opt_idx) {
+                    *val = !*val;
+                }
+            }
+        }
+        KeyCode::Backspace => {
+            filter.pop();
+            let new_len = filtered_speaker_indices(options, filter).len();
+            *cursor = (*cursor).min(new_len.saturating_sub(1));
+        }
+        KeyCode::Char(c) => {
+            filter.push(c);
+            *cursor = 0;
+        }
+        KeyCode::Enter | KeyCode::Esc => {
+            let selected = options
+                .iter()
+                .zip(chosen.iter())
+                .filter(|&(_, &on)| on)
+                .map(|((fname, _), _)| fname.clone())
+                .collect();
+            return EventModalAction::SaveSpeakers(selected, snapshot.clone());
+        }
+        _ => {}
+    }
+    EventModalAction::None
+}
+
+fn handle_event_confirm_close_key(modal: &mut EventEditModal, key: KeyEvent) -> EventModalAction {
+    let EventEditModal::ConfirmClose {
+        selected,
+        resume_notes,
+        ..
+    } = modal
+    else {
+        return EventModalAction::None;
+    };
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') => {
+            *selected = selected.saturating_sub(1);
+            EventModalAction::None
+        }
+        KeyCode::Down | KeyCode::Char('j') => {
+            if *selected < 2 {
+                *selected += 1;
+            }
+            EventModalAction::None
+        }
+        KeyCode::Char('s') => EventModalAction::ConfirmChoice(0, resume_notes.clone()),
+        KeyCode::Esc => EventModalAction::ConfirmChoice(1, resume_notes.clone()),
+        KeyCode::Char('f') => EventModalAction::ConfirmChoice(2, resume_notes.clone()),
+        KeyCode::Enter => EventModalAction::ConfirmChoice(*selected, resume_notes.clone()),
+        _ => EventModalAction::None,
+    }
+}
+
+fn commit_event_modal_change(app: &mut App, snap: OrganizedEvent, filename_snap: Option<String>) {
+    let is_new = match &app.screen {
+        Screen::EventDetail(st) | Screen::NewEvent(st) => st.is_new(),
         _ => return,
     };
+    if is_new {
+        if let Screen::NewEvent(st) = &mut app.screen {
+            st.edit_modal = None;
+        }
+    } else if persist_existing_event(app) {
+        if let Screen::EventDetail(st) = &mut app.screen {
+            st.edit_modal = None;
+        }
+    } else if let Screen::EventDetail(st) = &mut app.screen {
+        st.draft = snap;
+        if let Some(f) = filename_snap {
+            st.draft_filename = f;
+        }
+    }
+}
 
+fn apply_event_modal_action(app: &mut App, action: EventModalAction) {
     match action {
-        ModalAction::None => {}
-        ModalAction::PromptConfirmNotes(buf, cur, snap) => {
+        EventModalAction::None => {}
+        EventModalAction::PromptConfirmNotes(buf, cur, snap) => {
             if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
                 st.edit_modal = Some(EventEditModal::ConfirmClose {
                     title: " Unsaved Notes ",
@@ -747,7 +772,7 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
                 });
             }
         }
-        ModalAction::Revert(snap, filename_snap) => {
+        EventModalAction::Revert(snap, filename_snap) => {
             if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
                 st.draft = snap;
                 if let Some(f) = filename_snap {
@@ -756,128 +781,97 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
                 st.edit_modal = None;
             }
         }
-        ModalAction::SaveText(target, value, snap, filename_snap) => {
-            let is_new = match &mut app.screen {
-                Screen::EventDetail(st) | Screen::NewEvent(st) => {
-                    apply_event_text_target(
-                        &mut st.draft,
-                        &mut st.draft_filename,
-                        &mut st.filename_manually_edited,
-                        target,
-                        &value,
-                    );
-                    st.is_new()
-                }
-                _ => return,
+        EventModalAction::SaveText(target, value, snap, filename_snap) => {
+            let (Screen::EventDetail(st) | Screen::NewEvent(st)) = &mut app.screen else {
+                return;
             };
-            if is_new {
-                if let Screen::NewEvent(st) = &mut app.screen {
-                    if target == EventTextTarget::Filename {
-                        if let Err(err) = validate_event_filename(&st.draft_filename) {
-                            st.draft_filename = filename_snap;
-                            app.error_message = Some(format!("{err}"));
-                            return;
-                        }
-                    }
-                    st.edit_modal = None;
+            apply_event_text_target(
+                &mut st.draft,
+                &mut st.draft_filename,
+                &mut st.filename_manually_edited,
+                target,
+                &value,
+            );
+            if st.is_new() && target == EventTextTarget::Filename {
+                if let Err(err) = validate_event_filename(&st.draft_filename) {
+                    st.draft_filename = filename_snap;
+                    app.error_message = Some(format!("{err}"));
+                    return;
                 }
-            } else if persist_existing_event(app) {
-                if let Screen::EventDetail(st) = &mut app.screen {
-                    st.edit_modal = None;
-                }
-            } else if let Screen::EventDetail(st) = &mut app.screen {
-                st.draft = snap;
-                st.draft_filename = filename_snap;
             }
+            commit_event_modal_change(app, snap, Some(filename_snap));
         }
-        ModalAction::SaveSpeakers(speakers, snap) => {
-            let is_new = match &mut app.screen {
-                Screen::EventDetail(st) | Screen::NewEvent(st) => {
-                    st.draft.speakers = speakers;
-                    st.is_new()
-                }
-                _ => return,
+        EventModalAction::SaveSpeakers(speakers, snap) => {
+            let (Screen::EventDetail(st) | Screen::NewEvent(st)) = &mut app.screen else {
+                return;
             };
-            if is_new {
+            st.draft.speakers = speakers;
+            commit_event_modal_change(app, snap, None);
+        }
+        EventModalAction::ConfirmChoice(choice, resume_notes) => {
+            handle_event_confirm_choice(app, choice, resume_notes);
+        }
+    }
+}
+
+fn handle_event_confirm_choice(
+    app: &mut App,
+    choice: usize,
+    resume_notes: Option<(String, usize, OrganizedEvent)>,
+) {
+    let Some((buf, cur, snap)) = resume_notes else {
+        match choice {
+            0 => {
                 if let Screen::NewEvent(st) = &mut app.screen {
                     st.edit_modal = None;
                 }
-            } else if persist_existing_event(app) {
-                if let Screen::EventDetail(st) = &mut app.screen {
+                save_new_event(app);
+            }
+            1 => {
+                if let Screen::NewEvent(st) = &mut app.screen {
                     st.edit_modal = None;
                 }
-            } else if let Screen::EventDetail(st) = &mut app.screen {
-                st.draft = snap;
+            }
+            _ => {
+                app.screen = Screen::EventsList;
+                normalize_events_selection(app);
             }
         }
-        ModalAction::ConfirmChoice(choice, resume_notes) => {
-            if let Some((buf, cur, snap)) = resume_notes {
-                match choice {
-                    0 => {
-                        let is_new = match &mut app.screen {
-                            Screen::EventDetail(st) | Screen::NewEvent(st) => {
-                                apply_event_text_target(
-                                    &mut st.draft,
-                                    &mut st.draft_filename,
-                                    &mut st.filename_manually_edited,
-                                    EventTextTarget::Notes,
-                                    &buf,
-                                );
-                                st.is_new()
-                            }
-                            _ => return,
-                        };
-                        if is_new {
-                            if let Screen::NewEvent(st) = &mut app.screen {
-                                st.edit_modal = None;
-                            }
-                        } else if persist_existing_event(app) {
-                            if let Screen::EventDetail(st) = &mut app.screen {
-                                st.edit_modal = None;
-                            }
-                        } else if let Screen::EventDetail(st) = &mut app.screen {
-                            st.draft = snap;
-                        }
-                    }
-                    1 => {
-                        if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
-                            let fsnap = st.draft_filename.clone();
-                            st.edit_modal = Some(EventEditModal::Text {
-                                label: "Notes",
-                                target: EventTextTarget::Notes,
-                                buffer: buf,
-                                cursor: cur,
-                                multiline: true,
-                                snapshot: snap,
-                                filename_snapshot: fsnap,
-                            });
-                        }
-                    }
-                    _ => {
-                        if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
-                            st.draft = snap;
-                            st.edit_modal = None;
-                        }
-                    }
-                }
-            } else {
-                match choice {
-                    0 => {
-                        if let Screen::NewEvent(st) = &mut app.screen {
-                            st.edit_modal = None;
-                        }
-                        save_new_event(app);
-                    }
-                    1 => {
-                        if let Screen::NewEvent(st) = &mut app.screen {
-                            st.edit_modal = None;
-                        }
-                    }
-                    _ => {
-                        app.screen = Screen::EventsList;
-                        normalize_events_selection(app);
-                    }
-                }
+        return;
+    };
+
+    match choice {
+        0 => {
+            let (Screen::EventDetail(st) | Screen::NewEvent(st)) = &mut app.screen else {
+                return;
+            };
+            apply_event_text_target(
+                &mut st.draft,
+                &mut st.draft_filename,
+                &mut st.filename_manually_edited,
+                EventTextTarget::Notes,
+                &buf,
+            );
+            commit_event_modal_change(app, snap, None);
+        }
+        1 => {
+            if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
+                let fsnap = st.draft_filename.clone();
+                st.edit_modal = Some(EventEditModal::Text {
+                    label: "Notes",
+                    target: EventTextTarget::Notes,
+                    buffer: buf,
+                    cursor: cur,
+                    multiline: true,
+                    snapshot: snap,
+                    filename_snapshot: fsnap,
+                });
+            }
+        }
+        _ => {
+            if let Screen::EventDetail(st) | Screen::NewEvent(st) = &mut app.screen {
+                st.draft = snap;
+                st.edit_modal = None;
             }
         }
     }
