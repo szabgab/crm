@@ -42,4 +42,7 @@ jobs:
       - name: Run clippy
         run: cargo clippy -- --deny warnings
 
+      - name: Run clippy to check complexity
+        run: cargo clippy --lib --bins -- -D clippy::cognitive_complexity -D warnings
+
 
