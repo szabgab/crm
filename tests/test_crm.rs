@@ -1129,3 +1129,109 @@ fn test_read_google_contacts() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_coverage_lib_validation_and_google_contact_helpers() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_cov_lib_{unique}"));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Invalid config.toml returns Err
+    std::fs::write(dir.join("config.toml"), "not valid = [toml").unwrap();
+    assert!(crm::read_app_config(dir.to_str().unwrap()).is_err());
+
+    // save_app_config with page_size = 0 returns Err
+    let mut bad_cfg = crm::Config::default();
+    bad_cfg.tui.page_size = 0;
+    assert!(crm::save_app_config(&dir, &bad_cfg).is_err());
+
+    // validate_company error branches
+    let empty_name = crm::Company {
+        filename: String::new(),
+        name: "   ".to_string(),
+        url: "https://example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![],
+    };
+    assert!(crm::validate_company(&empty_name)
+        .unwrap_err()
+        .to_string()
+        .contains("Company name cannot be empty"));
+
+    let empty_meetup_date = crm::Company {
+        filename: String::new(),
+        name: "Acme".to_string(),
+        url: "https://example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![crm::Meetup {
+            date: " ".to_string(),
+            group: "Rust".to_string(),
+            comments: None,
+        }],
+    };
+    assert!(crm::validate_company(&empty_meetup_date)
+        .unwrap_err()
+        .to_string()
+        .contains("date cannot be empty"));
+
+    let empty_meetup_group = crm::Company {
+        filename: String::new(),
+        name: "Acme".to_string(),
+        url: "https://example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![crm::Meetup {
+            date: "2026.12.01".to_string(),
+            group: " ".to_string(),
+            comments: None,
+        }],
+    };
+    assert!(crm::validate_company(&empty_meetup_group)
+        .unwrap_err()
+        .to_string()
+        .contains("group cannot be empty"));
+
+    // save_company with empty filename returns Err
+    let empty_filename_company = crm::Company {
+        filename: String::new(),
+        name: "Acme".to_string(),
+        url: "https://example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![],
+    };
+    assert!(crm::save_company(&empty_filename_company).is_err());
+
+    // GoogleContact::display_name fallbacks and non_empty_fields without label
+    let nick = crm::GoogleContact {
+        nickname: "Ally".to_string(),
+        ..Default::default()
+    };
+    assert_eq!(nick.display_name(), "Ally");
+
+    let org = crm::GoogleContact {
+        organization_name: "Acme".to_string(),
+        ..Default::default()
+    };
+    assert_eq!(org.display_name(), "Acme");
+
+    let unnamed = crm::GoogleContact::default();
+    assert_eq!(unnamed.display_name(), "(Unnamed Contact)");
+    assert!(unnamed.non_empty_fields().is_empty());
+
+    let unlabeled_email = crm::GoogleContact {
+        email_1_value: "a@example.com".to_string(),
+        ..Default::default()
+    };
+    assert_eq!(
+        unlabeled_email.non_empty_fields(),
+        vec![("E-mail 1".to_string(), "a@example.com".to_string())]
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

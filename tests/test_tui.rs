@@ -4829,3 +4829,258 @@ fn test_tui_esc_clears_applied_search_in_list_views() {
     assert_eq!(crm::tui_google::google_contact_rows(&app).len(), 2);
     assert!(app.error_message.is_none());
 }
+
+#[test]
+fn test_coverage_google_detail_and_empty_contact() {
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let contacts = vec![crm::GoogleContact::default()];
+    let mut app =
+        App::with_today("tests/data/valid", vec![], None, today).with_google_contacts(contacts);
+
+    // Switch to GoogleContactsList and open detail on empty contact
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('g')));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::GoogleContactDetail(_)));
+
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("No contact fields available."));
+
+    // Unknown key, scroll keys, and quit
+    app.handle_key_event(key(KeyCode::Char('z')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('j')));
+    app.handle_key_event(key(KeyCode::Char('k')));
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(app.should_quit);
+
+    // Out-of-bounds contact index renders fallback cleanly
+    app.should_quit = false;
+    app.screen = Screen::GoogleContactDetail(Box::new(crm::tui_google::GoogleContactDetailState {
+        contact_idx: 99,
+        scroll_offset: 0,
+    }));
+    let missing_rendered = render_to_string(&mut app);
+    assert!(missing_rendered.contains("(Missing Contact)"));
+    assert!(missing_rendered.contains("Contact not found."));
+}
+
+#[test]
+fn test_coverage_config_relationships_channels_statuses_and_confirm_close() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_cov_cfg_{unique}"));
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+
+    let cfg = crm::Config {
+        tui: crm::TuiConfig::default(),
+        locations: crm::LocationsConfig {
+            countries: vec!["USA".to_string()],
+            states: vec![],
+            cities: vec![],
+        },
+        people: crm::PeopleConfig {
+            languages: vec![],
+            technologies: vec![],
+            relationships: vec!["Colleague".to_string()],
+            channels: vec!["Email".to_string()],
+            statuses: vec!["Active".to_string()],
+        },
+    };
+    crm::save_app_config(&dir, &cfg).unwrap();
+
+    let person_path = dir.join("people/alice.yaml");
+    let person = Person {
+        filename: person_path.to_string_lossy().to_string(),
+        name: "Alice".to_string(),
+        birthday: None,
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        languages: vec![],
+        technologies: vec![],
+        relationships: Some(vec!["Colleague".to_string()]),
+        status: "Active".to_string(),
+        comment: None,
+        todo: vec![Todo {
+            date: "2026.12.01".to_string(),
+            how: "Email".to_string(),
+            text: "Follow up".to_string(),
+        }],
+        events: vec![Event {
+            date: "2026.11.01".to_string(),
+            how: "Email".to_string(),
+            text: "Initial chat".to_string(),
+        }],
+    };
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    crm::save_person(&person, today, &cfg.locations, &cfg.people).unwrap();
+
+    let mut app = App::with_today(dir.to_str().unwrap(), vec![person], None, today)
+        .with_locations(cfg.locations.clone())
+        .with_people_config(cfg.people.clone());
+
+    // Open Config screen via Alt+c
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    assert!(matches!(app.screen, Screen::Config(_)));
+
+    // Navigate to Relationships (index 6), open, rename "Colleague" -> "Peer", Esc back
+    for _ in 0..6 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..9 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "Peer");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Navigate to Channels (index 7), open, rename "Email" -> "Mail", Esc back
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..5 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "Mail");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Navigate to Statuses (index 8), open, rename "Active" -> "Warm", Esc back
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..6 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(&mut app, "Warm");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Test ConfirmClose modal: Esc opens it, j/k navigate, Esc closes modal, Esc reopens, 's' saves & closes
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::Config(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(!matches!(app.screen, Screen::Config(_)));
+    assert_eq!(app.people[0].relationships, Some(vec!["Peer".to_string()]));
+    assert_eq!(app.people[0].todo[0].how, "Mail");
+    assert_eq!(app.people[0].events[0].how, "Mail");
+    assert_eq!(app.people[0].status, "Warm");
+
+    // Reopen Config, set page_size to 0 -> Enter shows error, Esc closes modal, then rename country and Esc -> 'f' discards
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Backspace));
+    type_str(&mut app, "0");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::Config(_)));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('a'));
+    type_str(&mut app, "Canada");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(!matches!(app.screen, Screen::Config(_)));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_coverage_company_detail_confirm_close_and_keys() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_cov_comp_{unique}"));
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+
+    let company_path = dir.join("companies/acme.yaml");
+    let company = crm::Company {
+        filename: company_path.to_string_lossy().to_string(),
+        name: "Acme".to_string(),
+        url: "https://acme.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![],
+    };
+    crm::save_company(&company).unwrap();
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app =
+        App::with_today(dir.to_str().unwrap(), vec![], None, today).with_companies(vec![company]);
+
+    // Switch to CompaniesList and open Acme
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::CompanyDetail(_)));
+
+    // Esc with no changes returns immediately
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Reopen, edit comments (MultiLineText modal -> exercises is_textarea_active), Esc to ConfirmClose
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('k')));
+    app.handle_key_event(key(KeyCode::Char('j')));
+    app.handle_key_event(key(KeyCode::Char('j')));
+    app.handle_key_event(key(KeyCode::Char('j')));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "A note");
+    app.handle_key_event(ctrl_key('s'));
+
+    // Esc opens ConfirmClose; test j/k, Esc, reopen + 'f' discard
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::CompanyDetail(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    // Reopen, edit comments, Esc -> Enter on option 0 (Save & Close)
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Saved note");
+    app.handle_key_event(ctrl_key('s'));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+    assert_eq!(app.companies[0].comments.as_deref(), Some("Saved note"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
