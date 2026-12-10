@@ -221,7 +221,6 @@ dependencies = [
  "csv",
  "deunicode",
  "directories",
- "google-contacts-csv",
  "ratatui",
  "regex",
  "serde",
@@ -393,16 +392,6 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "google-contacts-csv"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "183d42f75574721a9504cfee540c9fa6264ee1e00058f4654fbf63849d68d3dd"
-dependencies = [
- "csv",
- "serde",
 ]
 
 [[package]]
