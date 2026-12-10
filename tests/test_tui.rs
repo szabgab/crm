@@ -5099,3 +5099,87 @@ fn test_coverage_config_and_person_edge_branches() {
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
 }
+
+#[test]
+fn test_coverage_company_meetup_editor_and_config_list_edges() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_cov_edges_{unique}"));
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+
+    let company_path = dir.join("companies/acme.yaml");
+    let company = crm::Company {
+        filename: company_path.to_string_lossy().to_string(),
+        name: "Acme".to_string(),
+        url: "https://acme.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![],
+    };
+    crm::save_company(&company).unwrap();
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today(dir.to_str().unwrap(), vec![], None, today)
+        .with_companies(vec![company])
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open CompaniesList -> Acme -> Ctrl+A to add meetup -> test Up/Down & empty date/group validation
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('a'));
+
+    // Starts on Group -> Up to Date, clear prefilled date -> Ctrl+S error
+    app.handle_key_event(key(KeyCode::Up));
+    for _ in 0..10 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("date cannot be empty"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Type date, Down to Group, Down to Comments, Tab to Date, Up to Comments, Tab to Date, Down to Group
+    type_str(&mut app, "2026.12.01");
+    app.handle_key_event(key(KeyCode::Down)); // Group
+    app.handle_key_event(key(KeyCode::Up)); // Date
+    app.handle_key_event(key(KeyCode::Up)); // Comments
+    app.handle_key_event(key(KeyCode::Tab)); // Date
+    app.handle_key_event(key(KeyCode::Down)); // Group
+                                              // Empty group -> Ctrl+S error
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("group cannot be empty"));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down)); // Comments
+    app.handle_key_event(key(KeyCode::Esc)); // Cancel new meetup
+    app.handle_key_event(key(KeyCode::Esc)); // Back to CompaniesList
+
+    // Open Config -> Countries list editor -> test filter Down/unknown, list Down/unknown, text edit unknown
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    app.handle_key_event(key(KeyCode::Down)); // Countries
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Char('z'))); // unknown key in list
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Tab)); // unknown key in filter mode
+    app.handle_key_event(key(KeyCode::Enter)); // apply filter
+    app.handle_key_event(key(KeyCode::Enter)); // open ListItemInput
+    app.handle_key_event(key(KeyCode::Tab)); // unknown key in handle_text_edit_key
+    app.handle_key_event(key(KeyCode::Esc));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
