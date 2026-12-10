@@ -871,459 +871,53 @@ impl App {
     }
 
     pub(crate) fn handle_modal_key(&mut self, key: KeyEvent) {
-        enum ModalAction {
-            None,
-            Commit,
-            CancelAndRevert(Box<Person>, Option<String>),
-            ConfirmDelete(ItemKind, usize),
-            CancelDelete,
-            PromptCloseItem,
-            SaveConfirmedClose,
-            KeepEditing,
-            DiscardConfirmedClose,
-            ViewExistingPerson(Option<usize>, String),
-            DiscardNewPerson,
-            OpenNewCompany,
-            ValidationError(String),
-        }
-
-        let mut action = ModalAction::None;
         let step = self.tui_config.effective_page_size();
+        let action = self.dispatch_modal_key(key, step);
+        self.apply_modal_action(action);
+    }
 
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            if let Some(modal) = &mut st.edit_modal {
-                match modal {
-                    EditModal::Text {
-                        target,
-                        value,
-                        cursor,
-                        snapshot,
-                        filename_snapshot,
-                        had_validation_error,
-                        ..
-                    } => match key.code {
-                        KeyCode::Enter => {
-                            apply_text_target(
-                                &mut st.draft,
-                                &mut st.draft_filename,
-                                &mut st.filename_manually_edited,
-                                *target,
-                                value,
-                            );
-                            action = ModalAction::Commit;
-                        }
-                        KeyCode::Esc => {
-                            if *had_validation_error {
-                                action = ModalAction::CancelAndRevert(
-                                    Box::new(snapshot.clone()),
-                                    Some(filename_snapshot.clone()),
-                                );
-                            } else {
-                                apply_text_target(
-                                    &mut st.draft,
-                                    &mut st.draft_filename,
-                                    &mut st.filename_manually_edited,
-                                    *target,
-                                    value,
-                                );
-                                action = ModalAction::Commit;
-                            }
-                        }
-                        KeyCode::Left
-                        | KeyCode::Right
-                        | KeyCode::Home
-                        | KeyCode::End
-                        | KeyCode::Backspace
-                        | KeyCode::Delete
-                        | KeyCode::Char(_) => {
-                            apply_text_edit_key(value, cursor, key.code);
-                        }
-                        _ => {}
-                    },
-                    EditModal::MultiLineText {
-                        target,
-                        textarea,
-                        initial_text,
-                        snapshot,
-                        filename_snapshot,
-                    } => match key.code {
-                        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let val = textarea.lines().join("\n");
-                            apply_text_target(
-                                &mut st.draft,
-                                &mut st.draft_filename,
-                                &mut st.filename_manually_edited,
-                                *target,
-                                &val,
-                            );
-                            action = ModalAction::Commit;
-                        }
-                        KeyCode::Esc => {
-                            if textarea.lines().join("\n") == *initial_text {
-                                action = ModalAction::CancelAndRevert(
-                                    Box::new(snapshot.clone()),
-                                    Some(filename_snapshot.clone()),
-                                );
-                            } else {
-                                action = ModalAction::PromptCloseItem;
-                            }
-                        }
-                        _ => {
-                            textarea_input_with_clipboard(textarea, key, &mut self.clipboard);
-                        }
-                    },
-                    EditModal::SingleEnum {
-                        target,
-                        filter,
-                        selected,
-                        allow_none,
-                        snapshot,
-                        ..
-                    } => {
-                        let options = filtered_single_enum_options(
-                            *target,
-                            *allow_none,
-                            filter,
-                            &self.locations,
-                            &self.people_config,
-                        );
-                        match key.code {
-                            KeyCode::Up => {
-                                *selected = selected.saturating_sub(1);
-                            }
-                            KeyCode::Down => {
-                                if !options.is_empty() && *selected + 1 < options.len() {
-                                    *selected += 1;
-                                }
-                            }
-                            KeyCode::PageUp => {
-                                *selected = selected.saturating_sub(step);
-                            }
-                            KeyCode::PageDown => {
-                                if !options.is_empty() {
-                                    *selected = (*selected + step).min(options.len() - 1);
-                                }
-                            }
-                            KeyCode::Backspace => {
-                                filter.pop();
-                                *selected = 0;
-                            }
-                            KeyCode::Char(c) => {
-                                filter.push(c);
-                                *selected = 0;
-                            }
-                            KeyCode::Enter => {
-                                if let Some((opt_idx, _)) = options.get(*selected) {
-                                    apply_single_enum_target(
-                                        &mut st.draft,
-                                        *target,
-                                        *opt_idx,
-                                        &self.locations,
-                                        &self.people_config,
-                                    );
-                                    action = ModalAction::Commit;
-                                }
-                            }
-                            KeyCode::Esc => {
-                                action =
-                                    ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
-                            }
-                            _ => {}
-                        }
-                    }
-                    EditModal::CompanyPicker {
-                        filter,
-                        options,
-                        selected,
-                        snapshot,
-                    } => {
-                        let rows = company_picker_rows(options, filter);
-                        match key.code {
-                            KeyCode::Up => {
-                                *selected = selected.saturating_sub(1);
-                            }
-                            KeyCode::Down => {
-                                if !rows.is_empty() && *selected + 1 < rows.len() {
-                                    *selected += 1;
-                                }
-                            }
-                            KeyCode::PageUp => {
-                                *selected = selected.saturating_sub(step);
-                            }
-                            KeyCode::PageDown => {
-                                if !rows.is_empty() {
-                                    *selected = (*selected + step).min(rows.len() - 1);
-                                }
-                            }
-                            KeyCode::Backspace => {
-                                filter.pop();
-                                *selected = 0;
-                            }
-                            KeyCode::Char('a') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                                action = ModalAction::OpenNewCompany;
-                            }
-                            KeyCode::Char(c) => {
-                                filter.push(c);
-                                *selected = 0;
-                            }
-                            KeyCode::Enter => {
-                                if let Some((val, _)) = rows.get(*selected) {
-                                    st.draft.company = val.clone();
-                                    action = ModalAction::Commit;
-                                }
-                            }
-                            KeyCode::Esc => {
-                                action =
-                                    ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
-                            }
-                            _ => {}
-                        }
-                    }
-                    EditModal::MultiEnum {
-                        target,
-                        selected,
-                        chosen,
-                        ..
-                    } => {
-                        let total = multi_enum_len(*target, &self.people_config);
-                        match key.code {
-                            KeyCode::Up | KeyCode::Char('k') => {
-                                *selected = selected.saturating_sub(1);
-                            }
-                            KeyCode::Down | KeyCode::Char('j') => {
-                                if *selected + 1 < total {
-                                    *selected += 1;
-                                }
-                            }
-                            KeyCode::PageUp => {
-                                *selected = selected.saturating_sub(step);
-                            }
-                            KeyCode::PageDown => {
-                                if total > 0 {
-                                    *selected = (*selected + step).min(total - 1);
-                                }
-                            }
-                            KeyCode::Char(' ') => {
-                                if total > 0 {
-                                    if let Some(pos) = chosen.iter().position(|x| x == selected) {
-                                        chosen.remove(pos);
-                                    } else {
-                                        chosen.push(*selected);
-                                        chosen.sort_unstable();
-                                    }
-                                }
-                            }
-                            KeyCode::Enter | KeyCode::Esc => {
-                                apply_multi_enum_target(
-                                    &mut st.draft,
-                                    *target,
-                                    chosen,
-                                    &self.people_config,
-                                );
-                                action = ModalAction::Commit;
-                            }
-                            _ => {}
-                        }
-                    }
-                    EditModal::ItemEditor {
-                        kind,
-                        index,
-                        field,
-                        item_status,
-                        date,
-                        date_cursor,
-                        how,
-                        text_area,
-                        initial_item_status,
-                        initial_date,
-                        initial_how,
-                        initial_text,
-                        snapshot,
-                        had_validation_error,
-                        is_new,
-                    } => match key.code {
-                        KeyCode::Tab => {
-                            *field = match field {
-                                ItemField::Status => ItemField::Date,
-                                ItemField::Date => ItemField::How,
-                                ItemField::How => ItemField::Text,
-                                ItemField::Text => ItemField::Status,
-                            };
-                        }
-                        KeyCode::BackTab => {
-                            *field = match field {
-                                ItemField::Status => ItemField::Text,
-                                ItemField::Date => ItemField::Status,
-                                ItemField::How => ItemField::Date,
-                                ItemField::Text => ItemField::How,
-                            };
-                        }
-                        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let text_val = text_area.lines().join("\n");
-                            match validate_and_apply_item_editor(
-                                &mut st.draft,
-                                *kind,
-                                *index,
-                                *item_status,
-                                date,
-                                how.as_deref(),
-                                &text_val,
-                                *is_new,
-                            ) {
-                                Ok(()) => action = ModalAction::Commit,
-                                Err(msg) => {
-                                    *had_validation_error = true;
-                                    action = ModalAction::ValidationError(msg);
-                                }
-                            }
-                        }
-                        KeyCode::Esc => {
-                            let unchanged = *item_status == *initial_item_status
-                                && date == initial_date
-                                && *how == *initial_how
-                                && text_area.lines().join("\n") == *initial_text;
-                            if unchanged {
-                                action =
-                                    ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None);
-                            } else {
-                                action = ModalAction::PromptCloseItem;
-                            }
-                        }
-                        KeyCode::Up
-                        | KeyCode::Down
-                        | KeyCode::Left
-                        | KeyCode::Right
-                        | KeyCode::Char(' ')
-                            if *field == ItemField::Status =>
-                        {
-                            *item_status = match item_status {
-                                ItemKind::Todo => ItemKind::Event,
-                                ItemKind::Event => ItemKind::Todo,
-                            };
-                        }
-                        KeyCode::Up | KeyCode::Left if *field == ItemField::How => {
-                            *how = cycle_channel(how.as_deref(), &self.people_config.channels, -1);
-                        }
-                        KeyCode::Down | KeyCode::Right | KeyCode::Char(' ')
-                            if *field == ItemField::How =>
-                        {
-                            *how = cycle_channel(how.as_deref(), &self.people_config.channels, 1);
-                        }
-                        KeyCode::Backspace if *field == ItemField::How => {
-                            *how = None;
-                        }
-                        KeyCode::Char(c) if *field == ItemField::Status => {
-                            match c.to_ascii_lowercase() {
-                                't' => *item_status = ItemKind::Todo,
-                                'd' => *item_status = ItemKind::Event,
-                                _ => {}
-                            }
-                        }
-                        KeyCode::Char(c) if *field == ItemField::How => {
-                            // Jump to first channel starting with typed character
-                            let lower = c.to_ascii_lowercase();
-                            if let Some(ch) = self.people_config.channels.iter().find(|ch| {
-                                ch.chars()
-                                    .next()
-                                    .is_some_and(|fc| fc.to_ascii_lowercase() == lower)
-                            }) {
-                                *how = Some(ch.clone());
-                            }
-                        }
-                        _ if *field == ItemField::Text => {
-                            textarea_input_with_clipboard(text_area, key, &mut self.clipboard);
-                        }
-                        KeyCode::Left
-                        | KeyCode::Right
-                        | KeyCode::Home
-                        | KeyCode::End
-                        | KeyCode::Backspace
-                        | KeyCode::Delete
-                        | KeyCode::Char(_)
-                            if *field == ItemField::Date =>
-                        {
-                            apply_text_edit_key(date, date_cursor, key.code);
-                        }
-                        _ => {}
-                    },
-                    EditModal::ConfirmDelete { kind, index } => match key.code {
-                        KeyCode::Char('y') | KeyCode::Char('Y') => {
-                            action = ModalAction::ConfirmDelete(*kind, *index);
-                        }
-                        KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
-                            action = ModalAction::CancelDelete;
-                        }
-                        _ => {}
-                    },
-                    EditModal::ConfirmClose { selected, .. } => match key.code {
-                        KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
-                            *selected = selected.saturating_sub(1);
-                        }
-                        KeyCode::Down | KeyCode::Char('j') | KeyCode::Right => {
-                            if *selected < 2 {
-                                *selected += 1;
-                            }
-                        }
-                        KeyCode::Char('s') | KeyCode::Char('S') => {
-                            action = ModalAction::SaveConfirmedClose;
-                        }
-                        KeyCode::Char('f') | KeyCode::Char('F') => {
-                            action = ModalAction::DiscardConfirmedClose;
-                        }
-                        KeyCode::Esc => {
-                            action = ModalAction::KeepEditing;
-                        }
-                        KeyCode::Enter => {
-                            action = match *selected {
-                                0 => ModalAction::SaveConfirmedClose,
-                                1 => ModalAction::KeepEditing,
-                                _ => ModalAction::DiscardConfirmedClose,
-                            };
-                        }
-                        _ => {}
-                    },
-                    EditModal::ConfirmExistingPerson {
-                        selected,
-                        filename,
-                        existing_person_idx,
-                        ..
-                    } => match key.code {
-                        KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
-                            *selected = selected.saturating_sub(1);
-                        }
-                        KeyCode::Down | KeyCode::Char('j') | KeyCode::Right => {
-                            if *selected < 2 {
-                                *selected += 1;
-                            }
-                        }
-                        KeyCode::Char('v') | KeyCode::Char('V') => {
-                            action = ModalAction::ViewExistingPerson(
-                                *existing_person_idx,
-                                filename.clone(),
-                            );
-                        }
-                        KeyCode::Char('f') | KeyCode::Char('F') => {
-                            action = ModalAction::DiscardNewPerson;
-                        }
-                        KeyCode::Esc => {
-                            action = ModalAction::CancelDelete;
-                        }
-                        KeyCode::Enter => {
-                            action = match *selected {
-                                0 => ModalAction::ViewExistingPerson(
-                                    *existing_person_idx,
-                                    filename.clone(),
-                                ),
-                                1 => ModalAction::CancelDelete,
-                                _ => ModalAction::DiscardNewPerson,
-                            };
-                        }
-                        _ => {}
-                    },
+    fn dispatch_modal_key(&mut self, key: KeyEvent, step: usize) -> ModalAction {
+        let (Screen::PersonDetail(st) | Screen::NewPerson(st)) = &mut self.screen else {
+            return ModalAction::None;
+        };
+        let Some(modal) = &mut st.edit_modal else {
+            return ModalAction::None;
+        };
+        match modal {
+            EditModal::Text { .. } => handle_text_modal_key(st, key),
+            EditModal::MultiLineText { .. } => {
+                handle_multiline_modal_key(st, key, &mut self.clipboard)
+            }
+            EditModal::SingleEnum { .. } => {
+                handle_single_enum_modal_key(st, key, step, &self.locations, &self.people_config)
+            }
+            EditModal::CompanyPicker { .. } => handle_company_picker_modal_key(st, key, step),
+            EditModal::MultiEnum { .. } => {
+                handle_multi_enum_modal_key(st, key, step, &self.people_config)
+            }
+            EditModal::ItemEditor { .. } => handle_item_editor_modal_key(
+                st,
+                key,
+                &self.people_config.channels,
+                &mut self.clipboard,
+            ),
+            EditModal::ConfirmDelete { kind, index } => match key.code {
+                KeyCode::Char('y') | KeyCode::Char('Y') => {
+                    ModalAction::ConfirmDelete(*kind, *index)
                 }
+                KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => ModalAction::CancelDelete,
+                _ => ModalAction::None,
+            },
+            EditModal::ConfirmClose { selected, .. } => {
+                handle_confirm_close_modal_key(selected, key)
+            }
+            EditModal::ConfirmExistingPerson { .. } => {
+                handle_confirm_existing_person_modal_key(modal, key)
             }
         }
+    }
 
+    fn apply_modal_action(&mut self, action: ModalAction) {
         match action {
             ModalAction::None => {}
             ModalAction::Commit => {
@@ -1358,82 +952,7 @@ impl App {
                     ));
                 }
             }
-            ModalAction::SaveConfirmedClose => {
-                let resume =
-                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                        match st.edit_modal.take() {
-                            Some(EditModal::ConfirmClose { resume_modal, .. }) => resume_modal,
-                            other => {
-                                st.edit_modal = other;
-                                None
-                            }
-                        }
-                    } else {
-                        None
-                    };
-
-                if let Some(mut item_modal) = resume {
-                    let commit_res = if let Screen::PersonDetail(st) | Screen::NewPerson(st) =
-                        &mut self.screen
-                    {
-                        if let EditModal::ItemEditor {
-                            kind,
-                            index,
-                            item_status,
-                            date,
-                            how,
-                            text_area,
-                            had_validation_error,
-                            is_new,
-                            ..
-                        } = &mut *item_modal
-                        {
-                            let text_val = text_area.lines().join("\n");
-                            let res = validate_and_apply_item_editor(
-                                &mut st.draft,
-                                *kind,
-                                *index,
-                                *item_status,
-                                date,
-                                how.as_deref(),
-                                &text_val,
-                                *is_new,
-                            );
-                            if res.is_err() {
-                                *had_validation_error = true;
-                            }
-                            res
-                        } else if let EditModal::MultiLineText {
-                            target, textarea, ..
-                        } = &*item_modal
-                        {
-                            let val = textarea.lines().join("\n");
-                            apply_text_target(
-                                &mut st.draft,
-                                &mut st.draft_filename,
-                                &mut st.filename_manually_edited,
-                                *target,
-                                &val,
-                            );
-                            Ok(())
-                        } else {
-                            Ok(())
-                        }
-                    } else {
-                        Ok(())
-                    };
-
-                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                        st.edit_modal = Some(*item_modal);
-                    }
-                    match commit_res {
-                        Ok(()) => crate::tui_person::finish_edit_modal(self),
-                        Err(msg) => self.error_message = Some(msg),
-                    }
-                } else {
-                    crate::tui_person::save_current_screen(self);
-                }
-            }
+            ModalAction::SaveConfirmedClose => self.save_confirmed_close(),
             ModalAction::KeepEditing => {
                 if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
                     if let Some(EditModal::ConfirmClose { resume_modal, .. }) = st.edit_modal.take()
@@ -1442,95 +961,9 @@ impl App {
                     }
                 }
             }
-            ModalAction::DiscardConfirmedClose => {
-                let resume =
-                    if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-                        match st.edit_modal.take() {
-                            Some(EditModal::ConfirmClose { resume_modal, .. }) => resume_modal,
-                            other => {
-                                st.edit_modal = other;
-                                None
-                            }
-                        }
-                    } else {
-                        None
-                    };
-
-                if let Some(item_modal) = resume {
-                    match *item_modal {
-                        EditModal::ItemEditor { snapshot, .. } => {
-                            if let Screen::PersonDetail(st) | Screen::NewPerson(st) =
-                                &mut self.screen
-                            {
-                                st.draft = snapshot;
-                                st.clamp_focus();
-                            }
-                        }
-                        EditModal::MultiLineText {
-                            snapshot,
-                            filename_snapshot,
-                            ..
-                        } => {
-                            if let Screen::PersonDetail(st) | Screen::NewPerson(st) =
-                                &mut self.screen
-                            {
-                                st.draft = snapshot;
-                                st.draft_filename = filename_snapshot;
-                                st.clamp_focus();
-                            }
-                        }
-                        _ => {}
-                    }
-                    self.error_message = None;
-                } else {
-                    let return_to = match &self.screen {
-                        Screen::PersonDetail(st) | Screen::NewPerson(st) => st.return_to.clone(),
-                        _ => PersonReturnTarget::TodoList,
-                    };
-                    crate::tui_person::leave_person_detail(self, return_to);
-                }
-            }
+            ModalAction::DiscardConfirmedClose => self.discard_confirmed_close(),
             ModalAction::ViewExistingPerson(existing_idx, filename) => {
-                let prev_new_person = match &mut self.screen {
-                    Screen::NewPerson(st) => {
-                        let mut cloned = st.clone();
-                        cloned.edit_modal = None;
-                        cloned.clamp_focus();
-                        Some(cloned)
-                    }
-                    _ => None,
-                };
-                let existing_person = if let Some(idx) = existing_idx {
-                    self.people.get(idx).cloned().map(|p| (idx, p))
-                } else {
-                    let path = self.cm_path.join("people").join(&filename);
-                    match std::fs::read_to_string(&path)
-                        .map_err(anyhow::Error::from)
-                        .and_then(|s| {
-                            serde_yml::from_str::<Person>(&s).map_err(anyhow::Error::from)
-                        }) {
-                        Ok(mut person) => {
-                            person.filename = path.to_string_lossy().to_string();
-                            let idx = self.people.len();
-                            self.people.push(person.clone());
-                            Some((idx, person))
-                        }
-                        Err(err) => {
-                            self.error_message =
-                                Some(format!("Failed to load '{filename}': {err}"));
-                            None
-                        }
-                    }
-                };
-                if let Some((idx, person)) = existing_person {
-                    let mut state = DetailState::for_existing(idx, person, None);
-                    if let Some(prev) = prev_new_person {
-                        state.return_to = PersonReturnTarget::NewPerson(prev);
-                    }
-                    self.error_message = None;
-                    self.status_message = None;
-                    self.screen = Screen::PersonDetail(Box::new(state));
-                }
+                self.view_existing_person(existing_idx, filename);
             }
             ModalAction::DiscardNewPerson => {
                 let return_to = match &self.screen {
@@ -1552,6 +985,117 @@ impl App {
             }
             ModalAction::ValidationError(msg) => {
                 self.error_message = Some(msg);
+            }
+        }
+    }
+
+    fn take_confirm_close_resume(&mut self) -> Option<Box<EditModal>> {
+        let (Screen::PersonDetail(st) | Screen::NewPerson(st)) = &mut self.screen else {
+            return None;
+        };
+        match st.edit_modal.take() {
+            Some(EditModal::ConfirmClose { resume_modal, .. }) => resume_modal,
+            other => {
+                st.edit_modal = other;
+                None
+            }
+        }
+    }
+
+    fn save_confirmed_close(&mut self) {
+        let Some(mut item_modal) = self.take_confirm_close_resume() else {
+            crate::tui_person::save_current_screen(self);
+            return;
+        };
+
+        let commit_res = if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen
+        {
+            commit_resumed_modal(&mut item_modal, st)
+        } else {
+            Ok(())
+        };
+
+        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+            st.edit_modal = Some(*item_modal);
+        }
+        match commit_res {
+            Ok(()) => crate::tui_person::finish_edit_modal(self),
+            Err(msg) => self.error_message = Some(msg),
+        }
+    }
+
+    fn discard_confirmed_close(&mut self) {
+        let Some(item_modal) = self.take_confirm_close_resume() else {
+            let return_to = match &self.screen {
+                Screen::PersonDetail(st) | Screen::NewPerson(st) => st.return_to.clone(),
+                _ => PersonReturnTarget::TodoList,
+            };
+            crate::tui_person::leave_person_detail(self, return_to);
+            return;
+        };
+
+        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
+            match *item_modal {
+                EditModal::ItemEditor { snapshot, .. } => {
+                    st.draft = snapshot;
+                    st.clamp_focus();
+                }
+                EditModal::MultiLineText {
+                    snapshot,
+                    filename_snapshot,
+                    ..
+                } => {
+                    st.draft = snapshot;
+                    st.draft_filename = filename_snapshot;
+                    st.clamp_focus();
+                }
+                _ => {}
+            }
+        }
+        self.error_message = None;
+    }
+
+    fn view_existing_person(&mut self, existing_idx: Option<usize>, filename: String) {
+        let prev_new_person = match &mut self.screen {
+            Screen::NewPerson(st) => {
+                let mut cloned = st.clone();
+                cloned.edit_modal = None;
+                cloned.clamp_focus();
+                Some(cloned)
+            }
+            _ => None,
+        };
+        let existing_person = if let Some(idx) = existing_idx {
+            self.people.get(idx).cloned().map(|p| (idx, p))
+        } else {
+            self.load_existing_person_by_filename(&filename)
+        };
+        if let Some((idx, person)) = existing_person {
+            let mut state = DetailState::for_existing(idx, person, None);
+            if let Some(prev) = prev_new_person {
+                state.return_to = PersonReturnTarget::NewPerson(prev);
+            }
+            self.error_message = None;
+            self.status_message = None;
+            self.screen = Screen::PersonDetail(Box::new(state));
+        }
+    }
+
+    fn load_existing_person_by_filename(&mut self, filename: &str) -> Option<(usize, Person)> {
+        let path = self.cm_path.join("people").join(filename);
+        match std::fs::read_to_string(&path)
+            .map_err(anyhow::Error::from)
+            .and_then(|s| serde_yml::from_str::<Person>(&s).map_err(anyhow::Error::from))
+        {
+            Ok(mut person) => {
+                person.filename = path.to_string_lossy().to_string();
+                let idx = self.people.len();
+                self.people.push(person.clone());
+                Some((idx, person))
+            }
+            Err(err) => {
+                self.error_message = Some(format!("Failed to load '{filename}': {err}"));
+                None
             }
         }
     }
@@ -1975,6 +1519,489 @@ impl App {
             )
             .wrap(Wrap { trim: false });
         frame.render_widget(help, popup);
+    }
+}
+
+enum ModalAction {
+    None,
+    Commit,
+    CancelAndRevert(Box<Person>, Option<String>),
+    ConfirmDelete(ItemKind, usize),
+    CancelDelete,
+    PromptCloseItem,
+    SaveConfirmedClose,
+    KeepEditing,
+    DiscardConfirmedClose,
+    ViewExistingPerson(Option<usize>, String),
+    DiscardNewPerson,
+    OpenNewCompany,
+    ValidationError(String),
+}
+
+fn handle_text_modal_key(st: &mut DetailState, key: KeyEvent) -> ModalAction {
+    let Some(EditModal::Text {
+        target,
+        value,
+        cursor,
+        snapshot,
+        filename_snapshot,
+        had_validation_error,
+        ..
+    }) = &mut st.edit_modal
+    else {
+        return ModalAction::None;
+    };
+    match key.code {
+        KeyCode::Enter => {
+            apply_text_target(
+                &mut st.draft,
+                &mut st.draft_filename,
+                &mut st.filename_manually_edited,
+                *target,
+                value,
+            );
+            ModalAction::Commit
+        }
+        KeyCode::Esc => {
+            if *had_validation_error {
+                ModalAction::CancelAndRevert(
+                    Box::new(snapshot.clone()),
+                    Some(filename_snapshot.clone()),
+                )
+            } else {
+                apply_text_target(
+                    &mut st.draft,
+                    &mut st.draft_filename,
+                    &mut st.filename_manually_edited,
+                    *target,
+                    value,
+                );
+                ModalAction::Commit
+            }
+        }
+        KeyCode::Left
+        | KeyCode::Right
+        | KeyCode::Home
+        | KeyCode::End
+        | KeyCode::Backspace
+        | KeyCode::Delete
+        | KeyCode::Char(_) => {
+            apply_text_edit_key(value, cursor, key.code);
+            ModalAction::None
+        }
+        _ => ModalAction::None,
+    }
+}
+
+fn handle_multiline_modal_key(
+    st: &mut DetailState,
+    key: KeyEvent,
+    clipboard: &mut String,
+) -> ModalAction {
+    let Some(EditModal::MultiLineText {
+        target,
+        textarea,
+        initial_text,
+        snapshot,
+        filename_snapshot,
+    }) = &mut st.edit_modal
+    else {
+        return ModalAction::None;
+    };
+    match key.code {
+        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            let val = textarea.lines().join("\n");
+            apply_text_target(
+                &mut st.draft,
+                &mut st.draft_filename,
+                &mut st.filename_manually_edited,
+                *target,
+                &val,
+            );
+            ModalAction::Commit
+        }
+        KeyCode::Esc => {
+            if textarea.lines().join("\n") == *initial_text {
+                ModalAction::CancelAndRevert(
+                    Box::new(snapshot.clone()),
+                    Some(filename_snapshot.clone()),
+                )
+            } else {
+                ModalAction::PromptCloseItem
+            }
+        }
+        _ => {
+            textarea_input_with_clipboard(textarea, key, clipboard);
+            ModalAction::None
+        }
+    }
+}
+
+fn step_list_selection(selected: &mut usize, len: usize, step: usize, code: KeyCode) -> bool {
+    match code {
+        KeyCode::Up => *selected = selected.saturating_sub(1),
+        KeyCode::Down if len > 0 && *selected + 1 < len => *selected += 1,
+        KeyCode::PageUp => *selected = selected.saturating_sub(step),
+        KeyCode::PageDown if len > 0 => *selected = (*selected + step).min(len - 1),
+        _ => return false,
+    }
+    true
+}
+
+fn handle_single_enum_modal_key(
+    st: &mut DetailState,
+    key: KeyEvent,
+    step: usize,
+    locations: &LocationsConfig,
+    people_config: &PeopleConfig,
+) -> ModalAction {
+    let Some(EditModal::SingleEnum {
+        target,
+        filter,
+        selected,
+        allow_none,
+        snapshot,
+        ..
+    }) = &mut st.edit_modal
+    else {
+        return ModalAction::None;
+    };
+    let options =
+        filtered_single_enum_options(*target, *allow_none, filter, locations, people_config);
+    if step_list_selection(selected, options.len(), step, key.code) {
+        return ModalAction::None;
+    }
+    match key.code {
+        KeyCode::Backspace => {
+            filter.pop();
+            *selected = 0;
+        }
+        KeyCode::Char(c) => {
+            filter.push(c);
+            *selected = 0;
+        }
+        KeyCode::Enter => {
+            if let Some((opt_idx, _)) = options.get(*selected) {
+                apply_single_enum_target(
+                    &mut st.draft,
+                    *target,
+                    *opt_idx,
+                    locations,
+                    people_config,
+                );
+                return ModalAction::Commit;
+            }
+        }
+        KeyCode::Esc => return ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None),
+        _ => {}
+    }
+    ModalAction::None
+}
+
+fn handle_company_picker_modal_key(
+    st: &mut DetailState,
+    key: KeyEvent,
+    step: usize,
+) -> ModalAction {
+    let Some(EditModal::CompanyPicker {
+        filter,
+        options,
+        selected,
+        snapshot,
+    }) = &mut st.edit_modal
+    else {
+        return ModalAction::None;
+    };
+    let rows = company_picker_rows(options, filter);
+    if step_list_selection(selected, rows.len(), step, key.code) {
+        return ModalAction::None;
+    }
+    match key.code {
+        KeyCode::Backspace => {
+            filter.pop();
+            *selected = 0;
+        }
+        KeyCode::Char('a') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            return ModalAction::OpenNewCompany;
+        }
+        KeyCode::Char(c) => {
+            filter.push(c);
+            *selected = 0;
+        }
+        KeyCode::Enter => {
+            if let Some((val, _)) = rows.get(*selected) {
+                st.draft.company = val.clone();
+                return ModalAction::Commit;
+            }
+        }
+        KeyCode::Esc => return ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None),
+        _ => {}
+    }
+    ModalAction::None
+}
+
+fn handle_multi_enum_modal_key(
+    st: &mut DetailState,
+    key: KeyEvent,
+    step: usize,
+    people_config: &PeopleConfig,
+) -> ModalAction {
+    let Some(EditModal::MultiEnum {
+        target,
+        selected,
+        chosen,
+        ..
+    }) = &mut st.edit_modal
+    else {
+        return ModalAction::None;
+    };
+    let total = multi_enum_len(*target, people_config);
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') => *selected = selected.saturating_sub(1),
+        KeyCode::Down | KeyCode::Char('j') if *selected + 1 < total => *selected += 1,
+        KeyCode::PageUp => *selected = selected.saturating_sub(step),
+        KeyCode::PageDown if total > 0 => *selected = (*selected + step).min(total - 1),
+        KeyCode::Char(' ') if total > 0 => {
+            if let Some(pos) = chosen.iter().position(|x| x == selected) {
+                chosen.remove(pos);
+            } else {
+                chosen.push(*selected);
+                chosen.sort_unstable();
+            }
+        }
+        KeyCode::Enter | KeyCode::Esc => {
+            apply_multi_enum_target(&mut st.draft, *target, chosen, people_config);
+            return ModalAction::Commit;
+        }
+        _ => {}
+    }
+    ModalAction::None
+}
+
+fn handle_item_editor_modal_key(
+    st: &mut DetailState,
+    key: KeyEvent,
+    channels: &[String],
+    clipboard: &mut String,
+) -> ModalAction {
+    let Some(EditModal::ItemEditor {
+        kind,
+        index,
+        field,
+        item_status,
+        date,
+        date_cursor,
+        how,
+        text_area,
+        initial_item_status,
+        initial_date,
+        initial_how,
+        initial_text,
+        snapshot,
+        had_validation_error,
+        is_new,
+    }) = &mut st.edit_modal
+    else {
+        return ModalAction::None;
+    };
+
+    match key.code {
+        KeyCode::Tab => {
+            *field = match field {
+                ItemField::Status => ItemField::Date,
+                ItemField::Date => ItemField::How,
+                ItemField::How => ItemField::Text,
+                ItemField::Text => ItemField::Status,
+            };
+        }
+        KeyCode::BackTab => {
+            *field = match field {
+                ItemField::Status => ItemField::Text,
+                ItemField::Date => ItemField::Status,
+                ItemField::How => ItemField::Date,
+                ItemField::Text => ItemField::How,
+            };
+        }
+        KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            let text_val = text_area.lines().join("\n");
+            return match validate_and_apply_item_editor(
+                &mut st.draft,
+                *kind,
+                *index,
+                *item_status,
+                date,
+                how.as_deref(),
+                &text_val,
+                *is_new,
+            ) {
+                Ok(()) => ModalAction::Commit,
+                Err(msg) => {
+                    *had_validation_error = true;
+                    ModalAction::ValidationError(msg)
+                }
+            };
+        }
+        KeyCode::Esc => {
+            let unchanged = *item_status == *initial_item_status
+                && date == initial_date
+                && *how == *initial_how
+                && text_area.lines().join("\n") == *initial_text;
+            return if unchanged {
+                ModalAction::CancelAndRevert(Box::new(snapshot.clone()), None)
+            } else {
+                ModalAction::PromptCloseItem
+            };
+        }
+        _ => match *field {
+            ItemField::Status => handle_item_status_key(item_status, key.code),
+            ItemField::How => handle_item_how_key(how, channels, key.code),
+            ItemField::Text => textarea_input_with_clipboard(text_area, key, clipboard),
+            ItemField::Date => apply_text_edit_key(date, date_cursor, key.code),
+        },
+    }
+    ModalAction::None
+}
+
+fn handle_item_status_key(item_status: &mut ItemKind, code: KeyCode) {
+    match code {
+        KeyCode::Up | KeyCode::Down | KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') => {
+            *item_status = match item_status {
+                ItemKind::Todo => ItemKind::Event,
+                ItemKind::Event => ItemKind::Todo,
+            };
+        }
+        KeyCode::Char(c) => match c.to_ascii_lowercase() {
+            't' => *item_status = ItemKind::Todo,
+            'd' => *item_status = ItemKind::Event,
+            _ => {}
+        },
+        _ => {}
+    }
+}
+
+fn handle_item_how_key(how: &mut Option<String>, channels: &[String], code: KeyCode) {
+    match code {
+        KeyCode::Up | KeyCode::Left => *how = cycle_channel(how.as_deref(), channels, -1),
+        KeyCode::Down | KeyCode::Right | KeyCode::Char(' ') => {
+            *how = cycle_channel(how.as_deref(), channels, 1);
+        }
+        KeyCode::Backspace => *how = None,
+        KeyCode::Char(c) => {
+            let lower = c.to_ascii_lowercase();
+            if let Some(ch) = channels.iter().find(|ch| {
+                ch.chars()
+                    .next()
+                    .is_some_and(|fc| fc.to_ascii_lowercase() == lower)
+            }) {
+                *how = Some(ch.clone());
+            }
+        }
+        _ => {}
+    }
+}
+
+fn handle_confirm_close_modal_key(selected: &mut usize, key: KeyEvent) -> ModalAction {
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
+            *selected = selected.saturating_sub(1);
+            ModalAction::None
+        }
+        KeyCode::Down | KeyCode::Char('j') | KeyCode::Right => {
+            if *selected < 2 {
+                *selected += 1;
+            }
+            ModalAction::None
+        }
+        KeyCode::Char('s') | KeyCode::Char('S') => ModalAction::SaveConfirmedClose,
+        KeyCode::Char('f') | KeyCode::Char('F') => ModalAction::DiscardConfirmedClose,
+        KeyCode::Esc => ModalAction::KeepEditing,
+        KeyCode::Enter => match *selected {
+            0 => ModalAction::SaveConfirmedClose,
+            1 => ModalAction::KeepEditing,
+            _ => ModalAction::DiscardConfirmedClose,
+        },
+        _ => ModalAction::None,
+    }
+}
+
+fn handle_confirm_existing_person_modal_key(modal: &mut EditModal, key: KeyEvent) -> ModalAction {
+    let EditModal::ConfirmExistingPerson {
+        selected,
+        filename,
+        existing_person_idx,
+        ..
+    } = modal
+    else {
+        return ModalAction::None;
+    };
+    match key.code {
+        KeyCode::Up | KeyCode::Char('k') | KeyCode::Left => {
+            *selected = selected.saturating_sub(1);
+            ModalAction::None
+        }
+        KeyCode::Down | KeyCode::Char('j') | KeyCode::Right => {
+            if *selected < 2 {
+                *selected += 1;
+            }
+            ModalAction::None
+        }
+        KeyCode::Char('v') | KeyCode::Char('V') => {
+            ModalAction::ViewExistingPerson(*existing_person_idx, filename.clone())
+        }
+        KeyCode::Char('f') | KeyCode::Char('F') => ModalAction::DiscardNewPerson,
+        KeyCode::Esc => ModalAction::CancelDelete,
+        KeyCode::Enter => match *selected {
+            0 => ModalAction::ViewExistingPerson(*existing_person_idx, filename.clone()),
+            1 => ModalAction::CancelDelete,
+            _ => ModalAction::DiscardNewPerson,
+        },
+        _ => ModalAction::None,
+    }
+}
+
+fn commit_resumed_modal(item_modal: &mut EditModal, st: &mut DetailState) -> Result<(), String> {
+    match item_modal {
+        EditModal::ItemEditor {
+            kind,
+            index,
+            item_status,
+            date,
+            how,
+            text_area,
+            had_validation_error,
+            is_new,
+            ..
+        } => {
+            let text_val = text_area.lines().join("\n");
+            let res = validate_and_apply_item_editor(
+                &mut st.draft,
+                *kind,
+                *index,
+                *item_status,
+                date,
+                how.as_deref(),
+                &text_val,
+                *is_new,
+            );
+            if res.is_err() {
+                *had_validation_error = true;
+            }
+            res
+        }
+        EditModal::MultiLineText {
+            target, textarea, ..
+        } => {
+            let val = textarea.lines().join("\n");
+            apply_text_target(
+                &mut st.draft,
+                &mut st.draft_filename,
+                &mut st.filename_manually_edited,
+                *target,
+                &val,
+            );
+            Ok(())
+        }
+        _ => Ok(()),
     }
 }
 
