@@ -75,14 +75,6 @@ pub struct PeopleConfig {
     pub statuses: Vec<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct RootConfig {
-    pub cm: String,
-    #[serde(default)]
-    pub google_contacts: Option<String>,
-}
-
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Config {

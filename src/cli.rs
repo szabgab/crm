@@ -5,12 +5,15 @@ use crate::{
     next_birthday_info, read_app_config, read_companies, read_google_contacts, read_people, tui,
     validate_person_channels, validate_person_dates_and_order, validate_person_languages,
     validate_person_locations, validate_person_relationships, validate_person_statuses,
-    validate_person_technologies, Company, Meetup, Person, RootConfig,
+    validate_person_technologies, Company, Meetup, Person,
 };
 
 #[derive(Parser)]
 #[command(version)]
 pub struct Cli {
+    #[arg(help = "Path to the CRM data directory")]
+    pub path: String,
+
     #[arg(
         long,
         help = "Show the todo items that have passed or are due in N days (default 1)"
@@ -38,24 +41,24 @@ pub struct Cli {
 pub fn run() -> anyhow::Result<()> {
     let args = Cli::parse();
 
-    let bd = directories::BaseDirs::new().unwrap();
-    let home_dir = bd.home_dir();
-
-    let config_file = home_dir.join(".crm.toml");
-    let config_str = std::fs::read_to_string(config_file)?;
-    let root_config: RootConfig = toml::from_str(&config_str)?;
-    let config = read_app_config(root_config.cm.as_str())?;
+    let cm_path = args.path.as_str();
+    let config = read_app_config(cm_path)?;
 
     let now = chrono::Local::now();
 
-    let companies = read_companies(root_config.cm.as_str());
-    let people = read_people(root_config.cm.as_str())?;
-    let google_contacts = match root_config.google_contacts.as_deref() {
-        Some(path) => read_google_contacts(path)?,
-        None => Vec::new(),
+    let companies = read_companies(cm_path);
+    let people = read_people(cm_path)?;
+    let google_contacts_path = std::path::Path::new(cm_path).join("google/contacts.csv");
+    let google_contacts = if google_contacts_path.exists() {
+        let path_str = google_contacts_path
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid path: {}", google_contacts_path.display()))?;
+        read_google_contacts(path_str)?
+    } else {
+        Vec::new()
     };
-    let event_tasks_config = events::read_event_tasks_config(root_config.cm.as_str())?;
-    let organized_events = events::read_organized_events(root_config.cm.as_str())?;
+    let event_tasks_config = events::read_event_tasks_config(cm_path)?;
+    let organized_events = events::read_organized_events(cm_path)?;
     for event in &organized_events {
         events::validate_organized_event(event, &people, &event_tasks_config)?;
     }
@@ -85,7 +88,7 @@ pub fn run() -> anyhow::Result<()> {
 
     if !args.meetups && args.todo.is_none() && !args.warn {
         tui::run_tui(
-            root_config.cm.as_str(),
+            cm_path,
             people,
             companies,
             google_contacts,

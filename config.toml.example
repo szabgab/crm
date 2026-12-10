@@ -1,6 +1,6 @@
 # CRM Data Directory Configuration Skeleton
 #
-# Copy this file to `<cm>/config.toml` (where `cm` is configured in `~/.crm.toml`)
+# Copy this file to `<cm>/config.toml` (inside the CRM data directory passed to `crm`)
 # and adjust the lists and settings for your setup:
 #   cp config.toml.example /path/to/your/cm/config.toml
 

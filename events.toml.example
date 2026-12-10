@@ -1,5 +1,5 @@
 # Example Event Organizer task checklist configuration.
-# Copy this file to `<cm>/events.toml` (where `cm` is configured in `~/.crm.toml`)
+# Copy this file to `<cm>/events.toml` (inside the CRM data directory passed to `crm`)
 # and customize the ordered list of tasks tracked for each event.
 
 tasks = [

@@ -3,7 +3,7 @@
 ## Overview
 
 `crm` is a command-line Customer Relationship Management (CRM) tool written in Rust:
-- Reads YAML data files for people and companies from a local directory configured via `~/.crm.toml`
+- Reads YAML data files for people and companies from a local directory passed on the command line (`crm <path>`)
 - Validates file schemas, locations, languages, technologies, and dates
 - Provides CLI options to list upcoming/overdue TODO items and company-hosted meetups
 
@@ -11,14 +11,10 @@
 
 ## Configuration
 
-Configuration is split into two TOML files:
-- `~/.crm.toml` (resolved via `directories::BaseDirs`): specifies only the `cm` directory path (`RootConfig`; skeleton in [crm.toml.example](crm.toml.example)).
+The CRM data directory (`<cm>`) is passed as a required positional argument on the command line (`crm <path>`). Inside `<cm>`, the application reads:
 - `<cm>/config.toml`: specifies `[tui]`, `[locations]`, and `[people]` (`Config`; skeleton in [config.toml.example](config.toml.example)).
-
-### Root Configuration (`~/.crm.toml` / `RootConfig`)
-
-- `cm` (`String`, required): Path to the base directory holding the CRM data subdirectories (`people/`, `companies/`, `events/`) and `<cm>/config.toml`, `<cm>/events.toml`.
-- `google_contacts` (`Option<String>`, optional): Path to a read-only Google Contacts CSV export file used to populate the TUI Google Contacts listing view.
+- `<cm>/events.toml`: specifies event checklist tasks (`EventTasksConfig`; skeleton in [events.toml.example](events.toml.example)).
+- `<cm>/google/contacts.csv`: optional read-only Google Contacts CSV export file used to populate the TUI Google Contacts listing view.
 
 ### Data Directory Configuration (`<cm>/config.toml` / `Config`)
 
@@ -50,11 +46,6 @@ Configuration is split into two TOML files:
 - `channels` (`Vec<String>`, optional, default `[]`): Allowed channel names for `Todo::how` and `Event::how`.
 - `statuses` (`Vec<String>`, optional, default `[]`): Allowed status names for `Person::status`.
 
-Example `~/.crm.toml`:
-```toml
-cm = "/path/to/notes/cm"
-```
-
 Example `<cm>/config.toml`:
 ```toml
 [tui]
@@ -74,7 +65,7 @@ technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "Typ
 
 ## Directory Structure & File Naming Rules
 
-Under the directory specified by `cm`, the application expects two subdirectories:
+Under the directory `<cm>` passed on the command line, the application expects two subdirectories:
 
 1. `<cm>/people/` — Contains YAML files describing individual contacts (`Person`).
 2. `<cm>/companies/` — Contains YAML files describing organizations (`Company`).

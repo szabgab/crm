@@ -284,18 +284,10 @@ fn test_cli_validate_flag_valid_and_invalid() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
 
     // 1. Valid data with --validate (even combined with --meetups) exits 0 and prints nothing
-    let valid_home = std::env::temp_dir().join(format!("crm-validate-ok-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&valid_home);
-    fs::create_dir_all(&valid_home).expect("create temp home");
     let valid_cm = manifest_dir.join("tests/data/valid");
-    fs::write(
-        valid_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", valid_cm.display()),
-    )
-    .expect("write .crm.toml");
 
     let output = Command::new(bin)
-        .env("HOME", &valid_home)
+        .arg(&valid_cm)
         .args(["--validate", "--meetups"])
         .output()
         .expect("run crm --validate");
@@ -309,12 +301,17 @@ fn test_cli_validate_flag_valid_and_invalid() {
         "Expected no stdout with --validate, got: {}",
         String::from_utf8_lossy(&output.stdout)
     );
-    let _ = fs::remove_dir_all(&valid_home);
+
+    // 1b. Running crm with no path argument exits non-zero
+    let no_args_output = Command::new(bin).output().expect("run crm with no args");
+    assert!(
+        !no_args_output.status.success(),
+        "Expected non-zero exit when path argument is omitted"
+    );
 
     // 2. Invalid data (missing country) with --validate exits non-zero
-    let bad_home = std::env::temp_dir().join(format!("crm-validate-err-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&bad_home);
-    let bad_cm = bad_home.join("cm");
+    let bad_cm = std::env::temp_dir().join(format!("crm-validate-err-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&bad_cm);
     fs::create_dir_all(bad_cm.join("companies")).expect("create companies dir");
     fs::create_dir_all(bad_cm.join("people")).expect("create people dir");
     fs::copy(
@@ -322,14 +319,9 @@ fn test_cli_validate_flag_valid_and_invalid() {
         bad_cm.join("people/no-country.yaml"),
     )
     .expect("copy invalid person");
-    fs::write(
-        bad_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", bad_cm.display()),
-    )
-    .expect("write .crm.toml");
 
     let bad_output = Command::new(bin)
-        .env("HOME", &bad_home)
+        .arg(&bad_cm)
         .arg("--validate")
         .output()
         .expect("run crm --validate on invalid data");
@@ -337,10 +329,11 @@ fn test_cli_validate_flag_valid_and_invalid() {
         !bad_output.status.success(),
         "Expected non-zero exit on invalid data"
     );
-    let _ = fs::remove_dir_all(&bad_home);
+    let _ = fs::remove_dir_all(&bad_cm);
 
     // 3. --tui flag no longer exists (TUI is the default when no flags are provided)
     let tui_flag_output = Command::new(bin)
+        .arg(&valid_cm)
         .arg("--tui")
         .output()
         .expect("run crm --tui");
@@ -350,10 +343,9 @@ fn test_cli_validate_flag_valid_and_invalid() {
     );
 
     // 4. Unsorted events fail --validate
-    let unsorted_ev_home =
+    let unsorted_ev_cm =
         std::env::temp_dir().join(format!("crm-validate-unsorted-ev-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&unsorted_ev_home);
-    let unsorted_ev_cm = unsorted_ev_home.join("cm");
+    let _ = fs::remove_dir_all(&unsorted_ev_cm);
     fs::create_dir_all(unsorted_ev_cm.join("companies")).expect("create companies dir");
     fs::create_dir_all(unsorted_ev_cm.join("people")).expect("create people dir");
     fs::copy(
@@ -362,13 +354,8 @@ fn test_cli_validate_flag_valid_and_invalid() {
     )
     .expect("copy unsorted events person");
     fs::write(unsorted_ev_cm.join("config.toml"), TEST_LOCATIONS_TOML).expect("write config.toml");
-    fs::write(
-        unsorted_ev_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", unsorted_ev_cm.display()),
-    )
-    .expect("write .crm.toml");
     let unsorted_ev_out = Command::new(bin)
-        .env("HOME", &unsorted_ev_home)
+        .arg(&unsorted_ev_cm)
         .arg("--validate")
         .output()
         .expect("run crm --validate on unsorted events");
@@ -381,13 +368,12 @@ fn test_cli_validate_flag_valid_and_invalid() {
         "Unexpected stderr: {}",
         String::from_utf8_lossy(&unsorted_ev_out.stderr)
     );
-    let _ = fs::remove_dir_all(&unsorted_ev_home);
+    let _ = fs::remove_dir_all(&unsorted_ev_cm);
 
     // 5. Unsorted todo items fail --validate
-    let unsorted_todo_home =
+    let unsorted_todo_cm =
         std::env::temp_dir().join(format!("crm-validate-unsorted-todo-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&unsorted_todo_home);
-    let unsorted_todo_cm = unsorted_todo_home.join("cm");
+    let _ = fs::remove_dir_all(&unsorted_todo_cm);
     fs::create_dir_all(unsorted_todo_cm.join("companies")).expect("create companies dir");
     fs::create_dir_all(unsorted_todo_cm.join("people")).expect("create people dir");
     fs::copy(
@@ -397,13 +383,8 @@ fn test_cli_validate_flag_valid_and_invalid() {
     .expect("copy unsorted todo person");
     fs::write(unsorted_todo_cm.join("config.toml"), TEST_LOCATIONS_TOML)
         .expect("write config.toml");
-    fs::write(
-        unsorted_todo_home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", unsorted_todo_cm.display()),
-    )
-    .expect("write .crm.toml");
     let unsorted_todo_out = Command::new(bin)
-        .env("HOME", &unsorted_todo_home)
+        .arg(&unsorted_todo_cm)
         .arg("--validate")
         .output()
         .expect("run crm --validate on unsorted todo");
@@ -416,7 +397,7 @@ fn test_cli_validate_flag_valid_and_invalid() {
         "Unexpected stderr: {}",
         String::from_utf8_lossy(&unsorted_todo_out.stderr)
     );
-    let _ = fs::remove_dir_all(&unsorted_todo_home);
+    let _ = fs::remove_dir_all(&unsorted_todo_cm);
 }
 
 #[test]
@@ -425,9 +406,8 @@ fn test_cli_warn_flag_missing_how() {
     use std::process::Command;
 
     let bin = env!("CARGO_BIN_EXE_crm");
-    let home = std::env::temp_dir().join(format!("crm-warn-test-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&home);
-    let cm_dir = home.join("cm");
+    let cm_dir = std::env::temp_dir().join(format!("crm-warn-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&cm_dir);
     fs::create_dir_all(cm_dir.join("companies")).expect("create companies dir");
     fs::create_dir_all(cm_dir.join("people")).expect("create people dir");
 
@@ -452,11 +432,6 @@ todo:
 "#;
     fs::write(cm_dir.join("people/warn-person.yaml"), person_yaml).expect("write person");
     fs::write(cm_dir.join("config.toml"), TEST_LOCATIONS_TOML).expect("write config.toml");
-    fs::write(
-        home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", cm_dir.display()),
-    )
-    .expect("write .crm.toml");
 
     // Missing `how` is now rejected on load
     assert!(read_people(cm_dir.to_str().unwrap()).is_err());
@@ -482,7 +457,7 @@ todo:
     assert!(crm::collect_missing_how_warnings(&people).is_empty());
 
     let output = Command::new(bin)
-        .env("HOME", &home)
+        .arg(&cm_dir)
         .arg("--warn")
         .output()
         .expect("run crm --warn");
@@ -518,7 +493,7 @@ todo: []
     fs::write(cm_dir.join("people/linked-person.yaml"), linked_person).expect("write linked");
 
     let warn_out = Command::new(bin)
-        .env("HOME", &home)
+        .arg(&cm_dir)
         .arg("--warn")
         .output()
         .expect("run crm --warn with free-text company");
@@ -533,7 +508,7 @@ todo: []
         "Did not expect warning for Linked Person, got: {stderr}"
     );
 
-    let _ = fs::remove_dir_all(&home);
+    let _ = fs::remove_dir_all(&cm_dir);
 }
 
 #[test]
@@ -721,11 +696,6 @@ fn test_validate_person_statuses_against_config() {
 
 #[test]
 fn test_skeleton_config_file_parses_and_validates_fixtures() {
-    let root_content = std::fs::read_to_string("crm.toml.example").expect("read crm.toml.example");
-    let root_config: crm::RootConfig =
-        toml::from_str(&root_content).expect("parse crm.toml.example");
-    assert!(!root_config.cm.is_empty());
-
     let content = std::fs::read_to_string("config.toml.example").expect("read config.toml.example");
     let config: crm::Config = toml::from_str(&content).expect("parse config.toml.example");
     assert_eq!(config.tui.page_size, 20);
@@ -786,26 +756,16 @@ fn test_enum_as_str_and_validation_errors() {
 
 #[test]
 fn test_cli_meetups_and_todo_flags() {
-    use std::fs;
     use std::process::Command;
 
     let bin = env!("CARGO_BIN_EXE_crm");
-    let home = std::env::temp_dir().join(format!("crm-cli-flags-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&home);
-    fs::create_dir_all(&home).expect("create temp home");
-
     let valid_dir = std::path::Path::new("tests/data/valid")
         .canonicalize()
         .expect("canonicalize tests/data/valid");
-    fs::write(
-        home.join(".crm.toml"),
-        format!("cm = \"{}\"\n", valid_dir.display()),
-    )
-    .expect("write .crm.toml");
 
     let meetups_out = Command::new(bin)
+        .arg(&valid_dir)
         .arg("--meetups")
-        .env("HOME", &home)
         .output()
         .expect("run crm --meetups");
     assert!(meetups_out.status.success());
@@ -814,8 +774,8 @@ fn test_cli_meetups_and_todo_flags() {
     assert!(meetups_stdout.contains("Acme Corp"));
 
     let todo_out = Command::new(bin)
+        .arg(&valid_dir)
         .args(["--todo", "255"])
-        .env("HOME", &home)
         .output()
         .expect("run crm --todo 255");
     assert!(todo_out.status.success());
@@ -823,13 +783,11 @@ fn test_cli_meetups_and_todo_flags() {
     assert!(todo_stdout.contains("TODO items due in the next 255 days:"));
 
     let todo_zero_out = Command::new(bin)
+        .arg(&valid_dir)
         .args(["--todo", "0"])
-        .env("HOME", &home)
         .output()
         .expect("run crm --todo 0");
     assert!(todo_zero_out.status.success());
-
-    let _ = fs::remove_dir_all(&home);
 }
 
 #[test]
@@ -1063,6 +1021,7 @@ fn test_cli_show_meetups_and_todo_with_birthdays() {
     }];
 
     let cli_meetups = crm::cli::Cli {
+        path: String::new(),
         meetups: true,
         todo: None,
         validate: false,
@@ -1071,6 +1030,7 @@ fn test_cli_show_meetups_and_todo_with_birthdays() {
     crm::cli::show_meetups(&cli_meetups, companies.clone());
 
     let cli_no_meetups = crm::cli::Cli {
+        path: String::new(),
         meetups: false,
         todo: Some(30),
         validate: false,
@@ -1106,25 +1066,16 @@ fn test_lib_error_branches() {
 }
 
 #[test]
-fn test_root_config_and_read_google_contacts() {
-    let without_google: crm::RootConfig = toml::from_str("cm = \"/tmp/cm\"\n").unwrap();
-    assert_eq!(without_google.cm, "/tmp/cm");
-    assert_eq!(without_google.google_contacts, None);
-
-    let with_google: crm::RootConfig =
-        toml::from_str("cm = \"/tmp/cm\"\ngoogle_contacts = \"/tmp/contacts.csv\"\n").unwrap();
-    assert_eq!(
-        with_google.google_contacts.as_deref(),
-        Some("/tmp/contacts.csv")
-    );
-
+fn test_read_google_contacts() {
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     let dir = std::env::temp_dir().join(format!("crm_test_google_{unique}"));
-    std::fs::create_dir_all(&dir).unwrap();
-    let csv_path = dir.join("contacts.csv");
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("google")).unwrap();
+    let csv_path = dir.join("google/contacts.csv");
     let header = "First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonetic Last Name,Name Prefix,Name Suffix,Nickname,File As,Organization Name,Organization Title,Organization Department,Birthday,Notes,Photo,Labels,E-mail 1 - Label,E-mail 1 - Value,E-mail 2 - Label,E-mail 2 - Value,E-mail 3 - Label,E-mail 3 - Value,E-mail 4 - Label,E-mail 4 - Value,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value,Phone 3 - Label,Phone 3 - Value,Phone 4 - Label,Phone 4 - Value,Phone 5 - Label,Phone 5 - Value,Address 1 - Label,Address 1 - Formatted,Address 1 - Street,Address 1 - City,Address 1 - PO Box,Address 1 - Region,Address 1 - Postal Code,Address 1 - Country,Address 1 - Extended Address,Address 2 - Label,Address 2 - Formatted,Address 2 - Street,Address 2 - City,Address 2 - PO Box,Address 2 - Region,Address 2 - Postal Code,Address 2 - Country,Address 2 - Extended Address,Relation 1 - Label,Relation 1 - Value,Website 1 - Label,Website 1 - Value,Event 1 - Label,Event 1 - Value,Custom Field 1 - Label,Custom Field 1 - Value";
     let pad = ",".repeat(58);
     let csv_content = format!("{header}\nAlice,Marie,Smith{pad}\nBob,,Jones{pad}\n",);
@@ -1151,7 +1102,29 @@ fn test_root_config_and_read_google_contacts() {
     // Verify file is never modified
     assert_eq!(std::fs::read_to_string(&csv_path).unwrap(), csv_content);
 
-    // Missing file returns Err
+    // CLI loads <path>/google/contacts.csv when present
+    let bin = env!("CARGO_BIN_EXE_crm");
+    let ok_out = std::process::Command::new(bin)
+        .arg(&dir)
+        .arg("--validate")
+        .output()
+        .expect("run crm --validate with google/contacts.csv");
+    assert!(
+        ok_out.status.success(),
+        "Expected success, stderr: {}",
+        String::from_utf8_lossy(&ok_out.stderr)
+    );
+
+    // Invalid <path>/google/contacts.csv fails CLI validation
+    std::fs::write(&csv_path, "bad,header\n1\n").unwrap();
+    let err_out = std::process::Command::new(bin)
+        .arg(&dir)
+        .arg("--validate")
+        .output()
+        .expect("run crm --validate with invalid google/contacts.csv");
+    assert!(!err_out.status.success());
+
+    // Missing file returns Err from read_google_contacts
     assert!(crm::read_google_contacts(dir.join("missing.csv").to_str().unwrap()).is_err());
 
     let _ = std::fs::remove_dir_all(&dir);

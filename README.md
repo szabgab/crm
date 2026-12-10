@@ -7,16 +7,10 @@ Search
 * Google contact
 
 
-Create a file called `~/.crm.toml` with a path to the contacts.csv exported from Google and a path to the folder that holds the data of the crm.
-
-```
-google_contacts = "/path/to/google/contacts.csv"
-cm = "/path/to/cm"
-```
-
+Pass the path to the folder that holds the data of the crm (and optionally `google/contacts.csv` exported from Google inside that folder).
 
 Run:
 
 ```
-cargo run
+cargo run -- /path/to/cm
 ```
