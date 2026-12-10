@@ -645,3 +645,104 @@ fn test_tui_events_coverage_modals_edit_and_help() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_events_coverage_edge_branches() {
+    let tmp = std::env::temp_dir().join(format!("crm_tui_events_cov_edge_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("people")).unwrap();
+    fs::create_dir_all(tmp.join("companies")).unwrap();
+    fs::create_dir_all(tmp.join("events")).unwrap();
+    fs::write(tmp.join("events.toml"), "tasks = [\"Task A\"]\n").unwrap();
+
+    let ev1 = OrganizedEvent {
+        filename: tmp.join("events/alpha.yaml").to_string_lossy().to_string(),
+        title: "Alpha".to_string(),
+        date: Some("2026.12.01".to_string()),
+        speakers: vec![],
+        url: None,
+        permalink: None,
+        done_tasks: vec![],
+        notes: None,
+    };
+    let ev2 = OrganizedEvent {
+        filename: tmp.join("events/beta.yaml").to_string_lossy().to_string(),
+        title: "Beta".to_string(),
+        date: Some("2026.12.01".to_string()),
+        speakers: vec![],
+        url: None,
+        permalink: None,
+        done_tasks: vec![],
+        notes: None,
+    };
+    let tasks_cfg = EventTasksConfig {
+        tasks: vec!["Task A".to_string()],
+    };
+    crm::events::save_organized_event(&ev1, &[], &tasks_cfg).unwrap();
+    crm::events::save_organized_event(&ev2, &[], &tasks_cfg).unwrap();
+
+    // sorted_event_indices tie-breaks by title when dates match
+    assert_eq!(
+        crm::tui_events::sorted_event_indices(&[ev2.clone(), ev1.clone()]),
+        vec![1, 0]
+    );
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today(tmp.to_str().unwrap(), vec![], None, today)
+        .with_events(vec![ev1, ev2], tasks_cfg);
+
+    // Switch to EventsList and test unknown key
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('e')));
+    assert!(matches!(app.screen, Screen::EventsList));
+    app.handle_key_event(key(KeyCode::Char('z')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Open EventDetail on Alpha
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::EventDetail(_)));
+
+    // Space on metadata item -> unknown key error
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Unknown char 'z' on EventDetail
+    app.handle_key_event(key(KeyCode::Char('z')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // BackTab from metadata jumps to tasks; Tab from tasks jumps back to metadata
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::Enter)); // toggle Task A on
+    app.handle_key_event(key(KeyCode::Enter)); // toggle Task A off
+    app.handle_key_event(key(KeyCode::Tab));
+
+    // Ctrl+S on existing EventDetail persists
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .status_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("Saved event"));
+
+    // ConfirmClose modal: edit Title on NewEvent -> Esc -> j/k, Esc to continue, Esc -> Enter on option 2
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(ctrl_key('a'));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Draft");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(matches!(app.screen, Screen::NewEvent(_)));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(matches!(app.screen, Screen::EventsList));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

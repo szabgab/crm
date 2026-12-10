@@ -5084,3 +5084,18 @@ fn test_coverage_company_detail_confirm_close_and_keys() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_coverage_config_and_person_edge_branches() {
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today("tests/data/valid", vec![], None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // Open Config, press 'k' at top, press 'q' to quit
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    assert!(matches!(app.screen, Screen::Config(_)));
+    app.handle_key_event(key(KeyCode::Char('k')));
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(app.should_quit);
+}
