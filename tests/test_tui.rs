@@ -5270,3 +5270,141 @@ fn test_coverage_config_save_no_people_and_validation_fail() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_coverage_config_delete_in_use_and_company_text_edges() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_cov_del_{unique}"));
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+
+    let cfg = crm::Config {
+        tui: crm::TuiConfig::default(),
+        locations: crm::LocationsConfig {
+            countries: vec!["USA".to_string()],
+            states: vec![],
+            cities: vec![],
+        },
+        people: crm::PeopleConfig {
+            languages: vec![],
+            technologies: vec![],
+            relationships: vec!["Mentor".to_string()],
+            channels: vec!["Email".to_string(), "Phone".to_string()],
+            statuses: vec!["Active".to_string()],
+        },
+    };
+    let person = Person {
+        filename: dir.join("people/alice.yaml").to_string_lossy().to_string(),
+        name: "Alice".to_string(),
+        birthday: None,
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        languages: vec![],
+        technologies: vec![],
+        relationships: Some(vec!["Mentor".to_string()]),
+        status: "Active".to_string(),
+        comment: None,
+        todo: vec![Todo {
+            date: "2026.12.01".to_string(),
+            how: "Email".to_string(),
+            text: "Ping".to_string(),
+        }],
+        events: vec![Event {
+            date: "2026.11.01".to_string(),
+            how: "Phone".to_string(),
+            text: "Call".to_string(),
+        }],
+    };
+    let company = crm::Company {
+        filename: dir
+            .join("companies/acme.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "Acme".to_string(),
+        url: "https://acme.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![],
+    };
+    crm::save_company(&company).unwrap();
+
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today(dir.to_str().unwrap(), vec![person], None, today)
+        .with_companies(vec![company])
+        .with_locations(cfg.locations.clone())
+        .with_people_config(cfg.people.clone());
+
+    // 1. Config: try deleting in-use Relationships, Channels (todo & event), Statuses
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    for _ in 0..6 {
+        app.handle_key_event(key(KeyCode::Down)); // Relationships
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("people.relationships"));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Down)); // Channels
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d'))); // Email (in todo)
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("people.channels"));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Down)); // Phone (in events)
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("people.channels"));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(key(KeyCode::Down)); // Statuses
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("people.statuses"));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc)); // Exit Config
+
+    // 2. CompanyDetail: unknown key, Text modal Tab & Esc, Ctrl+S status_message render
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('z')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter)); // Name modal
+    app.handle_key_event(key(KeyCode::Tab)); // ignored key in handle_text_edit_key
+    app.handle_key_event(key(KeyCode::Esc)); // close Text modal
+    app.status_message = Some("Saved test.".to_string());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Saved test."));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
