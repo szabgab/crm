@@ -3289,6 +3289,48 @@ mod tests {
             });
         }
         app.discard_confirmed_close();
+    }
+
+    #[test]
+    fn test_tui_private_modal_and_search_helpers() {
+        let person = Person {
+            filename: "/tmp/nonexistent-cm/people/alice.yaml".to_string(),
+            name: "Alice".to_string(),
+            title: None,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            company: None,
+            home: None,
+            linkedin: None,
+            facebook: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            birthday: None,
+            technologies: vec![],
+            relationships: None,
+            status: "Active".to_string(),
+            languages: vec!["English".to_string()],
+            todo: vec![],
+            events: vec![],
+            comment: None,
+        };
+        let app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![person.clone()],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig {
+                languages: vec!["English".to_string()],
+                technologies: vec![],
+                relationships: vec![],
+                channels: vec!["Email".to_string()],
+                statuses: vec!["Active".to_string()],
+            },
+        );
 
         // Modal key helper guards (wrong modal variant + unhandled keys)
         let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);

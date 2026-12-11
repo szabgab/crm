@@ -321,15 +321,7 @@ fn test_save_and_reload_person_roundtrip() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
-#[test]
-fn test_tui_list_navigation_days_and_search() {
-    let tmp = make_temp_cm_dir("list");
-    copy_valid_people_to(&tmp);
-    let people = read_people(tmp.to_str().unwrap()).expect("read people");
-    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
-
-    // Default TUI (todo_days = None) loads all 3 TODOs + Bob Jones (no TODOs) = 4 rows
-    let mut app = App::with_today(&tmp, people, None, today);
+fn assert_todo_list_initial_rows(app: &App) {
     let rows = app.due_todos();
     assert_eq!(rows.len(), 4);
     assert_eq!(rows[0].date, "2026.11.10");
@@ -339,35 +331,19 @@ fn test_tui_list_navigation_days_and_search() {
     assert_eq!(rows[2].date, "2026.12.01");
     assert_eq!(rows[3].todo_idx, None);
     assert_eq!(rows[3].person_name, "Bob Jones");
+}
 
-    // '+' and '-' are not active keybindings on the listing page -> show Error popup, dismissed with Esc
-    app.handle_key_event(key(KeyCode::Char('+')));
-    assert!(app.error_message.is_some());
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('-')));
-    assert!(app.error_message.is_some());
-    app.handle_key_event(key(KeyCode::Esc));
-    assert!(app.error_message.is_none());
-    assert_eq!(app.todo_days, None);
-    assert_eq!(app.due_todos().len(), 4);
-
-    // Step down and up with Down/Up keys
-    assert_eq!(app.table_state.selected(), Some(0));
-    app.handle_key_event(key(KeyCode::Down));
-    assert_eq!(app.table_state.selected(), Some(1));
-    app.handle_key_event(key(KeyCode::Up));
-    assert_eq!(app.table_state.selected(), Some(0));
-
+fn assert_todo_list_search_and_esc(app: &mut App) {
     // Search filter via '/'
     app.handle_key_event(key(KeyCode::Char('/')));
-    type_str(&mut app, "workshop");
+    type_str(app, "workshop");
     app.handle_key_event(key(KeyCode::Enter));
     let filtered = app.due_todos();
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].text, "Follow up on Rust workshop proposal");
 
     // Render list view to verify no panics and expected text appears
-    let rendered = render_to_string(&mut app);
+    let rendered = render_to_string(app);
     assert!(rendered.contains("Alice Smith"));
     assert!(rendered.contains("Follow up on Rust workshop proposal"));
     assert!(!rendered.contains("+/-: Days"));
@@ -388,6 +364,38 @@ fn test_tui_list_navigation_days_and_search() {
     app.handle_key_event(key(KeyCode::Esc)); // dismiss error popup
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
+}
+
+#[test]
+fn test_tui_list_navigation_days_and_search() {
+    let tmp = make_temp_cm_dir("list");
+    copy_valid_people_to(&tmp);
+    let people = read_people(tmp.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+
+    // Default TUI (todo_days = None) loads all 3 TODOs + Bob Jones (no TODOs) = 4 rows
+    let mut app = App::with_today(&tmp, people, None, today);
+    assert_todo_list_initial_rows(&app);
+
+    // '+' and '-' are not active keybindings on the listing page -> show Error popup, dismissed with Esc
+    app.handle_key_event(key(KeyCode::Char('+')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('-')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.error_message.is_none());
+    assert_eq!(app.todo_days, None);
+    assert_eq!(app.due_todos().len(), 4);
+
+    // Step down and up with Down/Up keys
+    assert_eq!(app.table_state.selected(), Some(0));
+    app.handle_key_event(key(KeyCode::Down));
+    assert_eq!(app.table_state.selected(), Some(1));
+    app.handle_key_event(key(KeyCode::Up));
+    assert_eq!(app.table_state.selected(), Some(0));
+
+    assert_todo_list_search_and_esc(&mut app);
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -3617,23 +3625,10 @@ fn test_tui_config_editor_and_renames() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
-#[test]
-fn test_tui_companies_list_columns_navigation_and_filter() {
-    use crm::read_companies;
+fn assert_companies_list_rows_and_render(app: &mut App) {
     use crm::tui_companies::company_rows;
 
-    let companies = read_companies("tests/data/valid");
-    let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
-    let mut app =
-        App::with_today("tests/data/valid", vec![], None, today).with_companies(companies);
-
-    // Tab twice from TodoList -> MeetupsList -> CompaniesList
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::MeetupsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::CompaniesList));
-
-    let rows = company_rows(&app);
+    let rows = company_rows(app);
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].name, "Acme Corp");
     assert_eq!(rows[0].url, "https://acme.example.com");
@@ -3647,11 +3642,15 @@ fn test_tui_companies_list_columns_navigation_and_filter() {
     assert_eq!(rows[1].meetups_count, 0);
     assert_eq!(rows[1].comments, "");
 
-    let rendered = render_to_string(&mut app);
+    let rendered = render_to_string(app);
     assert!(rendered.contains("CRM Companies | Showing: 2"));
     assert!(rendered.contains("Acme Corp"));
     assert!(rendered.contains("Beta Systems"));
     assert!(rendered.contains("Meetups"));
+}
+
+fn assert_companies_list_navigation_and_filter(app: &mut App) {
+    use crm::tui_companies::company_rows;
 
     // Navigation
     app.handle_key_event(key(KeyCode::Down));
@@ -3665,24 +3664,24 @@ fn test_tui_companies_list_columns_navigation_and_filter() {
 
     // Help popup
     app.handle_key_event(key(KeyCode::Char('h')));
-    let help = render_to_string(&mut app);
+    let help = render_to_string(app);
     assert!(help.contains("Companies Listing"));
     app.handle_key_event(key(KeyCode::Esc));
 
     // Filter with '/'
     app.handle_key_event(key(KeyCode::Char('/')));
-    type_str(&mut app, "enterprise");
-    let typing = render_to_string(&mut app);
+    type_str(app, "enterprise");
+    let typing = render_to_string(app);
     assert!(typing.contains("CRM Companies | Showing: 1 | Search: enterprise_"));
-    assert_eq!(company_rows(&app).len(), 1);
+    assert_eq!(company_rows(app).len(), 1);
     app.handle_key_event(key(KeyCode::Enter));
-    let applied = render_to_string(&mut app);
+    let applied = render_to_string(app);
     assert!(applied.contains("CRM Companies | Showing: 1 | Filter: 'enterprise'"));
 
     // '/' -> Esc clears filter; Tab cycles back to TodoList
     app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(company_rows(&app).len(), 2);
+    assert_eq!(company_rows(app).len(), 2);
     assert!(matches!(app.screen, Screen::CompaniesList));
     app.handle_key_event(key(KeyCode::BackTab));
     app.handle_key_event(key(KeyCode::Char('t')));
@@ -3691,6 +3690,25 @@ fn test_tui_companies_list_columns_navigation_and_filter() {
         "expected TodoList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
+}
+
+#[test]
+fn test_tui_companies_list_columns_navigation_and_filter() {
+    use crm::read_companies;
+
+    let companies = read_companies("tests/data/valid");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+    let mut app =
+        App::with_today("tests/data/valid", vec![], None, today).with_companies(companies);
+
+    // Tab twice from TodoList -> MeetupsList -> CompaniesList
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::MeetupsList));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::CompaniesList));
+
+    assert_companies_list_rows_and_render(&mut app);
+    assert_companies_list_navigation_and_filter(&mut app);
 }
 
 #[test]
