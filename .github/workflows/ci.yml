@@ -49,6 +49,6 @@ jobs:
         run: cargo clippy --lib --bins -- -D clippy::cognitive_complexity -D warnings
 
       - name: Run test coverage
-        run: cargo tarpaulin --engine llvm --all-targets --fail-under 94.5 --out Stdout
+        run: cargo tarpaulin --engine llvm --all-targets --fail-under 95.2 --out Stdout
 
 
