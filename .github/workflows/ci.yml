@@ -25,10 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Update rust
-        if: ${{ github.event_name != 'pull_request' }}
-        run: |
-            rustup update
+#      - name: Update rust
+#        if: ${{ github.event_name != 'pull_request' }}
+#        run: |
+#            rustup update
 
       - name: Compile application
         if: ${{ github.event_name != 'pull_request' }}
