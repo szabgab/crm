@@ -1403,3 +1403,41 @@ todo:
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_cli_run_with_tui_default_path() {
+    let args = crm::cli::Cli {
+        path: "tests/data/valid".to_string(),
+        todo: None,
+        meetups: false,
+        validate: false,
+        warn: false,
+    };
+
+    let mut called = false;
+    crm::cli::run_with_tui(
+        args,
+        |cm_path, people, companies, _google, todo_days, _tui, _loc, _people_cfg| {
+            called = true;
+            assert_eq!(cm_path, "tests/data/valid");
+            assert!(!people.is_empty());
+            assert!(!companies.is_empty());
+            assert_eq!(todo_days, None);
+            Ok(())
+        },
+    )
+    .expect("run_with_tui should succeed");
+    assert!(called);
+
+    let err_args = crm::cli::Cli {
+        path: "tests/data/valid".to_string(),
+        todo: None,
+        meetups: false,
+        validate: false,
+        warn: false,
+    };
+    let err = crm::cli::run_with_tui(err_args, |_, _, _, _, _, _, _, _| {
+        Err(anyhow::anyhow!("tui launch failed"))
+    });
+    assert!(err.is_err());
+}

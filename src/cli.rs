@@ -40,7 +40,23 @@ pub struct Cli {
 
 pub fn run() -> anyhow::Result<()> {
     let args = Cli::parse();
+    run_with_tui(args, tui::run_tui)
+}
 
+#[allow(clippy::type_complexity)]
+pub fn run_with_tui<F>(args: Cli, run_tui: F) -> anyhow::Result<()>
+where
+    F: FnOnce(
+        &str,
+        Vec<Person>,
+        Vec<Company>,
+        Vec<crate::GoogleContact>,
+        Option<u8>,
+        crate::TuiConfig,
+        crate::LocationsConfig,
+        crate::PeopleConfig,
+    ) -> anyhow::Result<()>,
+{
     let cm_path = args.path.as_str();
     let config = read_app_config(cm_path)?;
 
@@ -87,7 +103,7 @@ pub fn run() -> anyhow::Result<()> {
     }
 
     if !args.meetups && args.todo.is_none() && !args.warn {
-        tui::run_tui(
+        run_tui(
             cm_path,
             people,
             companies,
