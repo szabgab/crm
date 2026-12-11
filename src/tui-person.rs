@@ -14,8 +14,8 @@ use crate::tui::{
     ItemKind, MultiEnumTarget, PostponeState, Screen, SingleEnumTarget, TextTarget,
 };
 use crate::{
-    find_company, save_person, validate_person, validate_person_filename, Company, Event, Person,
-    Todo,
+    find_company, save_person, validate_person, validate_person_filename, Company, Event,
+    LocationsConfig, PeopleConfig, Person, Todo,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -803,10 +803,17 @@ pub(crate) fn leave_person_detail(app: &mut App, return_to: PersonReturnTarget) 
 }
 
 pub(crate) fn save_current_screen(app: &mut App) {
+    save_current_screen_with(app, save_person);
+}
+
+fn save_current_screen_with<F>(app: &mut App, mut write_person: F)
+where
+    F: FnMut(&Person, NaiveDate, &LocationsConfig, &PeopleConfig) -> anyhow::Result<()>,
+{
     match &mut app.screen {
         Screen::PersonDetail(st) => {
             sort_person_items_if_valid(&mut st.draft);
-            match save_person(&st.draft, app.today, &app.locations, &app.people_config) {
+            match write_person(&st.draft, app.today, &app.locations, &app.people_config) {
                 Ok(()) => {
                     if let Some(idx) = st.person_idx {
                         app.people[idx] = st.draft.clone();
@@ -840,7 +847,7 @@ pub(crate) fn save_current_screen(app: &mut App) {
                 app.error_message = Some(format!("{err}"));
                 return;
             }
-            if let Err(err) = save_person(&st.draft, app.today, &app.locations, &app.people_config)
+            if let Err(err) = write_person(&st.draft, app.today, &app.locations, &app.people_config)
             {
                 app.error_message = Some(format!("Failed to write file: {err}"));
                 return;
@@ -1097,5 +1104,80 @@ fn format_detail_item(st: &DetailState, item: DetailItem, companies: &[Company])
         }
         DetailItem::Comment => format!("Comment       : {}", p.comment.as_deref().unwrap_or("")),
         DetailItem::Todo(_) | DetailItem::Event(_) => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TuiConfig;
+
+    fn sample_app_with_person() -> App {
+        let locations = LocationsConfig {
+            countries: vec!["USA".to_string()],
+            states: vec![],
+            cities: vec![],
+        };
+        let people_config = PeopleConfig {
+            languages: vec!["English".to_string()],
+            technologies: vec![],
+            relationships: vec![],
+            channels: vec!["Email".to_string()],
+            statuses: vec!["Active".to_string()],
+        };
+        let person = Person {
+            filename: "/tmp/nonexistent-cm/people/alice.yaml".to_string(),
+            name: "Alice".to_string(),
+            title: None,
+            country: Some("USA".to_string()),
+            state: None,
+            city: None,
+            languages: vec!["English".to_string()],
+            technologies: vec![],
+            company: None,
+            relationships: None,
+            status: "Active".to_string(),
+            birthday: None,
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            facebook: None,
+            comment: None,
+            events: vec![],
+            todo: vec![],
+        };
+        App::new(
+            "/tmp/nonexistent-cm",
+            vec![person],
+            vec![],
+            None,
+            TuiConfig::default(),
+            locations,
+            people_config,
+        )
+    }
+
+    #[test]
+    fn test_save_current_screen_write_errors() {
+        let mut app = sample_app_with_person();
+        let existing = app.people[0].clone();
+        app.screen = Screen::PersonDetail(Box::new(DetailState::for_existing(0, existing, None)));
+        save_current_screen_with(&mut app, |_, _, _, _| Err(anyhow::anyhow!("disk full")));
+        assert_eq!(app.error_message.as_deref(), Some("Cannot save: disk full"));
+
+        let mut new_state = DetailState::for_new(&app.cm_path);
+        new_state.draft.name = "Bob".to_string();
+        new_state.draft.country = Some("USA".to_string());
+        new_state.draft.status = "Active".to_string();
+        new_state.draft_filename = "bob.yaml".to_string();
+        app.error_message = None;
+        app.screen = Screen::NewPerson(Box::new(new_state));
+        save_current_screen_with(&mut app, |_, _, _, _| Err(anyhow::anyhow!("read-only fs")));
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("Failed to write file: read-only fs")
+        );
     }
 }

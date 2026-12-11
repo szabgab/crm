@@ -308,8 +308,15 @@ fn leave_company_detail(
 }
 
 fn save_company_screen(app: &mut App) {
+    save_company_screen_with(app, save_company);
+}
+
+fn save_company_screen_with<F>(app: &mut App, mut write_company: F)
+where
+    F: FnMut(&Company) -> anyhow::Result<()>,
+{
     match &mut app.screen {
-        Screen::CompanyDetail(st) => match save_company(&st.draft) {
+        Screen::CompanyDetail(st) => match write_company(&st.draft) {
             Ok(()) => {
                 if let Some(idx) = st.company_idx {
                     app.companies[idx] = st.draft.clone();
@@ -341,7 +348,7 @@ fn save_company_screen(app: &mut App) {
                 app.error_message = Some(format!("{err}"));
                 return;
             }
-            if let Err(err) = save_company(&st.draft) {
+            if let Err(err) = write_company(&st.draft) {
                 app.error_message = Some(format!("Failed to write file: {err}"));
                 return;
             }
@@ -1195,5 +1202,52 @@ fn draw_company_modal(frame: &mut Frame, modal: &CompanyModal, area: Rect) {
                 .wrap(Wrap { trim: false });
             frame.render_widget(p, popup);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{LocationsConfig, PeopleConfig, TuiConfig};
+
+    fn sample_company_app() -> App {
+        let company = Company {
+            filename: "/tmp/nonexistent-cm/companies/acme.yaml".to_string(),
+            name: "Acme".to_string(),
+            url: "https://acme.example.com".to_string(),
+            address: None,
+            comments: None,
+            meetups: vec![],
+        };
+        App::new(
+            "/tmp/nonexistent-cm",
+            vec![],
+            vec![company],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+        )
+    }
+
+    #[test]
+    fn test_save_company_screen_write_errors() {
+        let mut app = sample_company_app();
+        let existing = app.companies[0].clone();
+        app.screen = Screen::CompanyDetail(Box::new(CompanyDetailState::for_existing(0, existing)));
+        save_company_screen_with(&mut app, |_| Err(anyhow::anyhow!("disk full")));
+        assert_eq!(app.error_message.as_deref(), Some("Cannot save: disk full"));
+
+        let mut new_state = CompanyDetailState::for_new(&app.cm_path);
+        new_state.draft.name = "Beta".to_string();
+        new_state.draft.url = "https://beta.example.com".to_string();
+        new_state.draft_filename = "beta.yaml".to_string();
+        app.error_message = None;
+        app.screen = Screen::NewCompany(Box::new(new_state));
+        save_company_screen_with(&mut app, |_| Err(anyhow::anyhow!("read-only fs")));
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("Failed to write file: read-only fs")
+        );
     }
 }

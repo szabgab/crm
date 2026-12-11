@@ -11,7 +11,7 @@ use ratatui::Frame;
 
 use crate::events::{
     person_filename, save_organized_event, slugify_event_filename, speaker_display_name,
-    validate_event_filename, validate_organized_event, OrganizedEvent,
+    validate_event_filename, validate_organized_event, EventTasksConfig, OrganizedEvent,
 };
 use crate::tui::{
     centered_rect, insert_char_at, remove_char_at, search_matches, table_normalize,
@@ -926,6 +926,13 @@ fn apply_event_text_target(
 }
 
 fn persist_existing_event(app: &mut App) -> bool {
+    persist_existing_event_with(app, save_organized_event)
+}
+
+fn persist_existing_event_with<F>(app: &mut App, mut write_event: F) -> bool
+where
+    F: FnMut(&OrganizedEvent, &[Person], &EventTasksConfig) -> anyhow::Result<()>,
+{
     let (event_idx, updated) = match &app.screen {
         Screen::EventDetail(st) => {
             let Some(idx) = st.event_idx else {
@@ -935,7 +942,7 @@ fn persist_existing_event(app: &mut App) -> bool {
         }
         _ => return false,
     };
-    if let Err(err) = save_organized_event(&updated, &app.people, &app.event_tasks_config) {
+    if let Err(err) = write_event(&updated, &app.people, &app.event_tasks_config) {
         app.error_message = Some(format!("Failed to save event: {err}"));
         return false;
     }
@@ -946,6 +953,13 @@ fn persist_existing_event(app: &mut App) -> bool {
 }
 
 fn save_new_event(app: &mut App) {
+    save_new_event_with(app, save_organized_event);
+}
+
+fn save_new_event_with<F>(app: &mut App, mut write_event: F)
+where
+    F: FnMut(&OrganizedEvent, &[Person], &EventTasksConfig) -> anyhow::Result<()>,
+{
     let (mut draft, draft_filename) = match &app.screen {
         Screen::NewEvent(st) => (st.draft.clone(), st.draft_filename.clone()),
         _ => return,
@@ -967,7 +981,7 @@ fn save_new_event(app: &mut App) {
         app.error_message = Some(format!("{err}"));
         return;
     }
-    if let Err(err) = save_organized_event(&draft, &app.people, &app.event_tasks_config) {
+    if let Err(err) = write_event(&draft, &app.people, &app.event_tasks_config) {
         app.error_message = Some(format!("Failed to save new event: {err}"));
         return;
     }
@@ -1376,4 +1390,55 @@ fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
     out.push('|');
     out.push_str(&s[byte_idx..]);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{LocationsConfig, PeopleConfig, TuiConfig};
+
+    #[test]
+    fn test_event_save_write_errors() {
+        let event = OrganizedEvent {
+            filename: "/tmp/nonexistent-cm/events/2026-05-01-meetup.yaml".to_string(),
+            title: "Meetup".to_string(),
+            date: Some("2026-05-01".to_string()),
+            speakers: vec![],
+            url: None,
+            permalink: None,
+            notes: None,
+            done_tasks: vec![],
+        };
+        let mut app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+        )
+        .with_events(vec![event.clone()], EventTasksConfig::default());
+
+        app.screen = Screen::EventDetail(Box::new(EventDetailState::for_existing(0, event)));
+        let saved =
+            persist_existing_event_with(&mut app, |_, _, _| Err(anyhow::anyhow!("disk full")));
+        assert!(!saved);
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("Failed to save event: disk full")
+        );
+
+        let mut new_state = EventDetailState::for_new(&app.cm_path);
+        new_state.draft.title = "Conf".to_string();
+        new_state.draft.date = Some("2026.06.01".to_string());
+        new_state.draft_filename = "2026-06-01-conf.yaml".to_string();
+        app.error_message = None;
+        app.screen = Screen::NewEvent(Box::new(new_state));
+        save_new_event_with(&mut app, |_, _, _| Err(anyhow::anyhow!("read-only fs")));
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("Failed to save new event: read-only fs")
+        );
+    }
 }
