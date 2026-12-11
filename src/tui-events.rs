@@ -569,50 +569,72 @@ fn dispatch_event_modal_key(app: &mut App, key: KeyEvent) -> EventModalAction {
         return EventModalAction::None;
     };
     match modal {
-        EventEditModal::Text { .. } => handle_event_text_modal_key(modal, key),
-        EventEditModal::Speakers { .. } => handle_event_speakers_modal_key(modal, key, step),
-        EventEditModal::ConfirmClose { .. } => handle_event_confirm_close_key(modal, key),
+        EventEditModal::Text {
+            target,
+            buffer,
+            cursor,
+            multiline,
+            snapshot,
+            filename_snapshot,
+            ..
+        } => handle_event_text_modal_key(
+            *target,
+            buffer,
+            cursor,
+            *multiline,
+            snapshot,
+            filename_snapshot,
+            key,
+        ),
+        EventEditModal::Speakers {
+            options,
+            chosen,
+            filter,
+            cursor,
+            snapshot,
+        } => handle_event_speakers_modal_key(options, chosen, filter, cursor, snapshot, key, step),
+        EventEditModal::ConfirmClose {
+            selected,
+            resume_notes,
+            ..
+        } => handle_event_confirm_close_key(selected, resume_notes, key),
     }
 }
 
-fn handle_event_text_modal_key(modal: &mut EventEditModal, key: KeyEvent) -> EventModalAction {
-    let EventEditModal::Text {
-        target,
-        buffer,
-        cursor,
-        multiline,
-        snapshot,
-        filename_snapshot,
-        ..
-    } = modal
-    else {
-        return EventModalAction::None;
-    };
+fn handle_event_text_modal_key(
+    target: EventTextTarget,
+    buffer: &mut String,
+    cursor: &mut usize,
+    multiline: bool,
+    snapshot: &OrganizedEvent,
+    filename_snapshot: &str,
+    key: KeyEvent,
+) -> EventModalAction {
     match key.code {
         KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             EventModalAction::SaveText(
-                *target,
+                target,
                 buffer.clone(),
                 snapshot.clone(),
-                filename_snapshot.clone(),
+                filename_snapshot.to_string(),
             )
         }
-        KeyCode::Enter if *multiline => {
+        KeyCode::Enter if multiline => {
             insert_char_at(buffer, *cursor, '\n');
             *cursor += 1;
             EventModalAction::None
         }
         KeyCode::Enter => EventModalAction::SaveText(
-            *target,
+            target,
             buffer.clone(),
             snapshot.clone(),
-            filename_snapshot.clone(),
+            filename_snapshot.to_string(),
         ),
         KeyCode::Esc => {
-            if *multiline && *buffer != snapshot.notes.clone().unwrap_or_default() {
+            if multiline && *buffer != snapshot.notes.clone().unwrap_or_default() {
                 EventModalAction::PromptConfirmNotes(buffer.clone(), *cursor, snapshot.clone())
             } else {
-                EventModalAction::Revert(snapshot.clone(), Some(filename_snapshot.clone()))
+                EventModalAction::Revert(snapshot.clone(), Some(filename_snapshot.to_string()))
             }
         }
         KeyCode::Left => {
@@ -656,20 +678,14 @@ fn handle_event_text_modal_key(modal: &mut EventEditModal, key: KeyEvent) -> Eve
 }
 
 fn handle_event_speakers_modal_key(
-    modal: &mut EventEditModal,
+    options: &[(String, String)],
+    chosen: &mut [bool],
+    filter: &mut String,
+    cursor: &mut usize,
+    snapshot: &OrganizedEvent,
     key: KeyEvent,
     step: usize,
 ) -> EventModalAction {
-    let EventEditModal::Speakers {
-        options,
-        chosen,
-        filter,
-        cursor,
-        snapshot,
-    } = modal
-    else {
-        return EventModalAction::None;
-    };
     let filtered = filtered_speaker_indices(options, filter);
     match key.code {
         KeyCode::Down if !filtered.is_empty() && *cursor + 1 < filtered.len() => *cursor += 1,
@@ -710,15 +726,11 @@ fn handle_event_speakers_modal_key(
     EventModalAction::None
 }
 
-fn handle_event_confirm_close_key(modal: &mut EventEditModal, key: KeyEvent) -> EventModalAction {
-    let EventEditModal::ConfirmClose {
-        selected,
-        resume_notes,
-        ..
-    } = modal
-    else {
-        return EventModalAction::None;
-    };
+fn handle_event_confirm_close_key(
+    selected: &mut usize,
+    resume_notes: &Option<(String, usize, OrganizedEvent)>,
+    key: KeyEvent,
+) -> EventModalAction {
     match key.code {
         KeyCode::Up | KeyCode::Char('k') => {
             *selected = selected.saturating_sub(1);
@@ -739,10 +751,7 @@ fn handle_event_confirm_close_key(modal: &mut EventEditModal, key: KeyEvent) -> 
 }
 
 fn commit_event_modal_change(app: &mut App, snap: OrganizedEvent, filename_snap: Option<String>) {
-    let is_new = match &app.screen {
-        Screen::EventDetail(st) | Screen::NewEvent(st) => st.is_new(),
-        _ => return,
-    };
+    let is_new = matches!(app.screen, Screen::NewEvent(_));
     if is_new {
         if let Screen::NewEvent(st) = &mut app.screen {
             st.edit_modal = None;
