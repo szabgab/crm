@@ -1210,4 +1210,34 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn test_person_edge_guards() {
+        let mut app = sample_app_with_person();
+        assert!(help_entries(&Screen::TodoList, 10).is_none());
+
+        // Wrong-screen guards
+        app.screen = Screen::TodoList;
+        handle_detail_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        save_current_screen_with(&mut app, |_, _, _, _| Ok(()));
+
+        // Out-of-bounds todo / event
+        let st = DetailState::for_new(&app.cm_path);
+        app.screen = Screen::NewPerson(Box::new(st));
+        complete_todo_item(&mut app, 99);
+        open_edit_modal(&mut app, DetailItem::Todo(99));
+        open_edit_modal(&mut app, DetailItem::Event(99));
+        finish_edit_modal(&mut app);
+
+        // format_detail_item for Comment, Todo, Event
+        let mut p = app.people[0].clone();
+        p.comment = Some("hello".to_string());
+        let st_item = DetailState::for_existing(0, p, None);
+        assert_eq!(
+            format_detail_item(&st_item, DetailItem::Comment, &[]),
+            "Comment       : hello"
+        );
+        assert_eq!(format_detail_item(&st_item, DetailItem::Todo(0), &[]), "");
+        assert_eq!(format_detail_item(&st_item, DetailItem::Event(0), &[]), "");
+    }
 }

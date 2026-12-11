@@ -3069,10 +3069,10 @@ mod tests {
             birthday: None,
             home: None,
             linkedin: None,
+            facebook: None,
             github: None,
             gitlab: None,
             crates: None,
-            facebook: None,
             comment: None,
             events: vec![],
             todo: vec![],
@@ -3154,5 +3154,206 @@ mod tests {
             app.dispatch_modal_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), 10),
             ModalAction::None
         ));
+    }
+
+    #[test]
+    fn test_tui_private_helpers_round_two() {
+        let person = Person {
+            filename: "/tmp/nonexistent-cm/people/alice.yaml".to_string(),
+            name: "Alice".to_string(),
+            title: None,
+            city: None,
+            state: None,
+            country: Some("USA".to_string()),
+            company: None,
+            home: None,
+            linkedin: None,
+            facebook: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            birthday: None,
+            technologies: vec![],
+            relationships: None,
+            status: "Active".to_string(),
+            languages: vec!["English".to_string()],
+            todo: vec![Todo {
+                date: "2026.03.10".to_string(),
+                how: "Email".to_string(),
+                text: "Ping".to_string(),
+            }],
+            events: vec![],
+            comment: None,
+        };
+        let mut app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![person.clone()],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig {
+                languages: vec!["English".to_string()],
+                technologies: vec![],
+                relationships: vec![],
+                channels: vec!["Email".to_string()],
+                statuses: vec!["Active".to_string()],
+            },
+        );
+
+        // is_textarea_active on NewCompany
+        app.screen = Screen::NewCompany(Box::new(crate::tui_company::CompanyDetailState::for_new(
+            &app.cm_path,
+        )));
+        assert!(!app.is_textarea_active());
+
+        // Wrong-screen guards for save_confirmed_close, discard_confirmed_close, view_existing_person
+        app.screen = Screen::TodoList;
+        app.save_confirmed_close();
+        app.discard_confirmed_close();
+        app.view_existing_person(Some(0), "alice.yaml".to_string());
+
+        // Missing modal guards for view_jump and postpone
+        app.handle_view_jump_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        app.handle_postpone_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+        // apply_postpone edge guards: out of bounds person, out of bounds todo, write error
+        app.apply_postpone(Some(99), 0, 1);
+        app.apply_postpone(Some(0), 99, 1);
+        app.apply_postpone(Some(0), 0, 1);
+        assert!(app
+            .error_message
+            .as_deref()
+            .is_some_and(|m| m.starts_with("Failed to postpone TODO:")));
+
+        // save_confirmed_close with invalid resumed ItemEditor & discard_confirmed_close with SingleEnum
+        let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);
+        st.edit_modal = Some(EditModal::ConfirmClose {
+            title: "t",
+            prompt: "m",
+            selected: 0,
+            resume_modal: Some(Box::new(EditModal::item_editor(
+                ItemKind::Todo,
+                0,
+                ItemKind::Todo,
+                "bad-date".to_string(),
+                None,
+                "hi".to_string(),
+                person.clone(),
+                true,
+            ))),
+        });
+        app.screen = Screen::NewPerson(Box::new(st));
+        app.save_confirmed_close();
+        assert!(app.error_message.is_some());
+
+        if let Screen::NewPerson(ref mut st) = app.screen {
+            st.edit_modal = Some(EditModal::ConfirmClose {
+                title: "t",
+                prompt: "m",
+                selected: 0,
+                resume_modal: Some(Box::new(EditModal::SingleEnum {
+                    label: "Status",
+                    target: SingleEnumTarget::Status,
+                    filter: String::new(),
+                    selected: 0,
+                    allow_none: false,
+                    snapshot: person.clone(),
+                    had_validation_error: false,
+                })),
+            });
+        }
+        app.discard_confirmed_close();
+
+        // Modal key helper guards (wrong modal variant + unhandled keys)
+        let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);
+        let noop = KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE);
+        assert!(matches!(
+            handle_single_enum_modal_key(&mut st, noop, 5, &app.locations, &app.people_config),
+            ModalAction::None
+        ));
+        assert!(matches!(
+            handle_company_picker_modal_key(&mut st, noop, 5),
+            ModalAction::None
+        ));
+        assert!(matches!(
+            handle_multi_enum_modal_key(&mut st, noop, 5, &app.people_config),
+            ModalAction::None
+        ));
+        let mut confirm_other = EditModal::ConfirmDelete {
+            kind: ItemKind::Todo,
+            index: 0,
+        };
+        assert!(matches!(
+            handle_confirm_existing_person_modal_key(&mut confirm_other, noop),
+            ModalAction::None
+        ));
+
+        st.edit_modal = Some(EditModal::SingleEnum {
+            label: "Status",
+            target: SingleEnumTarget::Status,
+            filter: String::new(),
+            selected: 0,
+            allow_none: false,
+            snapshot: person.clone(),
+            had_validation_error: false,
+        });
+        assert!(matches!(
+            handle_single_enum_modal_key(&mut st, noop, 5, &app.locations, &app.people_config),
+            ModalAction::None
+        ));
+
+        st.edit_modal = Some(EditModal::company_picker(None, &[], person.clone()));
+        assert!(matches!(
+            handle_company_picker_modal_key(&mut st, noop, 5),
+            ModalAction::None
+        ));
+
+        st.edit_modal = Some(EditModal::MultiEnum {
+            label: "Languages",
+            target: MultiEnumTarget::Languages,
+            selected: 0,
+            chosen: vec![],
+            snapshot: person.clone(),
+            had_validation_error: false,
+        });
+        assert!(matches!(
+            handle_multi_enum_modal_key(&mut st, noop, 5, &app.people_config),
+            ModalAction::None
+        ));
+
+        let mut confirm_existing = EditModal::ConfirmExistingPerson {
+            selected: 0,
+            filename: "alice.yaml".to_string(),
+            existing_person_idx: None,
+            existing_name: None,
+        };
+        assert!(matches!(
+            handle_confirm_existing_person_modal_key(&mut confirm_existing, noop),
+            ModalAction::None
+        ));
+
+        let mut status = ItemKind::Event;
+        handle_item_status_key(&mut status, KeyCode::Char(' '));
+        assert!(matches!(status, ItemKind::Todo));
+        handle_item_status_key(&mut status, KeyCode::Char('d'));
+        assert!(matches!(status, ItemKind::Event));
+        handle_item_status_key(&mut status, KeyCode::Char('z'));
+
+        let mut resumed = EditModal::SingleEnum {
+            label: "Status",
+            target: SingleEnumTarget::Status,
+            filter: String::new(),
+            selected: 0,
+            allow_none: false,
+            snapshot: person,
+            had_validation_error: false,
+        };
+        assert!(commit_resumed_modal(&mut resumed, &mut st).is_ok());
+
+        // Search match helpers
+        assert!(find_search_match_ranges("Alice", "").is_empty());
+        assert!(find_search_match_ranges("🎉", "a").is_empty());
+        assert_eq!(find_search_match_ranges("Æther", "a"), vec![(0, 2)]);
     }
 }

@@ -1433,4 +1433,93 @@ mod tests {
             Some("Failed to save new event: read-only fs")
         );
     }
+
+    #[test]
+    fn test_event_edge_guards_and_speakers_render() {
+        let event = OrganizedEvent {
+            filename: "/tmp/nonexistent-cm/events/2026-06-01-conf.yaml".to_string(),
+            title: "Conf".to_string(),
+            date: Some("2026.06.01".to_string()),
+            speakers: vec!["alice.yaml".to_string()],
+            url: None,
+            permalink: None,
+            notes: None,
+            done_tasks: vec![],
+        };
+        let mut app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+        )
+        .with_events(vec![event.clone()], EventTasksConfig::default());
+
+        assert!(!is_input_active(&Screen::EventsList));
+        assert!(help_entries(&Screen::TodoList, 10).is_none());
+
+        // Wrong-screen guards
+        app.screen = Screen::TodoList;
+        handle_event_detail_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        assert!(matches!(
+            dispatch_event_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            EventModalAction::None
+        ));
+        apply_event_modal_action(
+            &mut app,
+            EventModalAction::SaveText(
+                EventTextTarget::Title,
+                "x".to_string(),
+                event.clone(),
+                "f.yaml".to_string(),
+            ),
+        );
+        apply_event_modal_action(
+            &mut app,
+            EventModalAction::SaveSpeakers(vec![], event.clone()),
+        );
+        apply_event_modal_action(
+            &mut app,
+            EventModalAction::ConfirmChoice(0, Some(("note".to_string(), 0, event.clone()))),
+        );
+        assert!(!persist_existing_event_with(&mut app, |_, _, _| Ok(())));
+        save_new_event_with(&mut app, |_, _, _| Ok(()));
+
+        // NewEvent without event_idx on EventDetail, and missing modal
+        let mut st = EventDetailState::for_existing(0, event.clone());
+        st.event_idx = None;
+        open_event_edit_modal(&mut st, EventDetailItem::Task(0), &[]);
+        app.screen = Screen::EventDetail(Box::new(st));
+        assert!(matches!(
+            dispatch_event_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+            EventModalAction::None
+        ));
+        assert!(!persist_existing_event_with(&mut app, |_, _, _| Ok(())));
+
+        // Speakers modal with chosen speaker & unhandled key + render
+        if let Screen::EventDetail(ref mut st) = app.screen {
+            st.edit_modal = Some(EventEditModal::Speakers {
+                options: vec![("alice.yaml".to_string(), "Alice".to_string())],
+                chosen: vec![true],
+                filter: String::new(),
+                cursor: 0,
+                snapshot: event,
+            });
+        }
+        assert!(matches!(
+            dispatch_event_modal_key(&mut app, KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE)),
+            EventModalAction::None
+        ));
+        let backend = ratatui::backend::TestBackend::new(80, 24);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        terminal
+            .draw(|frame| {
+                if let Screen::EventDetail(ref st) = app.screen {
+                    draw_event_detail(&app, frame, st, false);
+                }
+            })
+            .unwrap();
+    }
 }

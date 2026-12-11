@@ -1345,5 +1345,21 @@ mod tests {
         open_config_screen(&mut app);
         handle_list_editor_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
         handle_config_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+        let mut list = vec!["alpha".to_string(), "Alpha".to_string()];
+        sort_config_list(&mut list);
+        assert_eq!(list, vec!["Alpha".to_string(), "alpha".to_string()]);
+
+        if let Screen::Config(ref mut st) = app.screen {
+            st.modal = Some(ConfigModal::ConfirmClose { selected: 0 });
+        }
+        handle_config_modal_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+        );
+        assert!(matches!(
+            app.screen,
+            Screen::Config(ref st) if matches!(st.modal, Some(ConfigModal::ConfirmClose { .. }))
+        ));
     }
 }

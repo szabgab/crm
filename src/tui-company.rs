@@ -1251,4 +1251,49 @@ mod tests {
         );
         assert!(!is_textarea_active(&Screen::TodoList));
     }
+
+    #[test]
+    fn test_company_edge_guards() {
+        let mut app = sample_company_app();
+        assert!(help_entries(&Screen::TodoList, 10).is_none());
+
+        // Wrong-screen guards
+        app.screen = Screen::TodoList;
+        save_company_screen_with(&mut app, |_| Ok(()));
+        open_company_edit_modal(&mut app, CompanyDetailItem::Name);
+        handle_company_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        handle_company_detail_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+        // Missing modal & out-of-bounds meetup index
+        let existing = app.companies[0].clone();
+        let mut st = CompanyDetailState::for_existing(0, existing);
+        assert!(apply_company_text_target(&mut st, CompanyTextTarget::Comments, "note").is_ok());
+        assert_eq!(st.draft.comments.as_deref(), Some("note"));
+        assert!(matches!(
+            handle_company_confirm_close_key(
+                &mut st,
+                CompanyModal::Text {
+                    label: "Name",
+                    target: CompanyTextTarget::Name,
+                    value: String::new(),
+                    cursor: 0,
+                },
+                KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            ),
+            (Some(_), CompanyModalAction::None)
+        ));
+        app.screen = Screen::CompanyDetail(Box::new(st));
+        handle_company_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        open_company_edit_modal(&mut app, CompanyDetailItem::Meetup(999));
+
+        // leave_company_detail returning to PersonScreen without CompanyPicker modal
+        let mut person_state = crate::tui_person::DetailState::for_new(&app.cm_path);
+        person_state.edit_modal = None;
+        leave_company_detail(
+            &mut app,
+            CompanyReturnTarget::PersonScreen(Box::new(Screen::NewPerson(Box::new(person_state)))),
+            Some("new-co.yaml"),
+        );
+        assert!(matches!(app.screen, Screen::NewPerson(_)));
+    }
 }

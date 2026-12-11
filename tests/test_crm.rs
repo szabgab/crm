@@ -1441,3 +1441,57 @@ fn test_cli_run_with_tui_default_path() {
     });
     assert!(err.is_err());
 }
+
+#[test]
+fn test_cli_run_with_tui_warn_and_events() {
+    let dir = std::env::temp_dir().join(format!(
+        "crm_cli_warn_events_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+    std::fs::create_dir_all(dir.join("events")).unwrap();
+    std::fs::write(dir.join("config.toml"), TEST_LOCATIONS_TOML).unwrap();
+    std::fs::write(
+        dir.join("people/warn-person.yaml"),
+        r#"
+name: Warn Person
+country: USA
+technologies:
+  - Rust
+status: Active
+languages:
+  - English
+todo:
+  - date: "2026.11.10"
+    how: Other
+    text: "Other how field"
+events: []
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("events/2026-06-01-meetup.yaml"),
+        r#"
+title: June Meetup
+date: "2026.06.01"
+speakers:
+  - warn-person.yaml
+"#,
+    )
+    .unwrap();
+
+    let args = crm::cli::Cli {
+        path: dir.to_string_lossy().to_string(),
+        todo: None,
+        meetups: false,
+        validate: false,
+        warn: true,
+    };
+    crm::cli::run_with_tui(args, |_, _, _, _, _, _, _, _| Ok(()))
+        .expect("run_with_tui with --warn and events should succeed");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
