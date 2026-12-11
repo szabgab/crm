@@ -5607,3 +5607,171 @@ fn test_tui_coverage_gaps_lists_and_events() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_coverage_gaps_round_two() {
+    let dir = make_temp_cm_dir("cov_gaps_r2");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+
+    let company_no_url = crm::Company {
+        filename: dir
+            .join("companies/no-url.yaml")
+            .to_string_lossy()
+            .to_string(),
+        name: "NoUrl Co".to_string(),
+        url: String::new(),
+        address: None,
+        comments: None,
+        meetups: vec![crm::Meetup {
+            date: "2026.12.20".to_string(),
+            group: "Meetup Group".to_string(),
+            comments: None,
+        }],
+    };
+    let person = Person {
+        filename: dir.join("people/alice.yaml").to_string_lossy().to_string(),
+        name: "Alice".to_string(),
+        birthday: None,
+        home: None,
+        linkedin: None,
+        title: None,
+        company: Some("no-url.yaml".to_string()),
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        comment: None,
+        technologies: vec![],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: "Active".to_string(),
+        todo: vec![],
+    };
+
+    let event = crm::events::OrganizedEvent {
+        filename: dir.join("events/ev.yaml").to_string_lossy().to_string(),
+        title: "Sample Event".to_string(),
+        date: Some("2026.12.20".to_string()),
+        speakers: vec!["alice.yaml".to_string()],
+        url: Some("https://example.com".to_string()),
+        permalink: Some("sample-event".to_string()),
+        notes: Some("Initial notes".to_string()),
+        done_tasks: vec![],
+    };
+    std::fs::create_dir_all(dir.join("events")).unwrap();
+    crm::events::save_organized_event(
+        &event,
+        std::slice::from_ref(&person),
+        &crm::events::EventTasksConfig::default(),
+    )
+    .unwrap();
+
+    let mut app = App::with_config(dir.clone(), vec![person], None, today, TuiConfig::default())
+        .with_companies(vec![company_no_url])
+        .with_events(
+            vec![event],
+            crm::events::EventTasksConfig {
+                tasks: vec!["Book venue".to_string()],
+            },
+        )
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // 1. PersonDetail with company that has empty URL (tui-person.rs:1065)
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Enter));
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("NoUrl Co"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // 2. CompaniesList: filter ignored key, unknown key, status_message render (tui-companies.rs:155, 216, 306)
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('z')));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    app.status_message = Some("Company status".to_string());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Company status"));
+    app.status_message = None;
+
+    // 3. CompanyDetail: save error (empty URL), Comments MultiLineText, MeetupEditor Tab/Up/Down (tui-company.rs)
+    app.handle_key_event(key(KeyCode::Enter)); // CompanyDetail
+    app.handle_key_event(ctrl_key('s')); // fails validation because URL is empty (line 323)
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    // Open Comments (index 3: Name=0, Url=1, Address=2, Comments=3)
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // MultiLineText modal
+    assert!(crm::tui_company::is_textarea_active(&app.screen));
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(!crm::tui_company::is_textarea_active(&app.screen));
+    // Open MeetupEditor (index 4)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Tab)); // Date -> Group
+    app.handle_key_event(key(KeyCode::Down)); // Group -> Comments
+    app.handle_key_event(key(KeyCode::Tab)); // Comments -> Date
+    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Comments
+    app.handle_key_event(key(KeyCode::BackTab)); // Comments -> Group
+    app.handle_key_event(key(KeyCode::Up)); // Group -> Date
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc)); // leave CompanyDetail
+
+    // 4. EventDetail: Title Ctrl+S, Url clear (None), Notes clear (None), ConfirmClose Enter, persist error
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('e')));
+    app.handle_key_event(key(KeyCode::Enter)); // EventDetail (index 0: Title)
+    app.handle_key_event(key(KeyCode::Enter)); // Title modal
+    app.handle_key_event(ctrl_key('s')); // SaveText via Ctrl+S (line 592)
+
+    // Clear Url (index 3: Title=0, Date=1, Speakers=2, Url=3)
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..25 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // opt(value) -> None (line 890)
+
+    // Clear Notes (index 5: Permalink=4, Notes=5) -> Ctrl+S -> notes becomes None (line 911)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    for _ in 0..20 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(ctrl_key('s'));
+
+    // Open Notes, type text, Esc -> ConfirmClose -> Enter (choice 0: Save & Close, line 737)
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Updated notes");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // Empty Title -> persist_existing_event fails & commit_event_modal_change rolls back (lines 754-757, 930-931)
+    for _ in 0..5 {
+        app.handle_key_event(key(KeyCode::Up));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // Title modal
+    for _ in 0..20 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::Esc)); // close Title modal
+
+    let _ = fs::remove_dir_all(&dir);
+}
