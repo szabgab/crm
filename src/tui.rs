@@ -989,10 +989,7 @@ impl App {
         }
     }
 
-    fn take_confirm_close_resume(&mut self) -> Option<Box<EditModal>> {
-        let (Screen::PersonDetail(st) | Screen::NewPerson(st)) = &mut self.screen else {
-            return None;
-        };
+    fn take_confirm_close_resume(st: &mut DetailState) -> Option<Box<EditModal>> {
         match st.edit_modal.take() {
             Some(EditModal::ConfirmClose { resume_modal, .. }) => resume_modal,
             other => {
@@ -1003,21 +1000,23 @@ impl App {
     }
 
     fn save_confirmed_close(&mut self) {
-        let Some(mut item_modal) = self.take_confirm_close_resume() else {
+        let Some(item_modal) = (match &mut self.screen {
+            Screen::PersonDetail(st) | Screen::NewPerson(st) => Self::take_confirm_close_resume(st),
+            _ => return,
+        }) else {
             crate::tui_person::save_current_screen(self);
             return;
         };
 
-        let commit_res = if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen
-        {
-            commit_resumed_modal(&mut item_modal, st)
-        } else {
-            Ok(())
+        let mut item_modal = item_modal;
+        let commit_res = match &mut self.screen {
+            Screen::PersonDetail(st) | Screen::NewPerson(st) => {
+                let res = commit_resumed_modal(&mut item_modal, st);
+                st.edit_modal = Some(*item_modal);
+                res
+            }
+            _ => return,
         };
-
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            st.edit_modal = Some(*item_modal);
-        }
         match commit_res {
             Ok(()) => crate::tui_person::finish_edit_modal(self),
             Err(msg) => self.error_message = Some(msg),
@@ -1025,32 +1024,30 @@ impl App {
     }
 
     fn discard_confirmed_close(&mut self) {
-        let Some(item_modal) = self.take_confirm_close_resume() else {
-            let return_to = match &self.screen {
-                Screen::PersonDetail(st) | Screen::NewPerson(st) => st.return_to.clone(),
-                _ => PersonReturnTarget::TodoList,
-            };
+        let (Screen::PersonDetail(st) | Screen::NewPerson(st)) = &mut self.screen else {
+            return;
+        };
+        let Some(item_modal) = Self::take_confirm_close_resume(st) else {
+            let return_to = st.return_to.clone();
             crate::tui_person::leave_person_detail(self, return_to);
             return;
         };
 
-        if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut self.screen {
-            match *item_modal {
-                EditModal::ItemEditor { snapshot, .. } => {
-                    st.draft = snapshot;
-                    st.clamp_focus();
-                }
-                EditModal::MultiLineText {
-                    snapshot,
-                    filename_snapshot,
-                    ..
-                } => {
-                    st.draft = snapshot;
-                    st.draft_filename = filename_snapshot;
-                    st.clamp_focus();
-                }
-                _ => {}
+        match *item_modal {
+            EditModal::ItemEditor { snapshot, .. } => {
+                st.draft = snapshot;
+                st.clamp_focus();
             }
+            EditModal::MultiLineText {
+                snapshot,
+                filename_snapshot,
+                ..
+            } => {
+                st.draft = snapshot;
+                st.draft_filename = filename_snapshot;
+                st.clamp_focus();
+            }
+            _ => {}
         }
         self.error_message = None;
     }

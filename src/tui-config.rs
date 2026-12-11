@@ -430,11 +430,12 @@ fn leave_config(app: &mut App, return_to: ListScreen) {
     app.normalize_list(return_to);
 }
 
-fn save_config_screen(app: &mut App) {
-    let (draft, renames, return_to) = match &app.screen {
-        Screen::Config(st) => (st.draft.clone(), st.renames.clone(), st.return_to),
-        _ => return,
-    };
+fn save_config_screen(
+    app: &mut App,
+    draft: Config,
+    renames: Vec<(ConfigListField, String, String)>,
+    return_to: ListScreen,
+) {
     if draft.tui.page_size < 1 {
         app.error_message = Some("tui.page_size must be at least 1.".to_string());
         return;
@@ -504,7 +505,10 @@ pub fn handle_config_key(app: &mut App, key: KeyEvent) {
     }
 
     if key.code == KeyCode::Char('s') && key.modifiers.contains(KeyModifiers::CONTROL) {
-        save_config_screen(app);
+        if let Screen::Config(st) = &app.screen {
+            let (draft, renames, return_to) = (st.draft.clone(), st.renames.clone(), st.return_to);
+            save_config_screen(app, draft, renames, return_to);
+        }
         return;
     }
 
@@ -513,17 +517,14 @@ pub fn handle_config_key(app: &mut App, key: KeyEvent) {
             app.should_quit = true;
         }
         KeyCode::Esc => {
-            let (unsaved, return_to) = match &app.screen {
-                Screen::Config(st) => (st.has_unsaved_changes(), st.return_to),
-                _ => return,
-            };
-            if unsaved {
-                if let Screen::Config(st) = &mut app.screen {
+            if let Screen::Config(st) = &mut app.screen {
+                if st.has_unsaved_changes() {
                     st.modal = Some(ConfigModal::ConfirmClose { selected: 0 });
+                } else {
+                    let return_to = st.return_to;
+                    app.status_message = None;
+                    leave_config(app, return_to);
                 }
-            } else {
-                app.status_message = None;
-                leave_config(app, return_to);
             }
         }
         KeyCode::Down | KeyCode::Char('j') => {
@@ -924,7 +925,13 @@ fn handle_config_modal_key(app: &mut App, key: KeyEvent) {
 
     match action {
         Action::None => {}
-        Action::SaveAndClose => save_config_screen(app),
+        Action::SaveAndClose => {
+            if let Screen::Config(st) = &app.screen {
+                let (draft, renames, return_to) =
+                    (st.draft.clone(), st.renames.clone(), st.return_to);
+                save_config_screen(app, draft, renames, return_to);
+            }
+        }
         Action::DiscardAndClose(rt) => {
             app.status_message = None;
             leave_config(app, rt);
