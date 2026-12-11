@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -8,7 +9,9 @@ use ratatui::Frame;
 use crate::tui::{
     centered_rect, highlight_matches, insert_cursor_marker, search_matches, App, ListScreen, Screen,
 };
-use crate::{save_app_config, save_person, validate_person, Config, Person};
+use crate::{
+    save_app_config, save_person, validate_person, Config, LocationsConfig, PeopleConfig, Person,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigField {
@@ -436,6 +439,20 @@ fn save_config_screen(
     renames: Vec<(ConfigListField, String, String)>,
     return_to: ListScreen,
 ) {
+    save_config_screen_with(app, draft, renames, return_to, save_app_config, save_person);
+}
+
+fn save_config_screen_with<FConfig, FPerson>(
+    app: &mut App,
+    draft: Config,
+    renames: Vec<(ConfigListField, String, String)>,
+    return_to: ListScreen,
+    mut write_config: FConfig,
+    mut write_person: FPerson,
+) where
+    FConfig: FnMut(&std::path::Path, &Config) -> anyhow::Result<()>,
+    FPerson: FnMut(&Person, NaiveDate, &LocationsConfig, &PeopleConfig) -> anyhow::Result<()>,
+{
     if draft.tui.page_size < 1 {
         app.error_message = Some("tui.page_size must be at least 1.".to_string());
         return;
@@ -460,13 +477,13 @@ fn save_config_screen(
         }
     }
 
-    if let Err(err) = save_app_config(&app.cm_path, &draft) {
+    if let Err(err) = write_config(&app.cm_path, &draft) {
         app.error_message = Some(format!("Failed to save config.toml: {err}"));
         return;
     }
 
     for (idx, person) in &updated_people {
-        if let Err(err) = save_person(person, app.today, &draft.locations, &draft.people) {
+        if let Err(err) = write_person(person, app.today, &draft.locations, &draft.people) {
             app.error_message = Some(format!(
                 "Saved config.toml, but failed to update '{}': {err}",
                 person.name
@@ -1191,5 +1208,122 @@ fn draw_config_modal(frame: &mut Frame, modal: &ConfigModal, area: Rect) {
                 .wrap(Wrap { trim: false });
             frame.render_widget(p, popup);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TuiConfig;
+
+    fn sample_config() -> Config {
+        Config {
+            tui: TuiConfig { page_size: 10 },
+            locations: LocationsConfig {
+                countries: vec!["USA".to_string(), "Canada".to_string()],
+                states: vec![],
+                cities: vec![],
+            },
+            people: PeopleConfig {
+                languages: vec!["English".to_string()],
+                technologies: vec![],
+                relationships: vec![],
+                channels: vec!["Email".to_string()],
+                statuses: vec!["Active".to_string()],
+            },
+        }
+    }
+
+    fn sample_app(config: &Config) -> App {
+        let person = Person {
+            filename: "alice.yaml".to_string(),
+            name: "Alice".to_string(),
+            title: None,
+            country: Some("Canada".to_string()),
+            state: None,
+            city: None,
+            languages: vec!["English".to_string()],
+            technologies: vec![],
+            company: None,
+            relationships: None,
+            status: "Active".to_string(),
+            birthday: None,
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            facebook: None,
+            comment: None,
+            events: vec![],
+            todo: vec![],
+        };
+        App::new(
+            "/tmp/nonexistent-cm",
+            vec![person],
+            vec![],
+            None,
+            config.tui.clone(),
+            config.locations.clone(),
+            config.people.clone(),
+        )
+    }
+
+    #[test]
+    fn test_save_config_screen_validation_and_write_errors() {
+        let cfg = sample_config();
+        let mut app = sample_app(&cfg);
+
+        // 1. page_size < 1
+        let mut bad_page = cfg.clone();
+        bad_page.tui.page_size = 0;
+        save_config_screen_with(
+            &mut app,
+            bad_page,
+            vec![],
+            ListScreen::Todo,
+            |_, _| Ok(()),
+            |_, _, _, _| Ok(()),
+        );
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("tui.page_size must be at least 1.")
+        );
+
+        // 2. write_config fails
+        app.error_message = None;
+        save_config_screen_with(
+            &mut app,
+            cfg.clone(),
+            vec![],
+            ListScreen::Todo,
+            |_, _| Err(anyhow::anyhow!("disk full")),
+            |_, _, _, _| Ok(()),
+        );
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("Failed to save config.toml: disk full")
+        );
+
+        // 3. write_person fails after rename
+        app.error_message = None;
+        let mut renamed_cfg = cfg;
+        renamed_cfg.locations.countries = vec!["USA".to_string(), "CA".to_string()];
+        save_config_screen_with(
+            &mut app,
+            renamed_cfg,
+            vec![(
+                ConfigListField::Countries,
+                "Canada".to_string(),
+                "CA".to_string(),
+            )],
+            ListScreen::Todo,
+            |_, _| Ok(()),
+            |_, _, _, _| Err(anyhow::anyhow!("permission denied")),
+        );
+        assert_eq!(
+            app.error_message.as_deref(),
+            Some("Saved config.toml, but failed to update 'Alice': permission denied")
+        );
     }
 }
