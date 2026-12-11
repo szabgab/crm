@@ -5408,3 +5408,202 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_coverage_gaps_lists_and_events() {
+    let dir = make_temp_cm_dir("cov_gaps_tui");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+
+    // People with same name/company/country to exercise sorting tie-breakers,
+    // plus one with empty country ("-") and no todos.
+    let make_p = |fname: &str, company: Option<&str>, country: Option<&str>| Person {
+        filename: dir.join("people").join(fname).to_string_lossy().to_string(),
+        name: "Same Name".to_string(),
+        birthday: None,
+        home: None,
+        linkedin: None,
+        title: None,
+        company: company.map(str::to_string),
+        city: None,
+        state: None,
+        country: country.map(str::to_string),
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        comment: None,
+        technologies: vec![],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: "Active".to_string(),
+        todo: vec![],
+    };
+    let p1 = make_p("a1.yaml", Some("Beta"), Some("USA"));
+    let p2 = make_p("a2.yaml", Some("Alpha"), Some("Canada"));
+    let p3 = make_p("a3.yaml", Some("Alpha"), None);
+
+    // Companies with same meetup date/group/company_name tie-breakers
+    let c1 = crm::Company {
+        filename: dir.join("companies/b.yaml").to_string_lossy().to_string(),
+        name: "Beta Co".to_string(),
+        url: "https://beta.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![
+            crm::Meetup {
+                date: "2026.12.20".to_string(),
+                group: "Group B".to_string(),
+                comments: None,
+            },
+            crm::Meetup {
+                date: "2026.12.20".to_string(),
+                group: "Group A".to_string(),
+                comments: None,
+            },
+        ],
+    };
+    let c2 = crm::Company {
+        filename: dir.join("companies/a.yaml").to_string_lossy().to_string(),
+        name: "Alpha Co".to_string(),
+        url: "https://alpha.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![crm::Meetup {
+            date: "2026.12.20".to_string(),
+            group: "Group A".to_string(),
+            comments: None,
+        }],
+    };
+
+    // Google contacts with same first/middle/last name tie-breakers
+    let g1 = crm::GoogleContact {
+        first_name: "Ada".to_string(),
+        middle_name: "B".to_string(),
+        last_name: "Zed".to_string(),
+        ..Default::default()
+    };
+    let g2 = crm::GoogleContact {
+        first_name: "Ada".to_string(),
+        middle_name: "A".to_string(),
+        last_name: "Yel".to_string(),
+        ..Default::default()
+    };
+    let g3 = crm::GoogleContact {
+        first_name: "Ada".to_string(),
+        middle_name: "A".to_string(),
+        last_name: "Ant".to_string(),
+        ..Default::default()
+    };
+
+    let mut app = App::with_config(
+        dir.clone(),
+        vec![p1, p2, p3],
+        None,
+        today,
+        TuiConfig::default(),
+    )
+    .with_companies(vec![c1, c2])
+    .with_google_contacts(vec![g1, g2, g3])
+    .with_locations(test_locations())
+    .with_people_config(test_people_config());
+
+    // TodoList: status_message render & sorting tie-breaker
+    app.status_message = Some("Todo status".to_string());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Todo status"));
+    app.status_message = None;
+
+    // MeetupsList: sorting tie-breakers
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('m')));
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Alpha Co"));
+
+    // PeopleList: unknown key in filter mode, "-" country, status_message render
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Tab)); // ignored in filter mode
+    app.handle_key_event(key(KeyCode::Enter));
+    app.status_message = Some("People status".to_string());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("People status"));
+    app.status_message = None;
+
+    // GoogleContactsList: unknown key in filter mode, status_message render
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('g')));
+    app.handle_key_event(key(KeyCode::Char('/')));
+    app.handle_key_event(key(KeyCode::Tab)); // ignored in filter mode
+    app.handle_key_event(key(KeyCode::Enter));
+    app.status_message = Some("Google status".to_string());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Google status"));
+    app.status_message = None;
+
+    // Events: NewEvent, text modal keys, ConfirmClose modal, Speakers modal (no matching people), persist error
+    app.event_tasks_config = crm::events::EventTasksConfig {
+        tasks: vec!["Book venue".to_string()],
+    };
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('e')));
+    app.handle_key_event(ctrl_key('a')); // NewEvent
+
+    // Edit Title (index 0) -> type, Left, Right, Home, End, Backspace, Delete, Tab (ignored), Esc (revert)
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "My Event");
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::Right));
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Delete));
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Edit Filename (index 1) -> invalid filename error
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "INVALID.txt");
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error popup
+    app.handle_key_event(key(KeyCode::Esc)); // close filename modal
+
+    // Edit Notes (index 6 in NewEvent) -> multiline Enter, Esc -> ConfirmClose (Down, Up, j, k, Esc)
+    for _ in 0..5 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Line 1");
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Line 2");
+    app.handle_key_event(key(KeyCode::Esc)); // opens ConfirmClose
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::Char('j')));
+    app.handle_key_event(key(KeyCode::Char('k')));
+    app.handle_key_event(key(KeyCode::Esc)); // Keep editing (choice 1)
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose again
+    app.handle_key_event(key(KeyCode::Char('f'))); // Forget changes (choice 2)
+
+    // Speakers modal (index 3 in NewEvent): filter with no matches
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Up));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "zzzznonexistent");
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("(No matching people)"));
+    app.handle_key_event(key(KeyCode::Esc)); // close speakers modal
+
+    // Empty people -> "(No people loaded)"
+    app.people.clear();
+    app.handle_key_event(key(KeyCode::Enter));
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("(No people loaded)"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    let _ = fs::remove_dir_all(&dir);
+}

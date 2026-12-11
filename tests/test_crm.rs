@@ -1235,3 +1235,90 @@ fn test_coverage_lib_validation_and_google_contact_helpers() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_coverage_gaps_cli_lib_events() {
+    let dir = std::env::temp_dir().join(format!(
+        "crm_test_cov_gaps_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+    std::fs::write(dir.join("config.toml"), TEST_LOCATIONS_TOML).unwrap();
+
+    let make_person =
+        |filename: &str, name: &str, country: Option<&str>, comment: Option<&str>| Person {
+            filename: filename.to_string(),
+            name: name.to_string(),
+            birthday: None,
+            home: None,
+            linkedin: None,
+            title: None,
+            company: None,
+            city: None,
+            state: None,
+            country: country.map(str::to_string),
+            github: None,
+            gitlab: None,
+            crates: None,
+            facebook: None,
+            comment: comment.map(str::to_string),
+            technologies: vec![],
+            languages: vec![],
+            relationships: None,
+            events: vec![],
+            status: "Active".to_string(),
+            todo: vec![],
+        };
+
+    // validate_person_locations with country: None (lib.rs:309)
+    let no_country = make_person("no-country.yaml", "No Country", None, None);
+    let locs = crm::read_app_config(dir.to_str().unwrap())
+        .unwrap()
+        .locations;
+    assert!(validate_person_locations(&no_country, &locs)
+        .unwrap_err()
+        .to_string()
+        .contains("Country is required"));
+
+    // serialize_person_yaml with blank line in multiline comment (lib.rs:602-603)
+    let with_blank_comment = make_person(
+        "blank.yaml",
+        "Blank Comment",
+        Some("USA"),
+        Some("line 1\n\nline 2"),
+    );
+    let yaml = crm::serialize_person_yaml(&with_blank_comment).unwrap();
+    assert!(yaml.contains("line 1"));
+    assert!(yaml.contains("line 2"));
+
+    // GoogleContact::non_empty_fields with address_1_formatted (lib.rs:1027)
+    let formatted_addr = crm::GoogleContact {
+        address_1_label: "Work".to_string(),
+        address_1_formatted: "123 Main St, NYC".to_string(),
+        ..Default::default()
+    };
+    assert_eq!(
+        formatted_addr.non_empty_fields(),
+        vec![(
+            "Address 1 (Work)".to_string(),
+            "123 Main St, NYC".to_string()
+        )]
+    );
+
+    // Invalid TOML in events.toml (events.rs:45)
+    std::fs::write(dir.join("events.toml"), "tasks = [invalid").unwrap();
+    assert!(crm::events::read_event_tasks_config(dir.to_str().unwrap()).is_err());
+
+    // speaker_display_name fallback for unknown speaker (events.rs:154)
+    assert_eq!(
+        crm::events::speaker_display_name("unknown-person.yaml", &[]),
+        "unknown-person.yaml"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
