@@ -725,11 +725,7 @@ fn read_yaml_dir<T: serde::de::DeserializeOwned>(
         if !path_str.ends_with(".yaml") {
             return Err(anyhow::anyhow!("Invalid file extension {:?}", path));
         }
-        let file_name = entry
-            .file_name()
-            .to_str()
-            .ok_or_else(|| anyhow::anyhow!("Invalid file name"))?
-            .to_string();
+        let file_name = entry.file_name().to_string_lossy().into_owned();
         if !re.is_match(&file_name) {
             return Err(anyhow::anyhow!("Invalid file name {:?}", path));
         }

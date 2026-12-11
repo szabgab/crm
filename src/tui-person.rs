@@ -728,26 +728,18 @@ pub(crate) fn finish_edit_modal(app: &mut App) {
     }
 
     // Existing person: keep events/todo sorted ascending by valid date, then validate (save happens when leaving the person page)
-    let validate_result = if let Screen::PersonDetail(st) = &mut app.screen {
+    if let Screen::PersonDetail(st) = &mut app.screen {
         sort_person_items_if_valid(&mut st.draft);
-        validate_person(&st.draft, app.today, &app.locations, &app.people_config)
-    } else {
-        Ok(())
-    };
-
-    match validate_result {
-        Ok(()) => {
-            if let Screen::PersonDetail(st) = &mut app.screen {
+        match validate_person(&st.draft, app.today, &app.locations, &app.people_config) {
+            Ok(()) => {
                 st.edit_modal = None;
                 st.clamp_focus();
+                app.error_message = None;
             }
-            app.error_message = None;
-        }
-        Err(err) => {
-            app.error_message = Some(format!(
-                "Validation error: {err} (fix or press Esc to revert)"
-            ));
-            if let Screen::PersonDetail(st) = &mut app.screen {
+            Err(err) => {
+                app.error_message = Some(format!(
+                    "Validation error: {err} (fix or press Esc to revert)"
+                ));
                 if let Some(modal) = &mut st.edit_modal {
                     set_modal_validation_error(modal);
                 }

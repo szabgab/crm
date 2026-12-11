@@ -702,9 +702,7 @@ impl App {
         let Some(cur) = self.screen.as_list() else {
             return;
         };
-        let Some(pos) = LIST_CYCLE.iter().position(|&s| s == cur) else {
-            return;
-        };
+        let pos = LIST_CYCLE.iter().position(|&s| s == cur).unwrap_or(0);
         let len = LIST_CYCLE.len();
         let next_pos = if forward {
             (pos + 1) % len
@@ -1000,17 +998,12 @@ impl App {
     }
 
     fn save_confirmed_close(&mut self) {
-        let Some(item_modal) = (match &mut self.screen {
-            Screen::PersonDetail(st) | Screen::NewPerson(st) => Self::take_confirm_close_resume(st),
-            _ => return,
-        }) else {
-            crate::tui_person::save_current_screen(self);
-            return;
-        };
-
-        let mut item_modal = item_modal;
         let commit_res = match &mut self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => {
+                let Some(mut item_modal) = Self::take_confirm_close_resume(st) else {
+                    crate::tui_person::save_current_screen(self);
+                    return;
+                };
                 let res = commit_resumed_modal(&mut item_modal, st);
                 st.edit_modal = Some(*item_modal);
                 res
@@ -2402,7 +2395,6 @@ fn try_match_from(
             if deu.is_empty() {
                 return None;
             }
-            let mut matched_any = false;
             for d in deu.chars() {
                 if qi >= query_chars.len() {
                     break;
@@ -2412,10 +2404,6 @@ fn try_match_from(
                     return None;
                 }
                 qi += 1;
-                matched_any = true;
-            }
-            if !matched_any {
-                return None;
             }
             last_matched_end = end_byte;
             ti += 1;

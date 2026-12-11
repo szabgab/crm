@@ -161,15 +161,10 @@ impl CompanyDetailState {
 
     pub fn clamp_focus(&mut self) {
         let len = self.items().len();
-        if len == 0 {
-            self.focus_idx = 0;
-            self.list_state.select(None);
-        } else {
-            if self.focus_idx >= len {
-                self.focus_idx = len - 1;
-            }
-            self.list_state.select(Some(self.focus_idx));
+        if self.focus_idx >= len {
+            self.focus_idx = len.saturating_sub(1);
         }
+        self.list_state.select(Some(self.focus_idx));
     }
 
     fn section_start_indices(&self) -> [usize; 2] {

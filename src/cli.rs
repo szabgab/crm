@@ -66,10 +66,7 @@ where
     let people = read_people(cm_path)?;
     let google_contacts_path = std::path::Path::new(cm_path).join("google/contacts.csv");
     let google_contacts = if google_contacts_path.exists() {
-        let path_str = google_contacts_path
-            .to_str()
-            .ok_or_else(|| anyhow::anyhow!("Invalid path: {}", google_contacts_path.display()))?;
-        read_google_contacts(path_str)?
+        read_google_contacts(&google_contacts_path.to_string_lossy())?
     } else {
         Vec::new()
     };
