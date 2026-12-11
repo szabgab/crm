@@ -18,16 +18,7 @@ channels = ["Conference", "Course", "Email", "Facebook", "LinkedIn", "Meeting", 
 statuses = ["Active", "Bad", "Dormant", "Scheduled", "Waiting"]
 "#;
 
-#[test]
-fn test_read_valid_people() {
-    let mut people = read_people("tests/data/valid").expect("Should read valid people");
-    people.sort_by(|a, b| a.name.cmp(&b.name));
-
-    // skeleton.yaml and alice-smith.yaml.swp must be ignored
-    assert_eq!(people.len(), 3);
-
-    // 1. Alice Smith (all fields populated)
-    let alice = &people[0];
+fn assert_alice_smith(alice: &Person) {
     assert!(alice
         .filename
         .ends_with("tests/data/valid/people/alice-smith.yaml"));
@@ -63,26 +54,54 @@ fn test_read_valid_people() {
     assert_eq!(alice.status, "Active");
     assert_eq!(alice.languages, vec!["English", "Spanish"]);
     assert_eq!(alice.todo.len(), 2);
-    assert_eq!(alice.todo[0].date, "2026.11.10");
-    assert_eq!(alice.todo[0].how, "Email");
-    assert_eq!(alice.todo[0].text, "Send invoice");
-    assert_eq!(alice.todo[1].date, "2026.11.20");
-    assert_eq!(alice.todo[1].how, "Email");
-    assert_eq!(alice.todo[1].text, "Follow up on Rust workshop proposal");
+    assert_eq!(
+        (&alice.todo[0].date, &alice.todo[0].how, &alice.todo[0].text),
+        (
+            &"2026.11.10".to_string(),
+            &"Email".to_string(),
+            &"Send invoice".to_string()
+        )
+    );
+    assert_eq!(
+        (&alice.todo[1].date, &alice.todo[1].how, &alice.todo[1].text),
+        (
+            &"2026.11.20".to_string(),
+            &"Email".to_string(),
+            &"Follow up on Rust workshop proposal".to_string()
+        )
+    );
     assert_eq!(alice.events.len(), 2);
-    assert_eq!(alice.events[0].date, "2026.09.01");
-    assert_eq!(alice.events[0].how, "Conference");
-    assert_eq!(alice.events[0].text, "Met at RustConf");
-    assert_eq!(alice.events[1].date, "2026.10.15");
-    assert_eq!(alice.events[1].how, "Zoom");
-    assert_eq!(alice.events[1].text, "Discussed Q4 training requirements");
+    assert_eq!(
+        (
+            &alice.events[0].date,
+            &alice.events[0].how,
+            &alice.events[0].text
+        ),
+        (
+            &"2026.09.01".to_string(),
+            &"Conference".to_string(),
+            &"Met at RustConf".to_string()
+        )
+    );
+    assert_eq!(
+        (
+            &alice.events[1].date,
+            &alice.events[1].how,
+            &alice.events[1].text
+        ),
+        (
+            &"2026.10.15".to_string(),
+            &"Zoom".to_string(),
+            &"Discussed Q4 training requirements".to_string()
+        )
+    );
     assert_eq!(
         alice.comment.as_deref(),
         Some("Very interested in async Rust training.")
     );
+}
 
-    // 2. Bob Jones (minimal required fields, relying on defaults)
-    let bob = &people[1];
+fn assert_bob_jones(bob: &Person) {
     assert!(bob
         .filename
         .ends_with("tests/data/valid/people/bob-jones.yaml"));
@@ -107,9 +126,9 @@ fn test_read_valid_people() {
     assert!(bob.todo.is_empty());
     assert!(bob.events.is_empty());
     assert!(bob.comment.is_none());
+}
 
-    // 3. Charlie Brown
-    let charlie = &people[2];
+fn assert_charlie_brown(charlie: &Person) {
     assert!(charlie
         .filename
         .ends_with("tests/data/valid/people/charlie-brown.yaml"));
@@ -122,6 +141,19 @@ fn test_read_valid_people() {
     assert_eq!(charlie.todo[0].how, "LinkedIn");
     assert_eq!(charlie.events.len(), 1);
     assert_eq!(charlie.events[0].how, "Meetup");
+}
+
+#[test]
+fn test_read_valid_people() {
+    let mut people = read_people("tests/data/valid").expect("Should read valid people");
+    people.sort_by(|a, b| a.name.cmp(&b.name));
+
+    // skeleton.yaml and alice-smith.yaml.swp must be ignored
+    assert_eq!(people.len(), 3);
+
+    assert_alice_smith(&people[0]);
+    assert_bob_jones(&people[1]);
+    assert_charlie_brown(&people[2]);
 }
 
 #[test]
