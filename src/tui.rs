@@ -2947,7 +2947,13 @@ pub fn run_tui(
     )
     .with_events(events, event_tasks)
     .with_google_contacts(google_contacts);
-    let result = run_event_loop(&mut terminal, &mut app);
+    let result = run_event_loop(&mut terminal, &mut app, |timeout| {
+        if event::poll(timeout)? {
+            Ok(Some(event::read()?))
+        } else {
+            Ok(None)
+        }
+    });
 
     disable_raw_mode()?;
     execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
@@ -2956,16 +2962,20 @@ pub fn run_tui(
     result
 }
 
-fn run_event_loop(
-    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+/// Runs the TUI draw/input loop against any ratatui `Backend` using an injected event poller.
+pub fn run_event_loop<B, F>(
+    terminal: &mut Terminal<B>,
     app: &mut App,
-) -> anyhow::Result<()> {
+    mut next_event: F,
+) -> anyhow::Result<()>
+where
+    B: ratatui::backend::Backend,
+    F: FnMut(Duration) -> anyhow::Result<Option<CEvent>>,
+{
     while !app.should_quit {
         terminal.draw(|frame| app.draw(frame))?;
-        if event::poll(Duration::from_millis(200))? {
-            if let CEvent::Key(key) = event::read()? {
-                app.handle_key_event(key);
-            }
+        if let Some(CEvent::Key(key)) = next_event(Duration::from_millis(200))? {
+            app.handle_key_event(key);
         }
     }
     Ok(())

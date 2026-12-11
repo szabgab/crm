@@ -6260,3 +6260,59 @@ fn test_tui_coverage_gaps_round_five() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_run_event_loop_with_test_backend() {
+    use crossterm::event::Event as CEvent;
+    use std::collections::VecDeque;
+
+    let dir = make_temp_cm_dir("run_event_loop");
+    copy_valid_people_to(&dir);
+    let people = read_people(dir.to_str().unwrap()).unwrap();
+    let mut app = App::new(
+        dir.to_str().unwrap(),
+        people,
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+    app.today = NaiveDate::from_ymd_opt(2026, 3, 10).unwrap();
+
+    let backend = TestBackend::new(100, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+
+    let mut events = VecDeque::from([
+        None,
+        Some(CEvent::FocusGained),
+        Some(CEvent::Key(key(KeyCode::Char('h')))),
+        Some(CEvent::Key(key(KeyCode::Esc))),
+        Some(CEvent::Key(key(KeyCode::Char('q')))),
+    ]);
+
+    crm::tui::run_event_loop(&mut terminal, &mut app, |_| {
+        Ok(events.pop_front().flatten())
+    })
+    .unwrap();
+
+    assert!(app.should_quit);
+    assert!(events.is_empty());
+
+    let mut app_err = App::new(
+        dir.to_str().unwrap(),
+        vec![],
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+    let mut terminal_err = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    let err = crm::tui::run_event_loop(&mut terminal_err, &mut app_err, |_| {
+        Err(anyhow::anyhow!("simulated poll failure"))
+    });
+    assert!(err.is_err());
+
+    let _ = fs::remove_dir_all(&dir);
+}
