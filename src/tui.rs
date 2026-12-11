@@ -2942,7 +2942,7 @@ pub fn build_app(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn run_tui(
+pub fn run_tui_with<B, Setup, Teardown, Poll>(
     cm_path: &str,
     people: Vec<Person>,
     companies: Vec<Company>,
@@ -2951,7 +2951,16 @@ pub fn run_tui(
     tui_config: TuiConfig,
     locations: LocationsConfig,
     people_config: PeopleConfig,
-) -> anyhow::Result<()> {
+    setup_terminal: Setup,
+    teardown_terminal: Teardown,
+    next_event: Poll,
+) -> anyhow::Result<()>
+where
+    B: ratatui::backend::Backend,
+    Setup: FnOnce() -> anyhow::Result<Terminal<B>>,
+    Teardown: FnOnce(&mut Terminal<B>) -> anyhow::Result<()>,
+    Poll: FnMut(Duration) -> anyhow::Result<Option<CEvent>>,
+{
     let mut app = build_app(
         cm_path,
         people,
@@ -2963,25 +2972,53 @@ pub fn run_tui(
         people_config,
     )?;
 
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
+    let mut terminal = setup_terminal()?;
+    let result = run_event_loop(&mut terminal, &mut app, next_event);
+    let teardown_result = teardown_terminal(&mut terminal);
+    result.and(teardown_result)
+}
 
-    let result = run_event_loop(&mut terminal, &mut app, |timeout| {
-        if event::poll(timeout)? {
-            Ok(Some(event::read()?))
-        } else {
-            Ok(None)
-        }
-    });
-
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
-
-    result
+#[allow(clippy::too_many_arguments)]
+pub fn run_tui(
+    cm_path: &str,
+    people: Vec<Person>,
+    companies: Vec<Company>,
+    google_contacts: Vec<GoogleContact>,
+    todo_days: Option<u8>,
+    tui_config: TuiConfig,
+    locations: LocationsConfig,
+    people_config: PeopleConfig,
+) -> anyhow::Result<()> {
+    run_tui_with(
+        cm_path,
+        people,
+        companies,
+        google_contacts,
+        todo_days,
+        tui_config,
+        locations,
+        people_config,
+        || {
+            enable_raw_mode()?;
+            let mut stdout = io::stdout();
+            execute!(stdout, EnterAlternateScreen)?;
+            let backend = CrosstermBackend::new(stdout);
+            Ok(Terminal::new(backend)?)
+        },
+        |terminal| {
+            disable_raw_mode()?;
+            execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+            terminal.show_cursor()?;
+            Ok(())
+        },
+        |timeout| {
+            if event::poll(timeout)? {
+                Ok(Some(event::read()?))
+            } else {
+                Ok(None)
+            }
+        },
+    )
 }
 
 /// Runs the TUI draw/input loop against any ratatui `Backend` using an injected event poller.
@@ -3414,5 +3451,56 @@ mod tests {
                 }
             })
             .unwrap();
+    }
+
+    #[test]
+    fn test_run_tui_with_lifecycle() {
+        let mut setup_called = false;
+        let mut teardown_called = false;
+        let res = run_tui_with(
+            "tests/data/valid",
+            vec![],
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+            || {
+                setup_called = true;
+                let backend = ratatui::backend::TestBackend::new(80, 24);
+                Ok(Terminal::new(backend)?)
+            },
+            |_terminal| {
+                teardown_called = true;
+                Ok(())
+            },
+            |_timeout| {
+                Ok(Some(CEvent::Key(KeyEvent::new(
+                    KeyCode::Char('q'),
+                    KeyModifiers::NONE,
+                ))))
+            },
+        );
+        assert!(res.is_ok());
+        assert!(setup_called);
+        assert!(teardown_called);
+
+        let err = run_tui_with(
+            "tests/data/valid",
+            vec![],
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+            || -> anyhow::Result<Terminal<ratatui::backend::TestBackend>> {
+                Err(anyhow::anyhow!("setup failed"))
+            },
+            |_terminal| Ok(()),
+            |_timeout| Ok(None),
+        );
+        assert!(err.is_err());
     }
 }
