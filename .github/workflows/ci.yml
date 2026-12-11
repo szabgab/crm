@@ -52,6 +52,6 @@ jobs:
         run: cargo install cargo-tarpaulin --locked
 
       - name: Run test coverage
-        run: cargo tarpaulin --engine llvm --all-targets --fail-under 95.2 --out Stdout
+        run: cargo tarpaulin --engine llvm --all-targets --fail-under 96.0 --out Stdout
 
 
