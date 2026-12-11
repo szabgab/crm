@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: szabgab/rust:latest
+      options: --user ubuntu
     steps:
       - uses: actions/checkout@v6
 
