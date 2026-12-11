@@ -3391,6 +3391,7 @@ mod tests {
         // Search match helpers
         assert!(find_search_match_ranges("Alice", "").is_empty());
         assert!(find_search_match_ranges("\u{200b}", "a").is_empty());
+        assert!(find_search_match_ranges("\u{e000}", "a").is_empty());
         assert_eq!(find_search_match_ranges("Æther", "a"), vec![(0, 2)]);
     }
 

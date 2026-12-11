@@ -1494,3 +1494,30 @@ speakers:
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn test_non_utf8_filenames_in_people_and_events() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let dir = std::env::temp_dir().join(format!(
+        "crm_non_utf8_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("events")).unwrap();
+
+    let bad_name = OsStr::from_bytes(b"\xff.yaml");
+    std::fs::write(dir.join("people").join(bad_name), "name: Bad\n").unwrap();
+    assert!(read_people(dir.to_str().unwrap()).is_err());
+
+    std::fs::write(dir.join("events").join(bad_name), "title: Bad\n").unwrap();
+    let events = crm::events::read_organized_events(dir.to_str().unwrap())
+        .expect("non-utf8 event filename should be skipped");
+    assert!(events.is_empty());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
