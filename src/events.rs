@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Person;
 
+pub use crate::db_yaml::{read_organized_events, save_organized_event};
+
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct EventTasksConfig {
@@ -31,8 +33,6 @@ pub struct OrganizedEvent {
 }
 
 const EVENT_FILENAME_PATTERN: &str = r"^[a-z0-9-]+\.yaml$";
-
-const NULLABLE_EVENT_KEYS: &[&str] = &["date", "url", "permalink", "notes"];
 
 /// Loads `<cm>/events.toml`. Returns an empty `EventTasksConfig` if the file does not exist.
 pub fn read_event_tasks_config(cm_path: &str) -> anyhow::Result<EventTasksConfig> {
@@ -101,42 +101,6 @@ pub fn validate_event_filename(filename: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Reads all `<cm>/events/*.yaml` files. Returns an empty `Vec` if `<cm>/events/` does not exist.
-pub fn read_organized_events(cm_path: &str) -> anyhow::Result<Vec<OrganizedEvent>> {
-    let dir_path = Path::new(cm_path).join("events");
-    if !dir_path.exists() {
-        return Ok(Vec::new());
-    }
-    let mut events = Vec::new();
-    let entries = fs::read_dir(&dir_path)?;
-    for entry in entries {
-        let entry = entry?;
-        let path = entry.path();
-        let filename_str = path.to_string_lossy().to_string();
-        if path.is_dir() {
-            continue;
-        }
-        let Some(base) = path.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        if base == "skeleton.yaml" || base.ends_with(".swp") {
-            continue;
-        }
-        if path.extension().and_then(|s| s.to_str()) != Some("yaml") {
-            return Err(anyhow::anyhow!(
-                "Invalid file extension for event file '{filename_str}': expected .yaml"
-            ));
-        }
-        validate_event_filename(base)?;
-        let content = fs::read_to_string(&path)?;
-        let mut event: OrganizedEvent = serde_yml::from_str(&content)
-            .map_err(|e| anyhow::anyhow!("Invalid event file '{filename_str}': {e}"))?;
-        event.filename = filename_str;
-        events.push(event);
-    }
-    Ok(events)
-}
-
 /// Validates an `OrganizedEvent` against required fields, date format, loaded people, and `events.toml` tasks.
 pub fn person_filename(person: &Person) -> String {
     Path::new(&person.filename)
@@ -191,44 +155,5 @@ pub fn validate_organized_event(
             ));
         }
     }
-    Ok(())
-}
-
-fn format_event_yaml(event: &OrganizedEvent) -> anyhow::Result<String> {
-    let raw = serde_yml::to_string(event)?;
-    let mut out = String::new();
-    for line in raw.lines() {
-        if let Some((key, rest)) = line.split_once(':') {
-            if !key.starts_with(' ')
-                && !key.starts_with('-')
-                && NULLABLE_EVENT_KEYS.contains(&key)
-                && rest.trim() == "null"
-            {
-                out.push_str(key);
-                out.push_str(":\n");
-                continue;
-            }
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    Ok(out)
-}
-
-/// Validates and atomically writes an `OrganizedEvent` to `event.filename`.
-pub fn save_organized_event(
-    event: &OrganizedEvent,
-    people: &[Person],
-    tasks_config: &EventTasksConfig,
-) -> anyhow::Result<()> {
-    validate_organized_event(event, people, tasks_config)?;
-    let path = Path::new(&event.filename);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let yaml = format_event_yaml(event)?;
-    let tmp_path = path.with_extension("yaml.tmp");
-    fs::write(&tmp_path, yaml)?;
-    fs::rename(&tmp_path, path)?;
     Ok(())
 }

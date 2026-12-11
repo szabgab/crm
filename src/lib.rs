@@ -4,10 +4,13 @@ use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 pub mod cli;
+#[path = "db-yaml.rs"]
+pub mod db_yaml;
 pub mod events;
 pub mod google;
 pub mod tui;
 
+pub use db_yaml::{read_companies, read_people, save_company, save_person, serialize_person_yaml};
 pub use google::{read_google_contacts, GoogleContact};
 #[path = "tui-companies.rs"]
 pub mod tui_companies;
@@ -226,8 +229,8 @@ pub fn slugify_company_filename(name: &str) -> String {
     slugify_filename(name, true)
 }
 
-const YAML_FILENAME_PATTERN: &str = r"^[a-z-]+\.yaml$";
-const COMPANY_FILENAME_PATTERN: &str = r"^[a-z0-9-]+\.yaml$";
+pub(crate) const YAML_FILENAME_PATTERN: &str = r"^[a-z-]+\.yaml$";
+pub(crate) const COMPANY_FILENAME_PATTERN: &str = r"^[a-z0-9-]+\.yaml$";
 
 fn validate_filename(filename: &str, pattern: &str, pattern_display: &str) -> anyhow::Result<()> {
     if filename == "skeleton.yaml" {
@@ -567,86 +570,6 @@ pub fn validate_person(
     Ok(())
 }
 
-const NULLABLE_PERSON_KEYS: &[&str] = &[
-    "birthday",
-    "home",
-    "linkedin",
-    "title",
-    "company",
-    "city",
-    "state",
-    "country",
-    "github",
-    "gitlab",
-    "crates",
-    "comment",
-    "relationships",
-];
-
-const LIST_PERSON_KEYS: &[&str] = &[
-    "technologies",
-    "languages",
-    "relationships",
-    "events",
-    "todo",
-];
-
-pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
-    let raw = serde_yml::to_string(person)?;
-    let mut current_top_key = "";
-    let mut out = String::with_capacity(raw.len() + 64);
-
-    for line in raw.lines() {
-        if line.is_empty() {
-            out.push('\n');
-            continue;
-        }
-        let is_top_level = !line.starts_with(' ') && !line.starts_with('-');
-        if is_top_level {
-            current_top_key = line.split(':').next().unwrap_or("");
-            if let Some(key) = line.strip_suffix(": null") {
-                if NULLABLE_PERSON_KEYS.contains(&key) {
-                    out.push_str(key);
-                    out.push_str(":\n");
-                    continue;
-                }
-            }
-            out.push_str(line);
-            out.push('\n');
-            continue;
-        }
-
-        if LIST_PERSON_KEYS.contains(&current_top_key) {
-            out.push_str("  ");
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-
-    Ok(out)
-}
-
-pub fn save_person(
-    person: &Person,
-    today: NaiveDate,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
-    validate_person(person, today, locations, people_config)?;
-    let path = Path::new(&person.filename);
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| anyhow::anyhow!("Invalid file path '{}'", person.filename))?;
-    validate_person_filename(file_name)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let yaml = serialize_person_yaml(person)?;
-    std::fs::write(path, yaml)?;
-    Ok(())
-}
-
 pub fn company_filename(company: &Company) -> String {
     Path::new(&company.filename)
         .file_name()
@@ -687,82 +610,4 @@ pub fn validate_company(company: &Company) -> anyhow::Result<()> {
         }
     }
     Ok(())
-}
-
-pub fn save_company(company: &Company) -> anyhow::Result<()> {
-    validate_company(company)?;
-    let path = Path::new(&company.filename);
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| anyhow::anyhow!("Invalid file path '{}'", company.filename))?;
-    validate_company_filename(file_name)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let yaml = serde_yml::to_string(company)?;
-    std::fs::write(path, yaml)?;
-    Ok(())
-}
-
-fn read_yaml_dir<T: serde::de::DeserializeOwned>(
-    base_path: &str,
-    subdir: &str,
-    filename_pattern: &str,
-) -> anyhow::Result<Vec<(String, T)>> {
-    let mut items = vec![];
-    let dir_path = Path::new(base_path).join(subdir);
-    let re = regex::Regex::new(filename_pattern)?;
-    for entry in std::fs::read_dir(dir_path)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_file() {
-            continue;
-        }
-        let path = entry.path();
-        let path_str = path
-            .to_str()
-            .ok_or_else(|| anyhow::anyhow!("Invalid path"))?;
-        if path_str.ends_with("skeleton.yaml") || path_str.ends_with(".swp") {
-            continue;
-        }
-        if !path_str.ends_with(".yaml") {
-            return Err(anyhow::anyhow!("Invalid file extension {:?}", path));
-        }
-        let file_name = entry.file_name().to_string_lossy().into_owned();
-        if !re.is_match(&file_name) {
-            return Err(anyhow::anyhow!("Invalid file name {:?}", path));
-        }
-        let content = std::fs::read_to_string(&path)?;
-        let item: T =
-            serde_yml::from_str(&content).map_err(|err| anyhow::anyhow!("in {path:?} {err}"))?;
-        items.push((path_str.to_string(), item));
-    }
-    Ok(items)
-}
-
-pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
-    read_yaml_dir::<Person>(path, "people", YAML_FILENAME_PATTERN)?
-        .into_iter()
-        .map(|(filename, mut person)| {
-            person.filename = filename;
-            if person.country.is_none() {
-                return Err(anyhow::anyhow!(
-                    "Missing country for file name {:?}",
-                    Path::new(&person.filename)
-                ));
-            }
-            Ok(person)
-        })
-        .collect()
-}
-
-pub fn read_companies(path: &str) -> Vec<Company> {
-    read_yaml_dir::<Company>(path, "companies", COMPANY_FILENAME_PATTERN)
-        .unwrap_or_else(|err| panic!("{err}"))
-        .into_iter()
-        .map(|(filename, mut company)| {
-            company.filename = filename;
-            company
-        })
-        .collect()
 }
