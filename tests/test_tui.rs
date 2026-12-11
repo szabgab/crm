@@ -465,7 +465,11 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     // Leave PersonDetail with '<' -> "Save before closing" (s) saves changes to YAML and returns to TodoList
     app.handle_key_event(key(KeyCode::Char('<')));
     app.handle_key_event(key(KeyCode::Char('s')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
     assert_eq!(alice.todo[first_todo_idx].text, "Send invoice ASAP");
@@ -507,7 +511,11 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     // Return to TodoListView -> prompts to save; press 's' to save and return
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('s')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     assert_eq!(
         app.due_todos()
             .iter()
@@ -594,7 +602,11 @@ fn test_tui_create_new_person_file() {
         "Unexpected error: {:?}",
         app.error_message
     );
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // Verify new file exists on disk and parses cleanly via read_people
     let expected_path = tmp.join("people").join("dana-white.yaml");
@@ -1128,7 +1140,11 @@ fn test_tui_meetups_view_and_switching() {
 
     let mut app =
         App::with_today("tests/data/valid", people, None, today).with_companies(companies);
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // Switch to MeetupsList using 'm'
     app.handle_key_event(key(KeyCode::Char('m')));
@@ -1163,7 +1179,11 @@ fn test_tui_meetups_view_and_switching() {
 
     // Switch back to TodoList using 't'
     app.handle_key_event(key(KeyCode::Char('t')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // Cycle with Tab (TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> GoogleContactsList -> TodoList), and back with Esc
     app.handle_key_event(key(KeyCode::Tab));
@@ -1177,11 +1197,19 @@ fn test_tui_meetups_view_and_switching() {
     app.handle_key_event(key(KeyCode::Tab));
     assert!(matches!(app.screen, Screen::GoogleContactsList));
     app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     app.handle_key_event(key(KeyCode::Char('m')));
     assert!(matches!(app.screen, Screen::MeetupsList));
     app.handle_key_event(key(KeyCode::Char('t')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 }
 
 #[test]
@@ -1650,7 +1678,11 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
     app.handle_key_event(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
     assert!(app.error_message.is_none());
     assert!(app.status_message.is_none());
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     let saved_footer = render_to_string(&mut app);
     assert!(!saved_footer.contains("Saved changes to YAML."));
 
@@ -1744,7 +1776,11 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     assert!(app.error_message.is_none());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     app.handle_key_event(key(KeyCode::Enter));
 
     if let Screen::PersonDetail(st) = &mut app.screen {
@@ -2435,7 +2471,11 @@ fn test_tui_new_person_esc_confirm_popup() {
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // 3. Open NewPerson, fill required fields, press Esc -> "Save before closing" (Enter on option 0)
     app.handle_key_event(ctrl_key('a'));
@@ -2448,7 +2488,11 @@ fn test_tui_new_person_esc_confirm_popup() {
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_none());
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     assert!(tmp.join("people").join("eve-stone.yaml").exists());
 
     let _ = fs::remove_dir_all(&tmp);
@@ -2492,7 +2536,11 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
     // Leave PersonDetail to persist changes to disk (Esc -> 's' Save before closing)
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('s')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded.iter().find(|p| p.name == "Alice Smith").unwrap();
@@ -2631,7 +2679,11 @@ fn test_person_birthday_edit_and_validation() {
     let popup = render_to_string(&mut app);
     assert!(popup.contains("Unsaved Person"));
     app.handle_key_event(key(KeyCode::Char('s')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded
@@ -2863,7 +2915,11 @@ fn test_tui_person_detail_less_than_returns_to_list() {
     assert!(matches!(app.screen, Screen::PersonDetail(_)));
 
     app.handle_key_event(key(KeyCode::Char('<')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 }
 
 #[test]
@@ -2956,7 +3012,11 @@ fn test_tui_comment_multiline_textarea() {
     // Leave PersonDetail to persist changes to disk (Esc -> 's' Save before closing)
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('s')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     let reloaded = read_people(tmp.to_str().unwrap()).expect("reload people");
     let alice = reloaded
@@ -3399,7 +3459,11 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     // Tab twice returns to TodoList (People -> GoogleContacts -> Todo), where Ctrl+A also opens NewPerson
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 }
@@ -3651,7 +3715,11 @@ fn test_tui_companies_list_columns_navigation_and_filter() {
     assert!(matches!(app.screen, Screen::CompaniesList));
     app.handle_key_event(key(KeyCode::BackTab));
     app.handle_key_event(key(KeyCode::Char('t')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 }
 
 #[test]
@@ -3831,7 +3899,11 @@ fn test_tui_person_company_picker_filename_and_free_text() {
 
     // Save and return to TodoList -> TodoList displays 🏢 and "Acme Corp"
     app.handle_key_event(ctrl_key('s'));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     let todo_rendered = render_to_string(&mut app);
     let alice_todo_line = todo_rendered
         .lines()
@@ -3880,7 +3952,11 @@ fn test_tui_person_company_picker_filename_and_free_text() {
     assert!(!alice_free_people_line.contains("🏢"));
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab)); // return to TodoList
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
     let todo_free_rendered = render_to_string(&mut app);
     assert!(todo_free_rendered.contains("Custom Startup"));
     assert!(!todo_free_rendered.contains("🏢 Custom Startup"));
@@ -3928,7 +4004,11 @@ fn test_tui_view_jump_popup_ctrl_g() {
     let mut app =
         App::with_today("tests/data/valid", people, None, today).with_companies(companies);
 
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // Ctrl+G opens Go to View popup with all 5 list views and hotkeys
     app.handle_key_event(ctrl_key('g'));
@@ -4340,7 +4420,11 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Esc)); // returns to NewPerson
     app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
     app.handle_key_event(key(KeyCode::Char('f')));
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // Unknown key formatting in ConfigScreen overview (PageUp, PageDown, Tab, BackTab, Insert, Delete, Backspace, Left, Right)
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -4431,7 +4515,11 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f'))); // DiscardNewPerson
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -4599,7 +4687,11 @@ statuses = ["Active", "Dormant"]
     app.handle_key_event(key(KeyCode::Enter)); // Keep editing
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Enter)); // Save before closing (selected == 0)
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     // Re-open Config, edit page_size, Esc -> ConfirmClose -> Down twice -> Enter (Forget about it)
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -4610,7 +4702,11 @@ statuses = ["Active", "Dormant"]
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter)); // DiscardAndClose
-    assert!(matches!(app.screen, Screen::TodoList));
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -5981,6 +6077,216 @@ fn test_tui_coverage_gaps_round_four() {
     let _ = render_to_string(&mut app);
     app.handle_key_event(key(KeyCode::Char(' ')));
     app.handle_key_event(key(KeyCode::Enter));
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tui_coverage_gaps_round_five() {
+    use crossterm::event::KeyEventKind;
+
+    let dir = make_temp_cm_dir("round-five");
+    copy_valid_people_to(&dir);
+    fs::create_dir_all(dir.join("companies")).unwrap();
+    fs::create_dir_all(dir.join("events")).unwrap();
+    fs::write(
+        dir.join("companies/acme-corp.yaml"),
+        "name: Acme Corp\nurl: https://acme.example.com\nmeetups: []\n",
+    )
+    .unwrap();
+    fs::write(
+        dir.join("events/rust-meetup.yaml"),
+        "title: Rust Meetup\ndate: \"2026.12.20\"\nspeakers:\n  - alice-smith.yaml\n",
+    )
+    .unwrap();
+
+    let mut people = read_people(dir.to_str().unwrap()).unwrap();
+    people.sort_by(|a, b| a.name.cmp(&b.name));
+    people[0].birthday = Some("1990-12-15".to_string());
+    let companies = read_companies(dir.to_str().unwrap());
+    let events = crm::events::read_organized_events(dir.to_str().unwrap()).unwrap();
+    let event_tasks = crm::events::read_event_tasks_config(dir.to_str().unwrap()).unwrap();
+
+    // 1. TodoList with todo_days=Some(10) and a birthday (tui-todo.rs:53)
+    let mut app = App::new(
+        dir.to_str().unwrap(),
+        people,
+        companies,
+        Some(10),
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    )
+    .with_events(events, event_tasks);
+    app.today = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+    let _ = render_to_string(&mut app);
+
+    // 2. Non-Press key event and Ctrl+C outside textarea are ignored (tui.rs:777, 783)
+    let mut release_key = key(KeyCode::Char('q'));
+    release_key.kind = KeyEventKind::Release;
+    app.handle_key_event(release_key);
+    assert!(!app.should_quit);
+    app.handle_key_event(ctrl_key('c'));
+    assert!(!app.should_quit);
+
+    // 3. View jump unknown key stays open (tui.rs:1181)
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::F(1)));
+    assert!(app.view_jump_modal.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // 4. Postpone modal error branches (tui.rs:1250-1257, 1262)
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key
+    app.handle_key_event(key(KeyCode::Char('0')));
+    app.handle_key_event(key(KeyCode::Enter)); // Postpone days must be at least 1
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("at least 1"));
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::Char('p')));
+    for _ in 0..25 {
+        app.handle_key_event(key(KeyCode::Char('9')));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // Invalid number of days (overflow)
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("Invalid number of days"));
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+
+    // 5. Delete person failure when file already removed (tui.rs:1392)
+    let target_file = app.people[0].filename.clone();
+    let _ = fs::remove_file(&target_file);
+    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Char('y')));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("Failed to delete person"));
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+
+    // 6. ItemEditor: Date field rendering + Status 'd'/'t' + How unknown key + Event->Todo (tui.rs:2206, 2222, 1899, 2858-2864)
+    app.handle_key_event(key(KeyCode::Char('/')));
+    for c in "Alice".chars() {
+        app.handle_key_event(key(KeyCode::Char(c)));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // apply search for Alice
+    app.handle_key_event(key(KeyCode::Enter)); // PersonDetail (Alice Smith)
+    app.handle_key_event(key(KeyCode::Home)); // meta start (Name)
+    app.handle_key_event(key(KeyCode::Tab)); // timeline start (Event 0)
+    app.handle_key_event(key(KeyCode::Enter)); // ItemEditor (starts on Text)
+    app.handle_key_event(key(KeyCode::Tab)); // Status
+    app.handle_key_event(key(KeyCode::Tab)); // Date
+    let _ = render_to_string(&mut app); // covers Date field cursor rendering
+    app.handle_key_event(key(KeyCode::Tab)); // How
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key in How
+    app.handle_key_event(key(KeyCode::Esc)); // unchanged -> closes
+    app.handle_key_event(key(KeyCode::Enter)); // reopen ItemEditor for Event 0
+    app.handle_key_event(key(KeyCode::Tab)); // Status
+    app.handle_key_event(key(KeyCode::Char('t'))); // change Event -> Todo
+    app.handle_key_event(ctrl_key('s')); // saves Event->Todo conversion
+    assert_eq!(app.error_message, None);
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key in ConfirmClose (tui.rs:1923)
+    app.handle_key_event(key(KeyCode::Char('f'))); // discard and leave PersonDetail
+    assert!(
+        matches!(app.screen, Screen::TodoList),
+        "expected TodoList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
+
+    // 7. PeopleList 'q' quits (tui-people.rs:201)
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('p')));
+    app.handle_key_event(key(KeyCode::Char('q')));
+    assert!(app.should_quit);
+    app.should_quit = false;
+
+    // 8. CompanyDetail MeetupEditor field cycling, rendering, and ConfirmClose option 2 (tui-company.rs:262, 708, 724, 731, 790, 822-824, 827, 1029, 1036, 1079)
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('c')));
+    app.handle_key_event(key(KeyCode::Enter)); // CompanyDetail
+    app.handle_key_event(ctrl_key('a')); // Add Meetup -> MeetupEditor (starts on Group)
+    app.handle_key_event(key(KeyCode::Char('G')));
+    let _ = render_to_string(&mut app); // Group focused
+    app.handle_key_event(key(KeyCode::BackTab)); // Date
+    for c in "2026.12.15".chars() {
+        app.handle_key_event(key(KeyCode::Char(c)));
+    }
+    let _ = render_to_string(&mut app); // Date focused
+    app.handle_key_event(key(KeyCode::Down)); // Group
+    app.handle_key_event(key(KeyCode::Down)); // Comments
+    let _ = render_to_string(&mut app); // Comments focused
+    app.handle_key_event(key(KeyCode::Tab)); // Date
+    app.handle_key_event(key(KeyCode::Tab)); // Group
+    app.handle_key_event(key(KeyCode::Up)); // Date
+    app.handle_key_event(key(KeyCode::Up)); // Comments
+    app.handle_key_event(key(KeyCode::Char('H')));
+    app.handle_key_event(key(KeyCode::Char('i')));
+    app.handle_key_event(ctrl_key('s')); // save meetup
+    app.handle_key_event(key(KeyCode::Enter)); // reopen MeetupEditor with non-empty comments (line 262)
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('d'))); // ConfirmDelete
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key in ConfirmDelete (line 790)
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key in ConfirmClose (line 827)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // option 2: Discard and close (lines 822-824)
+
+    // 9. EventsList & EventDetail & NewEvent & Speakers & ConfirmClose (tui-events.rs)
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('e'))); // EventsList
+    assert!(
+        matches!(app.screen, Screen::EventsList),
+        "expected EventsList, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
+    app.handle_key_event(key(KeyCode::Enter)); // EventDetail
+    app.handle_key_event(key(KeyCode::Char(' '))); // space on non-task -> error (line 404)
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key -> error (line 426)
+    app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.handle_key_event(key(KeyCode::Home));
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Down)); // Speakers
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // Speakers modal
+    let _ = render_to_string(&mut app); // covers [x] rendering (line 1280)
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key in Speakers (line 708)
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Esc)); // back to EventsList
+    assert!(
+        matches!(app.screen, Screen::EventsList),
+        "expected EventsList before NewEvent, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
+    app.handle_key_event(ctrl_key('a')); // NewEvent (starts on Title)
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Char('X')));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::F(1))); // unknown key (line 737)
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // option 2: discard NewEvent (lines 835-838)
+    assert!(
+        matches!(app.screen, Screen::EventsList),
+        "expected EventsList after discard, got {:?}",
+        std::mem::discriminant(&app.screen)
+    );
+    app.handle_key_event(key(KeyCode::Char('q'))); // quit from EventsList (line 276)
+    assert!(app.should_quit);
+    app.should_quit = false;
+
+    // 10. search_matches empty query (tui.rs:2465)
+    assert!(crm::tui::search_matches("anything", ""));
 
     let _ = fs::remove_dir_all(&dir);
 }

@@ -1248,7 +1248,11 @@ fn test_coverage_gaps_cli_lib_events() {
     ));
     std::fs::create_dir_all(dir.join("people")).unwrap();
     std::fs::create_dir_all(dir.join("companies")).unwrap();
-    std::fs::write(dir.join("config.toml"), TEST_LOCATIONS_TOML).unwrap();
+    std::fs::write(
+        dir.join("config.toml"),
+        format!("{TEST_LOCATIONS_TOML}\n").replace("channels = [", "channels = [\"\", "),
+    )
+    .unwrap();
 
     let make_person =
         |filename: &str, name: &str, country: Option<&str>, comment: Option<&str>| Person {
@@ -1319,6 +1323,51 @@ fn test_coverage_gaps_cli_lib_events() {
         crm::events::speaker_display_name("unknown-person.yaml", &[]),
         "unknown-person.yaml"
     );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_cli_run_warn_with_missing_how_and_free_text_company() {
+    let dir = std::env::temp_dir().join(format!("crm-cli-warn-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+    std::fs::write(
+        dir.join("config.toml"),
+        format!("{TEST_LOCATIONS_TOML}\n").replace("channels = [", "channels = [\"\", "),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("people/warn-person.yaml"),
+        r#"
+name: Warn Person
+country: USA
+company: Unlisted Free Text Corp
+status: Active
+technologies: []
+languages: []
+events: []
+todo:
+  - date: "2026.12.20"
+    how: ""
+    text: Missing how field
+"#,
+    )
+    .unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_crm"))
+        .arg(dir.to_str().unwrap())
+        .arg("--warn")
+        .output()
+        .expect("run crm --warn");
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("missing `how`") || stderr.contains("Warn Person"));
 
     let _ = std::fs::remove_dir_all(&dir);
 }
