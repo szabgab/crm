@@ -3002,3 +3002,101 @@ where
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::ModifierKeyCode;
+
+    #[test]
+    fn test_format_key_code_variants() {
+        let cases = [
+            (KeyCode::Char('a'), Some("'a'".to_string())),
+            (KeyCode::Backspace, Some("Backspace".to_string())),
+            (KeyCode::Enter, Some("Enter".to_string())),
+            (KeyCode::Left, Some("Left".to_string())),
+            (KeyCode::Right, Some("Right".to_string())),
+            (KeyCode::Up, Some("Up".to_string())),
+            (KeyCode::Down, Some("Down".to_string())),
+            (KeyCode::Home, Some("Home".to_string())),
+            (KeyCode::End, Some("End".to_string())),
+            (KeyCode::PageUp, Some("PageUp".to_string())),
+            (KeyCode::PageDown, Some("PageDown".to_string())),
+            (KeyCode::Tab, Some("Tab".to_string())),
+            (KeyCode::BackTab, Some("Shift+Tab".to_string())),
+            (KeyCode::Delete, Some("Delete".to_string())),
+            (KeyCode::Insert, Some("Insert".to_string())),
+            (KeyCode::F(5), Some("F5".to_string())),
+            (KeyCode::Esc, Some("Esc".to_string())),
+            (KeyCode::Null, None),
+            (KeyCode::Modifier(ModifierKeyCode::LeftShift), None),
+            (KeyCode::CapsLock, Some("CapsLock".to_string())),
+        ];
+        for (code, expected) in cases {
+            assert_eq!(format_key_code(code), expected, "code: {code:?}");
+        }
+    }
+
+    #[test]
+    fn test_tui_private_helpers() {
+        let mut value = "hi".to_string();
+        let mut cursor = 2;
+        apply_text_edit_key(&mut value, &mut cursor, KeyCode::F(1));
+        assert_eq!(value, "hi");
+        assert_eq!(cursor, 2);
+
+        assert_eq!(opt_string("   "), None);
+        assert_eq!(opt_string("  ok "), Some("ok".to_string()));
+
+        let mut modal = EditModal::ConfirmDelete {
+            kind: ItemKind::Todo,
+            index: 0,
+        };
+        set_modal_validation_error(&mut modal);
+
+        let mut person = Person {
+            filename: "a.yaml".to_string(),
+            name: "Alice".to_string(),
+            title: None,
+            country: Some("USA".to_string()),
+            state: None,
+            city: None,
+            languages: vec![],
+            technologies: vec![],
+            company: None,
+            relationships: None,
+            status: "Active".to_string(),
+            birthday: None,
+            home: None,
+            linkedin: None,
+            github: None,
+            gitlab: None,
+            crates: None,
+            facebook: None,
+            comment: None,
+            events: vec![],
+            todo: vec![],
+        };
+        let mut fname = "a.yaml".to_string();
+        let mut manually_edited = false;
+        apply_text_target(
+            &mut person,
+            &mut fname,
+            &mut manually_edited,
+            TextTarget::Company,
+            "  Acme  ",
+        );
+        assert_eq!(person.company.as_deref(), Some("Acme"));
+
+        apply_item_editor(
+            &mut person,
+            ItemKind::Todo,
+            99,
+            ItemKind::Event,
+            "2026-03-10",
+            "Email".to_string(),
+            "hello",
+        );
+        assert!(person.events.is_empty());
+    }
+}
