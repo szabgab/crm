@@ -157,53 +157,47 @@ fn test_organized_event_validation_and_roundtrip() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
-#[test]
-fn test_tui_events_tab_create_and_checklist_toggle() {
-    let tmp = make_temp_dir("tui");
-    let people = vec![sample_person("Alice Smith"), sample_person("Bob Jones")];
-    let cfg = EventTasksConfig {
-        tasks: vec![
-            "Agree upon the date".to_string(),
-            "Get the title of the talk".to_string(),
-            "Upload video recording".to_string(),
-        ],
-    };
-    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
-    let mut app = App::with_today(&tmp, people, None, today).with_events(vec![], cfg);
-
-    // Tab cycles TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> GoogleContactsList -> TodoList
+fn assert_list_tab_cycling(app: &mut App) {
+    let forward = [
+        ("MeetupsList", Screen::MeetupsList),
+        ("CompaniesList", Screen::CompaniesList),
+        ("EventsList", Screen::EventsList),
+        ("PeopleList", Screen::PeopleList),
+        ("GoogleContactsList", Screen::GoogleContactsList),
+        ("TodoList", Screen::TodoList),
+    ];
     assert!(matches!(app.screen, Screen::TodoList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::MeetupsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::CompaniesList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::EventsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::PeopleList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::GoogleContactsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::TodoList));
+    for (name, expected) in &forward {
+        app.handle_key_event(key(KeyCode::Tab));
+        assert_eq!(
+            std::mem::discriminant(&app.screen),
+            std::mem::discriminant(expected),
+            "expected {name}"
+        );
+    }
 
-    // Shift+Tab cycles backward TodoList -> GoogleContactsList -> PeopleList -> EventsList -> CompaniesList -> MeetupsList -> TodoList
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::GoogleContactsList));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::PeopleList));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::EventsList));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::CompaniesList));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::MeetupsList));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::TodoList));
+    let backward = [
+        ("GoogleContactsList", Screen::GoogleContactsList),
+        ("PeopleList", Screen::PeopleList),
+        ("EventsList", Screen::EventsList),
+        ("CompaniesList", Screen::CompaniesList),
+        ("MeetupsList", Screen::MeetupsList),
+        ("TodoList", Screen::TodoList),
+    ];
+    for (name, expected) in &backward {
+        app.handle_key_event(key(KeyCode::BackTab));
+        assert_eq!(
+            std::mem::discriminant(&app.screen),
+            std::mem::discriminant(expected),
+            "expected {name}"
+        );
+    }
+}
 
-    // Move back to EventsList and verify Ctrl+A and 'a' both create a new event
-    app.handle_key_event(key(KeyCode::Tab));
-    app.handle_key_event(key(KeyCode::Tab));
-    app.handle_key_event(key(KeyCode::Tab));
+fn create_event_with_speaker_and_first_task(app: &mut App) {
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Tab));
+    }
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewEvent(_)));
     app.handle_key_event(key(KeyCode::Esc));
@@ -213,27 +207,27 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
 
     // Edit Title (focus 0)
     app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Systems Talk");
+    type_str(app, "Systems Talk");
     app.handle_key_event(key(KeyCode::Enter));
 
     // Move to Speakers (index 3: Title, Filename, Date, Speakers) and toggle Alice Smith
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Down));
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::Char(' ')));
     app.handle_key_event(key(KeyCode::Enter));
 
-    // Jump to Tasks section via Tab and toggle first task with Space
+    // Jump to Tasks section via Tab, toggle first task, and save
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Char(' ')));
-
-    // Save new event via Ctrl+S
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_none());
     assert!(matches!(app.screen, Screen::EventDetail(_)));
+}
 
-    let detail_view = render_to_string(&mut app);
+fn assert_checklist_toggle_and_persistence(app: &mut App, tmp: &std::path::Path) {
+    let detail_view = render_to_string(app);
     assert!(detail_view.contains("Done: 1/3"));
     assert!(detail_view.contains("[x] Agree upon the date"));
     assert!(detail_view.contains("[ ] Get the title of the talk"));
@@ -248,7 +242,7 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].title, "Systems Talk");
     assert_eq!(loaded[0].speakers, vec!["alice-smith.yaml"]);
-    let events_view = render_to_string(&mut app);
+    let events_view = render_to_string(app);
     assert!(events_view.contains("Alice Smith"));
     assert_eq!(
         loaded[0].done_tasks,
@@ -261,9 +255,28 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     // Esc returns to EventsList showing 2/3 done
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::EventsList));
-    let list_view = render_to_string(&mut app);
+    let list_view = render_to_string(app);
     assert!(list_view.contains("Systems Talk"));
     assert!(list_view.contains("2/3 done"));
+}
+
+#[test]
+fn test_tui_events_tab_create_and_checklist_toggle() {
+    let tmp = make_temp_dir("tui");
+    let people = vec![sample_person("Alice Smith"), sample_person("Bob Jones")];
+    let cfg = EventTasksConfig {
+        tasks: vec![
+            "Agree upon the date".to_string(),
+            "Get the title of the talk".to_string(),
+            "Upload video recording".to_string(),
+        ],
+    };
+    let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+    let mut app = App::with_today(&tmp, people, None, today).with_events(vec![], cfg);
+
+    assert_list_tab_cycling(&mut app);
+    create_event_with_speaker_and_first_task(&mut app);
+    assert_checklist_toggle_and_persistence(&mut app, &tmp);
 
     let _ = fs::remove_dir_all(&tmp);
 }
