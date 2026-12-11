@@ -186,15 +186,8 @@ impl DetailState {
 
     pub fn clamp_focus(&mut self) {
         let len = self.items().len();
-        if len == 0 {
-            self.focus_idx = 0;
-            self.list_state.select(None);
-        } else {
-            if self.focus_idx >= len {
-                self.focus_idx = len - 1;
-            }
-            self.list_state.select(Some(self.focus_idx));
-        }
+        self.focus_idx = self.focus_idx.min(len - 1);
+        self.list_state.select(Some(self.focus_idx));
     }
 
     pub fn focus_item(&mut self, target: DetailItem) {
@@ -1178,6 +1171,43 @@ mod tests {
         assert_eq!(
             app.error_message.as_deref(),
             Some("Failed to write file: read-only fs")
+        );
+    }
+
+    #[test]
+    fn test_detail_state_items_same_date_tie_breakers() {
+        let app = sample_app_with_person();
+        let mut person = app.people[0].clone();
+        person.events = vec![
+            Event {
+                date: "2026.03.10".to_string(),
+                how: "Email".to_string(),
+                text: "First event".to_string(),
+            },
+            Event {
+                date: "2026.03.10".to_string(),
+                how: "Phone".to_string(),
+                text: "Second event".to_string(),
+            },
+        ];
+        person.todo = vec![Todo {
+            date: "2026.03.10".to_string(),
+            how: "Meeting".to_string(),
+            text: "Same day todo".to_string(),
+        }];
+        let st = DetailState::for_existing(0, person, None);
+        let tail: Vec<DetailItem> = st
+            .items()
+            .into_iter()
+            .filter(|i| matches!(i, DetailItem::Event(_) | DetailItem::Todo(_)))
+            .collect();
+        assert_eq!(
+            tail,
+            vec![
+                DetailItem::Event(0),
+                DetailItem::Event(1),
+                DetailItem::Todo(0),
+            ]
         );
     }
 }

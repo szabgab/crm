@@ -147,20 +147,12 @@ impl EventDetailState {
 
     pub fn clamp_focus(&mut self, tasks: &[String]) {
         let len = self.items(tasks).len();
-        if len == 0 {
-            self.focus_idx = 0;
-            self.list_state.select(None);
-        } else {
-            self.focus_idx = self.focus_idx.min(len - 1);
-            self.list_state.select(Some(self.focus_idx));
-        }
+        self.focus_idx = self.focus_idx.min(len - 1);
+        self.list_state.select(Some(self.focus_idx));
     }
 
     fn move_focus(&mut self, delta: isize, tasks: &[String]) {
         let len = self.items(tasks).len();
-        if len == 0 {
-            return;
-        }
         let next = (self.focus_idx as isize + delta).clamp(0, (len - 1) as isize) as usize;
         self.focus_idx = next;
         self.list_state.select(Some(next));

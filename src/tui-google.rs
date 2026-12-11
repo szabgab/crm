@@ -360,13 +360,6 @@ fn detail_lines(contact: &crate::GoogleContact) -> Vec<Line<'static>> {
                     Span::raw(rest.to_string()),
                 ]));
             }
-        } else {
-            lines.push(Line::from(Span::styled(
-                format!("{label}:"),
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD),
-            )));
         }
     }
     lines
