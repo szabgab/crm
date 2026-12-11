@@ -271,8 +271,10 @@ pub fn help_entries(
 }
 
 pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
-    let is_modal_open = match &app.screen {
-        Screen::PersonDetail(st) | Screen::NewPerson(st) => st.edit_modal.is_some(),
+    let (is_modal_open, focused) = match &app.screen {
+        Screen::PersonDetail(st) | Screen::NewPerson(st) => {
+            (st.edit_modal.is_some(), st.focused_item())
+        }
         _ => return,
     };
     if is_modal_open {
@@ -286,22 +288,16 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
         return;
     }
 
-    let focused = match &app.screen {
-        Screen::PersonDetail(st) | Screen::NewPerson(st) => st.focused_item(),
-        _ => None,
-    };
-
     let step = app.tui_config.effective_page_size();
     match key.code {
-        KeyCode::Esc | KeyCode::Char('<') => match &mut app.screen {
-            Screen::NewPerson(st) => {
+        KeyCode::Esc | KeyCode::Char('<') => {
+            if let Screen::NewPerson(st) = &mut app.screen {
                 st.edit_modal = Some(EditModal::confirm_close(
                     " Unsaved New Person ",
                     "New person has not been saved yet. What would you like to do?",
                     None,
                 ));
-            }
-            Screen::PersonDetail(st) => {
+            } else if let Screen::PersonDetail(st) = &mut app.screen {
                 let has_changes = st
                     .person_idx
                     .and_then(|idx| app.people.get(idx))
@@ -317,8 +313,7 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
                     leave_person_detail(app, return_to);
                 }
             }
-            _ => {}
-        },
+        }
         KeyCode::Down | KeyCode::Char('j') => {
             if let Screen::PersonDetail(st) | Screen::NewPerson(st) = &mut app.screen {
                 let len = st.items().len();

@@ -3533,5 +3533,27 @@ mod tests {
             |_timeout| Ok(None),
         );
         assert!(err.is_err());
+
+        // run_tui with invalid events.toml fails in build_app before touching terminal raw mode
+        let dir = std::env::temp_dir().join(format!(
+            "crm_run_tui_err_{}_{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("events.toml"), "tasks = [invalid").unwrap();
+        let tui_err = run_tui(
+            dir.to_str().unwrap(),
+            vec![],
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+        );
+        assert!(tui_err.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
