@@ -6363,3 +6363,440 @@ fn test_tui_build_app_loads_events_and_errors() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_mutation_fixes_meetups_and_todo() {
+    let tmp = std::path::Path::new("/tmp/cm");
+    let today = chrono::Local::now().date_naive();
+    let plus5 = today + chrono::Duration::days(5);
+    let plus10 = today + chrono::Duration::days(10);
+
+    let mut p_bday_in = make_person(tmp, "bday-in.yaml", "Alpha", vec![], vec![]);
+    p_bday_in.birthday = Some(plus5.format("1990-%m-%d").to_string());
+    p_bday_in.company = Some("Acme Corp".to_string());
+
+    let mut p_bday_out = make_person(tmp, "bday-out.yaml", "Gamma", vec![], vec![]);
+    p_bday_out.birthday = Some(plus10.format("1990-%m-%d").to_string());
+
+    let mut p_no_todo_co = make_person(tmp, "no-todo-co.yaml", "Delta", vec![], vec![]);
+    p_no_todo_co.company = Some("Acme Corp".to_string());
+
+    let p_todo_exact = make_person(
+        tmp,
+        "todo-exact.yaml",
+        "Epsilon",
+        vec![],
+        vec![Todo {
+            date: plus5.format("%Y.%m.%d").to_string(),
+            how: "Email".to_string(),
+            text: "Exact boundary".to_string(),
+        }],
+    );
+
+    let companies = vec![crm::Company {
+        filename: "/tmp/cm/companies/acme.yaml".to_string(),
+        name: "Acme Corp".to_string(),
+        url: "https://acme.example.com".to_string(),
+        address: None,
+        comments: None,
+        meetups: vec![
+            crm::Meetup {
+                date: "2026.01.01".to_string(),
+                group: "Rust".to_string(),
+                comments: None,
+            },
+            crm::Meetup {
+                date: "2026.02.01".to_string(),
+                group: "Python".to_string(),
+                comments: None,
+            },
+        ],
+    }];
+
+    let mut app = App::new(
+        "/tmp/cm",
+        vec![p_bday_in, p_bday_out, p_no_todo_co, p_todo_exact],
+        companies,
+        Some(5),
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+
+    let rows = crm::tui_todo::due_todos(&app);
+    assert!(rows
+        .iter()
+        .any(|r| r.person_name == "Alpha" && r.is_birthday));
+    assert!(!rows
+        .iter()
+        .any(|r| r.person_name == "Gamma" && r.is_birthday));
+    assert!(rows
+        .iter()
+        .any(|r| r.person_name == "Epsilon" && !r.is_birthday));
+
+    app.search_query = "turning".to_string();
+    let bday_search = crm::tui_todo::due_todos(&app);
+    assert!(bday_search
+        .iter()
+        .any(|r| r.person_name == "Alpha" && r.is_birthday));
+
+    app.search_query = "Acme".to_string();
+    let co_search = crm::tui_todo::due_todos(&app);
+    assert!(co_search
+        .iter()
+        .any(|r| r.person_name == "Alpha" && r.is_birthday));
+    assert!(co_search.iter().any(|r| r.person_name == "Delta"));
+    let out = render_to_string(&mut app);
+    assert!(out.contains("Delta"));
+    app.search_query.clear();
+
+    // TodoList: "-" company cell is not highlighted when searching "-"
+    let mut p_dash_todo = make_person(
+        tmp,
+        "dash-todo.yaml",
+        "Zeta",
+        vec![],
+        vec![Todo {
+            date: plus5.format("%Y.%m.%d").to_string(),
+            how: "Email".to_string(),
+            text: "Task-dash".to_string(),
+        }],
+    );
+    p_dash_todo.company = None;
+    app.people.push(p_dash_todo);
+    app.search_query = "-".to_string();
+    let backend = ratatui::backend::TestBackend::new(100, 12);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    for y in 0..12 {
+        let line: String = (0..100).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("Task-dash") {
+            for x in 0..100 {
+                if buf[(x, y)].symbol() == "-" && buf[(x, y)].bg == ratatui::style::Color::Yellow {
+                    // Only "Task-dash" may be highlighted, not the standalone "-" company cell
+                    let ctx: String = (x.saturating_sub(2)..(x + 3).min(100))
+                        .map(|cx| buf[(cx, y)].symbol())
+                        .collect();
+                    assert!(ctx.contains("k-d"), "unexpected yellow '-' in {ctx:?}");
+                }
+            }
+        }
+    }
+    app.search_query.clear();
+
+    app.screen = Screen::MeetupsList;
+    app.meetups_table_state.select(Some(0));
+    let backend = ratatui::backend::TestBackend::new(80, 12);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut row0_bg = None;
+    let mut row1_bg = None;
+    for y in 0..12 {
+        let line: String = (0..80).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("2026.01.01") {
+            row0_bg = Some(buf[(2, y)].bg);
+        } else if line.contains("2026.02.01") {
+            row1_bg = Some(buf[(2, y)].bg);
+        }
+    }
+    assert_eq!(row0_bg, Some(ratatui::style::Color::DarkGray));
+    assert_eq!(row1_bg, Some(ratatui::style::Color::Reset));
+}
+
+fn make_list_mutation_app() -> App {
+    let tmp = std::path::Path::new("/tmp/cm");
+    let mut p1 = make_person(tmp, "p1.yaml", "Alice", vec![], vec![]);
+    p1.country = None;
+    let mut p2 = make_person(tmp, "p2.yaml", "Bob", vec![], vec![]);
+    p2.country = Some("US-A".to_string());
+    let mut p3 = make_person(tmp, "p3.yaml", "Carol", vec![], vec![]);
+    p3.country = Some("Canada".to_string());
+
+    let companies = vec![
+        crm::Company {
+            filename: "/tmp/cm/companies/a.yaml".to_string(),
+            name: "Alpha Co".to_string(),
+            url: "https://unique-url.example.com".to_string(),
+            address: None,
+            comments: None,
+            meetups: vec![],
+        },
+        crm::Company {
+            filename: "/tmp/cm/companies/b.yaml".to_string(),
+            name: "Beta Co".to_string(),
+            url: "https://beta.example.com".to_string(),
+            address: Some("123-Main".to_string()),
+            comments: None,
+            meetups: vec![],
+        },
+        crm::Company {
+            filename: "/tmp/cm/companies/c.yaml".to_string(),
+            name: "Gamma Co".to_string(),
+            url: "https://gamma.example.com".to_string(),
+            address: None,
+            comments: None,
+            meetups: vec![],
+        },
+    ];
+
+    let contacts = vec![
+        crm::GoogleContact {
+            first_name: "G1".to_string(),
+            last_name: "One".to_string(),
+            organization_name: "Org".to_string(),
+            organization_title: "Title".to_string(),
+            email_1_label: "Work".to_string(),
+            email_1_value: "g1@example.com".to_string(),
+            phone_1_label: "Mobile".to_string(),
+            phone_1_value: "+1-555-0100".to_string(),
+            address_1_label: "Home".to_string(),
+            address_1_formatted: "123 Main St".to_string(),
+            notes: "Line 1\nLine 2\nLine 3\nLine 4".to_string(),
+            ..Default::default()
+        },
+        crm::GoogleContact {
+            first_name: "G2".to_string(),
+            last_name: "Two".to_string(),
+            ..Default::default()
+        },
+        crm::GoogleContact {
+            first_name: "G3".to_string(),
+            last_name: "Three".to_string(),
+            ..Default::default()
+        },
+    ];
+
+    App::new(
+        "/tmp/cm",
+        vec![p1, p2, p3],
+        companies,
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    )
+    .with_google_contacts(contacts)
+}
+
+#[test]
+fn test_mutation_fixes_companies_list() {
+    let mut app = make_list_mutation_app();
+
+    // 1. CompaniesList: filter by URL, filter-active navigation + Backspace, empty Esc error, draw highlight
+    app.screen = Screen::CompaniesList;
+    app.companies_filter = "unique-url".to_string();
+    assert_eq!(crm::tui_companies::company_rows(&app).len(), 1);
+    app.companies_filter.clear();
+    app.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(app.error_message.is_some());
+    app.error_message = None;
+
+    app.companies_filter_active = true;
+    app.companies_table_state.select(Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    assert_eq!(app.companies_table_state.selected(), Some(1));
+    app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+    assert_eq!(app.companies_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE));
+    assert_eq!(app.companies_table_state.selected(), Some(2));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageUp, KeyModifiers::NONE));
+    assert_eq!(app.companies_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    assert_eq!(app.companies_table_state.selected(), Some(2));
+    app.handle_key_event(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    assert_eq!(app.companies_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE));
+    assert_eq!(app.companies_filter, "a");
+    app.handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
+    assert_eq!(app.companies_filter, "");
+    app.companies_filter_active = false;
+
+    app.companies_filter.clear();
+    app.companies_table_state.select(Some(0));
+    let backend = ratatui::backend::TestBackend::new(100, 12);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut co0_bg = None;
+    let mut co1_bg = None;
+    for y in 0..12 {
+        let line: String = (0..100).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("Alpha Co") {
+            co0_bg = Some(buf[(2, y)].bg);
+        } else if line.contains("Beta Co") {
+            co1_bg = Some(buf[(2, y)].bg);
+        }
+    }
+    assert_eq!(co0_bg, Some(ratatui::style::Color::DarkGray));
+    assert_eq!(co1_bg, Some(ratatui::style::Color::Reset));
+
+    app.companies_filter = "-".to_string();
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut saw_yellow_dash_in_beta = false;
+    for y in 0..12 {
+        let line: String = (0..100).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("Alpha Co") {
+            for x in 1..99 {
+                if buf[(x, y)].symbol() == "-"
+                    && buf[(x - 1, y)].symbol() == " "
+                    && buf[(x + 1, y)].symbol() == " "
+                {
+                    assert_ne!(buf[(x, y)].bg, ratatui::style::Color::Yellow);
+                }
+            }
+        } else if line.contains("Beta Co") {
+            for x in 0..100 {
+                if buf[(x, y)].symbol() == "-" && buf[(x, y)].bg == ratatui::style::Color::Yellow {
+                    saw_yellow_dash_in_beta = true;
+                }
+            }
+        }
+    }
+    assert!(saw_yellow_dash_in_beta);
+    app.companies_filter.clear();
+}
+
+#[test]
+fn test_mutation_fixes_people_list() {
+    let mut app = make_list_mutation_app();
+    let backend = ratatui::backend::TestBackend::new(100, 12);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+
+    // 2. PeopleList: filter-active navigation + Backspace, empty Esc error, draw highlight & "-" country
+    app.screen = Screen::PeopleList;
+    app.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(app.error_message.is_some());
+    app.error_message = None;
+
+    app.people_filter_active = true;
+    app.people_table_state.select(Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    assert_eq!(app.people_table_state.selected(), Some(1));
+    app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+    assert_eq!(app.people_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE));
+    assert_eq!(app.people_table_state.selected(), Some(2));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageUp, KeyModifiers::NONE));
+    assert_eq!(app.people_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    assert_eq!(app.people_table_state.selected(), Some(2));
+    app.handle_key_event(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    assert_eq!(app.people_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+    assert_eq!(app.people_country_filter, "u");
+    app.handle_key_event(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
+    assert_eq!(app.people_country_filter, "");
+    app.people_filter_active = false;
+
+    app.people_country_filter.clear();
+    app.people_table_state.select(Some(0));
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut p0_bg = None;
+    let mut p1_bg = None;
+    for y in 0..12 {
+        let line: String = (0..100).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("Alice") {
+            p0_bg = Some(buf[(2, y)].bg);
+            for x in 0..100 {
+                if buf[(x, y)].symbol() == "-" {
+                    assert_ne!(buf[(x, y)].fg, ratatui::style::Color::Yellow);
+                }
+            }
+        } else if line.contains("Bob") {
+            p1_bg = Some(buf[(2, y)].bg);
+        }
+    }
+    assert_eq!(p0_bg, Some(ratatui::style::Color::DarkGray));
+    assert_eq!(p1_bg, Some(ratatui::style::Color::Reset));
+
+    app.people_country_filter = "-".to_string();
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut saw_yellow_dash_in_bob = false;
+    for y in 0..12 {
+        let line: String = (0..100).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("Bob") {
+            for x in 0..100 {
+                if buf[(x, y)].symbol() == "-" && buf[(x, y)].bg == ratatui::style::Color::Yellow {
+                    saw_yellow_dash_in_bob = true;
+                }
+            }
+        }
+    }
+    assert!(saw_yellow_dash_in_bob);
+    app.people_country_filter.clear();
+}
+
+#[test]
+fn test_mutation_fixes_google_list() {
+    let mut app = make_list_mutation_app();
+    let backend = ratatui::backend::TestBackend::new(100, 12);
+    let mut terminal = ratatui::Terminal::new(backend).unwrap();
+
+    // 3. GoogleContactsList & GoogleContactDetail: filter-active nav, empty Esc error, draw highlight, detail scroll
+    app.screen = Screen::GoogleContactsList;
+    app.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(app.error_message.is_some());
+    app.error_message = None;
+
+    app.google_contacts_filter_active = true;
+    app.google_contacts_table_state.select(Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    assert_eq!(app.google_contacts_table_state.selected(), Some(1));
+    app.handle_key_event(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+    assert_eq!(app.google_contacts_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE));
+    assert_eq!(app.google_contacts_table_state.selected(), Some(2));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageUp, KeyModifiers::NONE));
+    assert_eq!(app.google_contacts_table_state.selected(), Some(0));
+    app.handle_key_event(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    assert_eq!(app.google_contacts_table_state.selected(), Some(2));
+    app.handle_key_event(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    assert_eq!(app.google_contacts_table_state.selected(), Some(0));
+    app.google_contacts_filter_active = false;
+
+    app.google_contacts_table_state.select(Some(0));
+    terminal.draw(|f| app.draw(f)).unwrap();
+    let buf = terminal.backend().buffer();
+    let mut g0_bg = None;
+    let mut g1_bg = None;
+    for y in 0..12 {
+        let line: String = (0..100).map(|x| buf[(x, y)].symbol()).collect();
+        if line.contains("G1") {
+            g0_bg = Some(buf[(2, y)].bg);
+        } else if line.contains("G2") {
+            g1_bg = Some(buf[(2, y)].bg);
+        }
+    }
+    assert_eq!(g0_bg, Some(ratatui::style::Color::DarkGray));
+    assert_eq!(g1_bg, Some(ratatui::style::Color::Reset));
+
+    // GoogleContactDetail scrolling: Down boundary, PageDown addition
+    app.tui_config.page_size = 3;
+    app.screen = Screen::GoogleContactDetail(Box::new(crm::tui_google::GoogleContactDetailState {
+        contact_idx: 0,
+        scroll_offset: 0,
+    }));
+    app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    app.handle_key_event(KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE));
+    if let Screen::GoogleContactDetail(ref st) = app.screen {
+        assert_eq!(st.scroll_offset, 5);
+    } else {
+        panic!("expected GoogleContactDetail");
+    }
+    app.handle_key_event(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    let end_offset = match app.screen {
+        Screen::GoogleContactDetail(ref st) => st.scroll_offset,
+        _ => panic!("expected GoogleContactDetail"),
+    };
+    assert!(end_offset > 5);
+    app.handle_key_event(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+    if let Screen::GoogleContactDetail(ref st) = app.screen {
+        assert_eq!(st.scroll_offset, end_offset);
+    }
+}

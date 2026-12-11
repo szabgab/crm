@@ -1232,4 +1232,76 @@ mod tests {
         assert_eq!(format_detail_item(&st_item, DetailItem::Todo(0), &[]), "");
         assert_eq!(format_detail_item(&st_item, DetailItem::Event(0), &[]), "");
     }
+
+    #[test]
+    fn test_person_mutation_fixes() {
+        let mut app = sample_app_with_person();
+        app.people_config.statuses = vec!["Active".to_string(), "Dormant".to_string()];
+
+        // clamp_focus bounds
+        let mut p = app.people[0].clone();
+        p.status = "Dormant".to_string();
+        p.company = Some("acme.yaml".to_string());
+        let mut st = DetailState::for_existing(0, p.clone(), None);
+        let max_idx = st.items().len() - 1;
+        st.focus_idx = 999;
+        st.clamp_focus();
+        assert_eq!(st.focus_idx, max_idx);
+
+        // Down at 0 -> 1, Down at max_idx stays at max_idx
+        st.focus_idx = 0;
+        app.screen = Screen::PersonDetail(Box::new(st));
+        handle_detail_key(&mut app, KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        if let Screen::PersonDetail(ref st) = app.screen {
+            assert_eq!(st.focus_idx, 1);
+        }
+        if let Screen::PersonDetail(ref mut st) = app.screen {
+            st.focus_idx = max_idx;
+        }
+        handle_detail_key(&mut app, KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        if let Screen::PersonDetail(ref st) = app.screen {
+            assert_eq!(st.focus_idx, max_idx);
+        }
+
+        // Plain 'a' without Ctrl is an unknown key
+        app.error_message = None;
+        handle_detail_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE),
+        );
+        assert!(app.error_message.is_some());
+
+        // open_edit_modal on Status selects index 1 ("Dormant")
+        open_edit_modal(&mut app, DetailItem::Status);
+        if let Screen::PersonDetail(ref st) = app.screen {
+            assert!(matches!(
+                st.edit_modal,
+                Some(EditModal::SingleEnum { selected: 1, .. })
+            ));
+        }
+
+        // delete_item with idx == len does not panic
+        delete_item(&mut app, ItemKind::Todo, p.todo.len());
+        delete_item(&mut app, ItemKind::Event, p.events.len());
+
+        // wrap_text_lines boundary cases
+        assert_eq!(wrap_text_lines("ab cd", 5), vec!["ab cd"]);
+        assert_eq!(wrap_text_lines("ab cde", 5), vec!["ab", "cde"]);
+        assert_eq!(wrap_text_lines("abcde", 5), vec!["abcde"]);
+        assert_eq!(wrap_text_lines("abcdef", 3), vec!["abc", "def"]);
+
+        // format_detail_item with company having whitespace-only URL omits "()"
+        let blank_url_co = Company {
+            filename: "/tmp/nonexistent-cm/companies/acme.yaml".to_string(),
+            name: "Acme".to_string(),
+            url: "   ".to_string(),
+            address: None,
+            comments: None,
+            meetups: vec![],
+        };
+        if let Screen::PersonDetail(ref st) = app.screen {
+            let line = format_detail_item(st, DetailItem::Company, &[blank_url_co]);
+            assert!(!line.contains("()"), "line: {line}");
+        }
+    }
 }

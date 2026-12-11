@@ -1521,3 +1521,87 @@ fn test_non_utf8_filenames_in_people_and_events() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_mutation_fixes_lib_and_cli() {
+    use std::process::Command;
+
+    // 1. save_app_config allows page_size == 1 (catches < 1 -> <= 1)
+    let dir = std::env::temp_dir().join(format!(
+        "crm_mut_lib_cli_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+
+    let mut cfg: crm::Config = toml::from_str(TEST_LOCATIONS_TOML).unwrap();
+    cfg.tui.page_size = 1;
+    crm::save_app_config(&dir, &cfg).expect("page_size == 1 should be valid");
+
+    // 2. get_empty_string default when filename is omitted in YAML
+    let person_no_filename: Person = serde_yml::from_str(
+        "name: No Filename\ncountry: USA\ntechnologies: []\nstatus: Active\nevents: []\n",
+    )
+    .expect("deserialize person without filename");
+    assert_eq!(person_no_filename.filename, "");
+
+    // 3. parse_birthday_parts boundary invalid formats
+    let today = chrono::Local::now().date_naive();
+    assert!(crm::next_birthday_date("+990-01-01", today).is_none());
+    assert!(crm::next_birthday_date("01-1", today).is_none());
+    assert!(crm::next_birthday_date("+1-01", today).is_none());
+
+    // 4. format_birthday_task for 0 and negative ages
+    assert_eq!(crm::format_birthday_task(Some(0)), "Birthday");
+    assert_eq!(crm::format_birthday_task(Some(-1)), "Birthday");
+
+    // 5. show_todo --todo 0 and --todo 5 boundary dates
+    let today_str = today.format("%Y.%m.%d").to_string();
+    let plus5_str = (today + chrono::Duration::days(5))
+        .format("%Y.%m.%d")
+        .to_string();
+    let plus10_str = (today + chrono::Duration::days(10))
+        .format("%Y.%m.%d")
+        .to_string();
+
+    std::fs::write(dir.join("config.toml"), TEST_LOCATIONS_TOML).unwrap();
+    std::fs::write(
+        dir.join("people/todo-boundary.yaml"),
+        format!(
+            "name: Boundary User\ncountry: USA\ntechnologies: []\nstatus: Active\ntodo:\n  - date: \"{today_str}\"\n    how: Email\n    text: Due today task\n  - date: \"{plus5_str}\"\n    how: Email\n    text: Due in 5 days task\n  - date: \"{plus10_str}\"\n    how: Email\n    text: Due in 10 days task\nevents: []\n"
+        ),
+    )
+    .unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_crm");
+    let out5 = Command::new(bin)
+        .arg(&dir)
+        .args(["--todo", "5"])
+        .output()
+        .expect("run crm --todo 5");
+    assert!(out5.status.success());
+    let stdout5 = String::from_utf8_lossy(&out5.stdout);
+    assert!(stdout5.contains("Due today task"), "stdout5: {stdout5}");
+    assert!(stdout5.contains("Due in 5 days task"), "stdout5: {stdout5}");
+    assert!(
+        !stdout5.contains("Due in 10 days task"),
+        "stdout5: {stdout5}"
+    );
+
+    let out0 = Command::new(bin)
+        .arg(&dir)
+        .args(["--todo", "0"])
+        .output()
+        .expect("run crm --todo 0");
+    assert!(out0.status.success());
+    let stdout0 = String::from_utf8_lossy(&out0.stdout);
+    assert!(stdout0.contains("Due today task"), "stdout0: {stdout0}");
+    assert!(
+        !stdout0.contains("Due in 5 days task"),
+        "stdout0: {stdout0}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

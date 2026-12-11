@@ -379,6 +379,57 @@ fn test_events_validation_and_error_paths() {
     assert_eq!(slugify_event_filename("!!!"), "");
     assert!(validate_event_filename("skeleton.yaml").is_err());
 
+    // speaker_display_name matches full person.filename when speaker is a full path
+    let alice = crm::Person {
+        filename: "/tmp/cm/people/alice.yaml".to_string(),
+        name: "Alice Smith".to_string(),
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        facebook: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        birthday: None,
+        technologies: vec![],
+        relationships: None,
+        status: "Active".to_string(),
+        languages: vec![],
+        todo: vec![],
+        events: vec![],
+        comment: None,
+    };
+    assert_eq!(
+        crm::events::speaker_display_name("/tmp/cm/people/alice.yaml", &[alice]),
+        "Alice Smith"
+    );
+
+    // save_organized_event preserves non-null nullable fields across roundtrip
+    let populated_path = ev_dir.join("2026-06-02-populated.yaml");
+    let populated = OrganizedEvent {
+        filename: populated_path.to_string_lossy().to_string(),
+        title: "Populated Event".to_string(),
+        date: Some("2026.06.02".to_string()),
+        speakers: vec![],
+        url: Some("https://example.com".to_string()),
+        permalink: Some("/populated".to_string()),
+        notes: Some("Some notes".to_string()),
+        done_tasks: vec![],
+    };
+    crm::events::save_organized_event(&populated, &[], &EventTasksConfig { tasks: vec![] })
+        .expect("save populated event");
+    let reloaded = read_organized_events(tmp.to_str().unwrap()).expect("reload populated event");
+    assert_eq!(reloaded.len(), 1);
+    assert_eq!(reloaded[0].date.as_deref(), Some("2026.06.02"));
+    assert_eq!(reloaded[0].url.as_deref(), Some("https://example.com"));
+    assert_eq!(reloaded[0].permalink.as_deref(), Some("/populated"));
+    assert_eq!(reloaded[0].notes.as_deref(), Some("Some notes"));
+    fs::remove_file(&populated_path).unwrap();
+
     // validate_organized_event error paths: empty title, bad date, unknown speaker, unknown task
     let cfg = EventTasksConfig {
         tasks: vec!["Venue".to_string()],
