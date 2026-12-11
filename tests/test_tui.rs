@@ -5775,3 +5775,118 @@ fn test_tui_coverage_gaps_round_two() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_coverage_gaps_round_three() {
+    let dir = make_temp_cm_dir("cov_gaps_r3");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+
+    let person = Person {
+        filename: dir.join("people/alice.yaml").to_string_lossy().to_string(),
+        name: "Alice".to_string(),
+        birthday: None,
+        home: None,
+        linkedin: None,
+        title: None,
+        company: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        comment: None,
+        technologies: vec![],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: "Active".to_string(),
+        todo: vec![Todo {
+            date: "2026.12.11".to_string(),
+            how: "Email".to_string(),
+            text: "Ping Alice".to_string(),
+        }],
+    };
+    save_person(&person, today, &test_locations(), &test_people_config()).unwrap();
+
+    let mut app = App::with_config(dir.clone(), vec![person], None, today, TuiConfig::default())
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // 1. ItemEditor: handle_item_status_key 't' and 'd' (tui.rs:1873-1876)
+    app.handle_key_event(key(KeyCode::Enter)); // PersonDetail
+                                               // Focus Todo item (Tab jumps to Todos)
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Enter)); // ItemEditor (field 0 = Date)
+                                               // Move to Status field (field 3: Date=0, How=1, Text=2, Status=3)
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Tab));
+    }
+    app.handle_key_event(key(KeyCode::Char('d'))); // ItemKind::Event
+    app.handle_key_event(key(KeyCode::Char('t'))); // ItemKind::Todo
+    app.handle_key_event(key(KeyCode::Char('x'))); // ignored char in status
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // ConfirmClose on PersonDetail: Up/Left/Esc (tui.rs:1906-1907, 1917)
+    // First make a change so Esc opens ConfirmClose
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Enter)); // Name modal
+    type_str(&mut app, " B");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc)); // opens ConfirmClose
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Left));
+    app.handle_key_event(key(KeyCode::Esc)); // KeepEditing
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose again
+    app.handle_key_event(key(KeyCode::Char('f'))); // DiscardConfirmedClose
+
+    // 2. NewPerson ConfirmExistingPerson: Enter on choice 1 (CancelDelete) & choice 2 (DiscardNewPerson) (tui.rs:1955-1956)
+    app.handle_key_event(ctrl_key('a')); // NewPerson
+    app.handle_key_event(key(KeyCode::Enter)); // Name modal
+    type_str(&mut app, "Alice");
+    app.handle_key_event(key(KeyCode::Enter)); // triggers ConfirmExistingPerson for alice.yaml
+    app.handle_key_event(key(KeyCode::Down)); // choice 1: Cancel
+    app.handle_key_event(key(KeyCode::Enter));
+    // Trigger again and select choice 2: DiscardNewPerson
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    // 3. format_key_code branches via show_unknown_key_error on TodoList (tui.rs:2572-2573)
+    app.handle_key_event(key(KeyCode::Null));
+    app.handle_key_event(key(KeyCode::Insert));
+    assert!(app.error_message.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // 4. Config view: applied filter render ("Filter: '...'"), status_message render, ConfirmClose unknown key (tui-config.rs:920, 960, 984)
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT)); // Config
+    app.status_message = Some("Config status".to_string());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Config status"));
+    app.status_message = None;
+
+    app.handle_key_event(key(KeyCode::Down)); // Countries
+    app.handle_key_event(key(KeyCode::Enter)); // ListEditor
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "USA");
+    app.handle_key_event(key(KeyCode::Enter)); // apply filter
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("Filter: 'USA'"));
+    app.handle_key_event(key(KeyCode::Esc)); // exit ListEditor
+
+    // Make Config dirty (PageSize -> 25) so Esc opens ConfirmClose
+    app.handle_key_event(key(KeyCode::Up)); // PageSize
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Backspace));
+    type_str(&mut app, "25");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::Char('z'))); // ignored key in ConfirmClose (line 920)
+    app.handle_key_event(key(KeyCode::Char('f'))); // Discard
+
+    let _ = fs::remove_dir_all(&dir);
+}
