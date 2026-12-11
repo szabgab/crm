@@ -5890,3 +5890,97 @@ fn test_tui_coverage_gaps_round_three() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_coverage_gaps_round_four() {
+    let dir = make_temp_cm_dir("cov_gaps_r4");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+
+    let person = Person {
+        filename: dir.join("people/alice.yaml").to_string_lossy().to_string(),
+        name: "Alice".to_string(),
+        birthday: None,
+        home: None,
+        linkedin: None,
+        title: None,
+        company: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        comment: None,
+        technologies: vec![],
+        languages: vec![],
+        relationships: None,
+        events: vec![],
+        status: "Active".to_string(),
+        todo: vec![Todo {
+            date: "2026.12.11".to_string(),
+            how: "Email".to_string(),
+            text: "Ping Alice".to_string(),
+        }],
+    };
+    save_person(&person, today, &test_locations(), &test_people_config()).unwrap();
+
+    let mut app = App::with_config(dir.clone(), vec![person], None, today, TuiConfig::default())
+        .with_locations(test_locations())
+        .with_people_config(test_people_config());
+
+    // 1. format_key_code: CapsLock on TodoList (tui.rs:2573), Enter on MeetupsList (tui.rs:2557)
+    app.handle_key_event(key(KeyCode::CapsLock));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("CapsLock"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('m'))); // MeetupsList
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.error_message.as_deref().unwrap_or("").contains("Enter"));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Back to TodoList -> open PersonDetail
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('t')));
+    app.handle_key_event(key(KeyCode::Enter)); // PersonDetail
+
+    // 2. ItemEditor Status field is field 0: 'd', 't', ' ', 'x' (tui.rs:1870, 1873-1876)
+    app.handle_key_event(key(KeyCode::Tab)); // focus Todo item
+    app.handle_key_event(key(KeyCode::Enter)); // ItemEditor (field 0 = Status)
+    app.handle_key_event(key(KeyCode::Char('d'))); // ItemKind::Event
+    app.handle_key_event(key(KeyCode::Char('t'))); // ItemKind::Todo
+    app.handle_key_event(key(KeyCode::Char(' '))); // toggle -> ItemKind::Event
+    app.handle_key_event(key(KeyCode::Char('t'))); // back to ItemKind::Todo
+    app.handle_key_event(key(KeyCode::Char('x'))); // ignored
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // 3. PersonDetail: State (index 6), Relationships (index 15), Languages (index 16) (tui.rs:2723, 2746-2751)
+    app.handle_key_event(key(KeyCode::Home)); // index 0 (Name)
+    for _ in 0..6 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // State modal
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    for _ in 0..9 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter)); // Relationships modal
+    let _ = render_to_string(&mut app);
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter)); // Languages modal
+    let _ = render_to_string(&mut app);
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(key(KeyCode::Enter));
+
+    let _ = fs::remove_dir_all(&dir);
+}
