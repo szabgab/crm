@@ -43,10 +43,7 @@ jobs:
         run: cargo fmt --check
 
       - name: Run clippy
-        run: cargo clippy -- --deny warnings
-
-      - name: Run clippy to check complexity
-        run: cargo clippy --lib --bins -- -D clippy::cognitive_complexity -D warnings
+        run: cargo clippy --all-targets -- -D clippy::cognitive_complexity -D warnings
 
       - name: Install cargo-tarpaulin
         run: cargo install cargo-tarpaulin --locked
