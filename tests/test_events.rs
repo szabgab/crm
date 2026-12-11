@@ -407,9 +407,13 @@ fn test_events_validation_and_error_paths() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
-#[test]
-fn test_tui_events_coverage_modals_edit_and_help() {
-    let tmp = make_temp_dir("tui-cov");
+fn send_keys(app: &mut App, codes: &[KeyCode]) {
+    for &code in codes {
+        app.handle_key_event(key(code));
+    }
+}
+
+fn setup_events_modals_test_app(tmp: &std::path::Path) -> App {
     let people = vec![sample_person("Alice Smith"), sample_person("Bob Jones")];
     let cfg = EventTasksConfig {
         tasks: vec!["Venue".to_string(), "Speakers".to_string()],
@@ -444,217 +448,203 @@ fn test_tui_events_coverage_modals_edit_and_help() {
     save_organized_event(&ev2, &people, &cfg).unwrap();
 
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
-    let mut app = App::with_today(&tmp, people, None, today).with_events(vec![ev1, ev2], cfg);
-
-    // Switch to EventsList via Shift+Tab three times (Todo -> GoogleContacts -> People -> Events)
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::BackTab));
+    let mut app = App::with_today(tmp, people, None, today).with_events(vec![ev1, ev2], cfg);
+    send_keys(&mut app, &[KeyCode::BackTab; 3]);
     assert!(matches!(app.screen, Screen::EventsList));
+    app
+}
 
-    // Help popup on EventsList
+fn assert_events_list_and_detail_editing(app: &mut App) {
     app.handle_key_event(key(KeyCode::Char('h')));
-    let help_view = render_to_string(&mut app);
-    assert!(help_view.contains("Events Listing"));
+    assert!(render_to_string(app).contains("Events Listing"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Navigation on EventsList: Down, Up, End, Home, PageDown, PageUp
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Up));
-    app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Home));
-    app.handle_key_event(key(KeyCode::PageDown));
-    app.handle_key_event(key(KeyCode::PageUp));
-
-    // Open EventDetail for first event
-    app.handle_key_event(key(KeyCode::Enter));
+    send_keys(
+        app,
+        &[
+            KeyCode::Down,
+            KeyCode::Up,
+            KeyCode::End,
+            KeyCode::Home,
+            KeyCode::PageDown,
+            KeyCode::PageUp,
+            KeyCode::Enter,
+        ],
+    );
     assert!(matches!(app.screen, Screen::EventDetail(_)));
 
-    // Help popup on EventDetail
     app.handle_key_event(key(KeyCode::Char('h')));
-    let detail_help = render_to_string(&mut app);
-    assert!(detail_help.contains("Event Detail & Checklist View"));
-    app.handle_key_event(key(KeyCode::Esc));
-
-    // Section jump Tab / BackTab, PageDown / PageUp / End / Home
-    app.handle_key_event(key(KeyCode::Tab));
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::PageDown));
-    app.handle_key_event(key(KeyCode::PageUp));
-    app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Home));
-
-    // Edit Date (idx 1), URL (idx 3), Location (idx 4), Comments (idx 5)
-    app.handle_key_event(key(KeyCode::Down)); // Date
+    assert!(render_to_string(app).contains("Event Detail & Checklist View"));
+    send_keys(
+        app,
+        &[
+            KeyCode::Esc,
+            KeyCode::Tab,
+            KeyCode::BackTab,
+            KeyCode::PageDown,
+            KeyCode::PageUp,
+            KeyCode::End,
+            KeyCode::Home,
+            KeyCode::Down,
+            KeyCode::Enter,
+        ],
+    );
+    assert!(render_to_string(app).contains("Edit Date"));
+    send_keys(
+        app,
+        &[KeyCode::Esc, KeyCode::Down, KeyCode::Down, KeyCode::Enter],
+    );
+    type_str(app, "https://alpha.example.com");
+    send_keys(app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    type_str(app, "https://alpha.example.com/p");
+    send_keys(app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    type_str(app, "Line 1");
     app.handle_key_event(key(KeyCode::Enter));
-    let modal_date = render_to_string(&mut app);
-    assert!(modal_date.contains("Edit Date"));
-    app.handle_key_event(key(KeyCode::Esc));
-
-    app.handle_key_event(key(KeyCode::Down)); // Speakers
-    app.handle_key_event(key(KeyCode::Down)); // URL
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "https://alpha.example.com");
-    app.handle_key_event(key(KeyCode::Enter));
-
-    app.handle_key_event(key(KeyCode::Down)); // Permalink
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "https://alpha.example.com/p");
-    app.handle_key_event(key(KeyCode::Enter));
-
-    app.handle_key_event(key(KeyCode::Down)); // Notes (multiline)
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Line 1");
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Line 2");
-    let ml_modal = render_to_string(&mut app);
-    assert!(ml_modal.contains("Edit Notes"));
+    type_str(app, "Line 2");
+    assert!(render_to_string(app).contains("Edit Notes"));
     app.handle_key_event(ctrl_key('s'));
-
-    // Esc on EventDetail returns directly to EventsList (changes were auto-persisted)
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::EventsList));
+}
 
-    // NewEvent -> edit Title -> Esc -> ConfirmClose popup: render, Keep editing, then Forget ('f')
+fn assert_new_event_confirm_close_flows(app: &mut App) {
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewEvent(_)));
     app.handle_key_event(key(KeyCode::Char('h')));
-    let new_ev_help = render_to_string(&mut app);
-    assert!(new_ev_help.contains("Event Detail & Checklist View"));
-    app.handle_key_event(key(KeyCode::Esc));
-
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Temp Event");
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Esc));
-    let confirm_view = render_to_string(&mut app);
-    assert!(confirm_view.contains("Save before closing"));
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Enter)); // Keep editing
+    assert!(render_to_string(app).contains("Event Detail & Checklist View"));
+    send_keys(app, &[KeyCode::Esc, KeyCode::Enter]);
+    type_str(app, "Temp Event");
+    send_keys(app, &[KeyCode::Enter, KeyCode::Esc]);
+    assert!(render_to_string(app).contains("Save before closing"));
+    send_keys(app, &[KeyCode::Down, KeyCode::Enter]);
     assert!(matches!(app.screen, Screen::NewEvent(_)));
-
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('f'))); // Forget about it
+    send_keys(app, &[KeyCode::Esc, KeyCode::Char('f')]);
     assert!(matches!(app.screen, Screen::EventsList));
 
-    // NewEvent -> edit Title -> Esc -> ConfirmClose -> 's' Save before closing
     app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Saved On Close");
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('s')));
+    type_str(app, "Saved On Close");
+    send_keys(app, &[KeyCode::Enter, KeyCode::Esc, KeyCode::Char('s')]);
     assert!(matches!(app.screen, Screen::EventDetail(_)));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::EventsList));
+}
 
-    // NewEvent: cursor editing, manual filename, validation errors, Speakers nav, Notes ConfirmClose
+fn assert_new_event_validation_speakers_and_notes(app: &mut App) {
     app.handle_key_event(ctrl_key('a'));
-    // Submit empty -> invalid filename error
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
-    app.handle_key_event(key(KeyCode::Esc));
+    send_keys(app, &[KeyCode::Esc, KeyCode::Enter]);
 
-    // Edit Title with cursor keys (Left, Right, Home, End, Backspace, Delete)
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Myy");
-    app.handle_key_event(key(KeyCode::Backspace));
-    app.handle_key_event(key(KeyCode::Home));
-    app.handle_key_event(key(KeyCode::Right));
-    app.handle_key_event(key(KeyCode::Delete));
-    app.handle_key_event(key(KeyCode::Left));
-    app.handle_key_event(key(KeyCode::End));
-    type_str(&mut app, "Event");
-    app.handle_key_event(key(KeyCode::Enter));
+    type_str(app, "Myy");
+    send_keys(
+        app,
+        &[
+            KeyCode::Backspace,
+            KeyCode::Home,
+            KeyCode::Right,
+            KeyCode::Delete,
+            KeyCode::Left,
+            KeyCode::End,
+        ],
+    );
+    type_str(app, "Event");
+    send_keys(app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
 
-    // Edit Filename manually to invalid -> error, then existing "alpha-talk.yaml" -> error on save
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Enter));
-    for _ in 0..15 {
-        app.handle_key_event(key(KeyCode::Backspace));
-    }
-    type_str(&mut app, "Bad_Name.yaml");
+    send_keys(app, &[KeyCode::Backspace; 15]);
+    type_str(app, "Bad_Name.yaml");
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
-    for _ in 0..15 {
-        app.handle_key_event(key(KeyCode::Backspace));
-    }
-    type_str(&mut app, "alpha-talk.yaml");
+    send_keys(app, &[KeyCode::Backspace; 15]);
+    type_str(app, "alpha-talk.yaml");
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
-    app.handle_key_event(key(KeyCode::Esc));
+    send_keys(app, &[KeyCode::Esc, KeyCode::Down, KeyCode::Enter]);
 
-    // Set invalid Date -> error on save_new_event, then clear Date
-    app.handle_key_event(key(KeyCode::Down)); // Date
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "bad-date");
-    app.handle_key_event(key(KeyCode::Enter));
-    // Change filename to unused "new-ev.yaml" so validate_organized_event runs
-    app.handle_key_event(key(KeyCode::Up)); // Filename
-    app.handle_key_event(key(KeyCode::Enter));
-    for _ in 0..15 {
-        app.handle_key_event(key(KeyCode::Backspace));
-    }
-    type_str(&mut app, "new-ev.yaml");
+    type_str(app, "bad-date");
+    send_keys(app, &[KeyCode::Enter, KeyCode::Up, KeyCode::Enter]);
+    send_keys(app, &[KeyCode::Backspace; 15]);
+    type_str(app, "new-ev.yaml");
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(ctrl_key('s'));
     assert!(app.error_message.is_some());
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Down)); // Date
+    send_keys(
+        app,
+        &[
+            KeyCode::Esc,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Enter,
+            KeyCode::Down,
+            KeyCode::Up,
+            KeyCode::End,
+            KeyCode::Home,
+            KeyCode::Esc,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Enter,
+        ],
+    );
 
-    // Speakers modal: Down, Up, End, Home, Esc
-    app.handle_key_event(key(KeyCode::Down)); // Speakers
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Up));
-    app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Home));
-    app.handle_key_event(key(KeyCode::Esc));
-
-    // Notes multiline: type, Esc -> PromptConfirmNotes -> Keep editing -> Esc -> Save ('s')
-    app.handle_key_event(key(KeyCode::Down)); // Url
-    app.handle_key_event(key(KeyCode::Down)); // Permalink
-    app.handle_key_event(key(KeyCode::Down)); // Notes
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Draft note");
-    app.handle_key_event(key(KeyCode::Esc)); // PromptConfirmNotes
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Enter)); // Keep editing Notes
-    app.handle_key_event(key(KeyCode::Esc)); // PromptConfirmNotes again
-    app.handle_key_event(key(KeyCode::Char('s'))); // Save Notes back to NewEvent
-
-    // Edit Notes again and discard ('f')
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, " discarded");
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('f')));
-
-    // Discard NewEvent
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('f')));
+    type_str(app, "Draft note");
+    send_keys(
+        app,
+        &[
+            KeyCode::Esc,
+            KeyCode::Down,
+            KeyCode::Enter,
+            KeyCode::Esc,
+            KeyCode::Char('s'),
+            KeyCode::Enter,
+        ],
+    );
+    type_str(app, " discarded");
+    send_keys(
+        app,
+        &[
+            KeyCode::Esc,
+            KeyCode::Char('f'),
+            KeyCode::Esc,
+            KeyCode::Char('f'),
+        ],
+    );
     assert!(matches!(app.screen, Screen::EventsList));
+}
 
-    // Open EventDetail -> Notes -> Esc -> PromptConfirmNotes -> Save ('s') and Discard ('f')
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Tab)); // Tasks
-    app.handle_key_event(key(KeyCode::BackTab)); // Metadata
-    app.handle_key_event(key(KeyCode::Down)); // Date
-    app.handle_key_event(key(KeyCode::Down)); // Speakers
-    app.handle_key_event(key(KeyCode::Down)); // Url
-    app.handle_key_event(key(KeyCode::Down)); // Permalink
-    app.handle_key_event(key(KeyCode::Down)); // Notes
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, " +detail");
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('s'))); // Save Notes on EventDetail
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, " +discard");
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('f'))); // Discard Notes on EventDetail
-    app.handle_key_event(key(KeyCode::Esc));
+fn assert_event_detail_notes_confirm_close(app: &mut App) {
+    send_keys(
+        app,
+        &[
+            KeyCode::Enter,
+            KeyCode::Tab,
+            KeyCode::BackTab,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Down,
+            KeyCode::Enter,
+        ],
+    );
+    type_str(app, " +detail");
+    send_keys(app, &[KeyCode::Esc, KeyCode::Char('s'), KeyCode::Enter]);
+    type_str(app, " +discard");
+    send_keys(app, &[KeyCode::Esc, KeyCode::Char('f'), KeyCode::Esc]);
     assert!(matches!(app.screen, Screen::EventsList));
+}
+
+#[test]
+fn test_tui_events_coverage_modals_edit_and_help() {
+    let tmp = make_temp_dir("tui-cov");
+    let mut app = setup_events_modals_test_app(&tmp);
+
+    assert_events_list_and_detail_editing(&mut app);
+    assert_new_event_confirm_close_flows(&mut app);
+    assert_new_event_validation_speakers_and_notes(&mut app);
+    assert_event_detail_notes_confirm_close(&mut app);
 
     let _ = fs::remove_dir_all(&tmp);
 }
