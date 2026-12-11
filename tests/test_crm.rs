@@ -1119,3 +1119,81 @@ fn test_mutation_fixes_lib_and_cli() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_cli_nonexistent_or_non_directory_path_errors() {
+    use std::process::Command;
+
+    let missing = std::env::temp_dir().join(format!(
+        "crm_missing_dir_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&missing);
+
+    let file_path = std::env::temp_dir().join(format!(
+        "crm_not_a_dir_{}_{:?}.txt",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    std::fs::write(&file_path, "not a directory").unwrap();
+
+    // In-process checks
+    let missing_err = crm::cli::run_with_tui(
+        crm::cli::Cli {
+            path: missing.to_string_lossy().to_string(),
+            todo: None,
+            meetups: false,
+            validate: false,
+            warn: false,
+        },
+        |_, _, _, _, _, _, _, _| Ok(()),
+    )
+    .expect_err("missing path should return error");
+    assert!(
+        missing_err.to_string().contains("does not exist"),
+        "unexpected error: {missing_err}"
+    );
+
+    let file_err = crm::cli::run_with_tui(
+        crm::cli::Cli {
+            path: file_path.to_string_lossy().to_string(),
+            todo: None,
+            meetups: false,
+            validate: false,
+            warn: false,
+        },
+        |_, _, _, _, _, _, _, _| Ok(()),
+    )
+    .expect_err("file path should return error");
+    assert!(
+        file_err.to_string().contains("is not a directory"),
+        "unexpected error: {file_err}"
+    );
+
+    // End-to-end CLI binary checks
+    let bin = env!("CARGO_BIN_EXE_crm");
+    let out_missing = Command::new(bin)
+        .arg(&missing)
+        .output()
+        .expect("run crm on missing path");
+    assert!(!out_missing.status.success());
+    let stderr_missing = String::from_utf8_lossy(&out_missing.stderr);
+    assert!(
+        stderr_missing.contains("does not exist"),
+        "stderr: {stderr_missing}"
+    );
+
+    let out_file = Command::new(bin)
+        .arg(&file_path)
+        .output()
+        .expect("run crm on file path");
+    assert!(!out_file.status.success());
+    let stderr_file = String::from_utf8_lossy(&out_file.stderr);
+    assert!(
+        stderr_file.contains("is not a directory"),
+        "stderr: {stderr_file}"
+    );
+
+    let _ = std::fs::remove_file(&file_path);
+}

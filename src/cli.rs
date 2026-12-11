@@ -58,6 +58,13 @@ where
     ) -> anyhow::Result<()>,
 {
     let cm_path = args.path.as_str();
+    let dir_path = std::path::Path::new(cm_path);
+    if !dir_path.exists() {
+        anyhow::bail!("CRM path '{cm_path}' does not exist");
+    }
+    if !dir_path.is_dir() {
+        anyhow::bail!("CRM path '{cm_path}' is not a directory");
+    }
     let config = read_app_config(cm_path)?;
 
     let now = chrono::Local::now();

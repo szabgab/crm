@@ -358,8 +358,7 @@ pub(crate) fn selected_indices<T>(items: &[T], mut pred: impl FnMut(&T) -> bool)
     items
         .iter()
         .enumerate()
-        .filter(|(_, item)| pred(item))
-        .map(|(i, _)| i)
+        .filter_map(|(i, item)| pred(item).then_some(i))
         .collect()
 }
 

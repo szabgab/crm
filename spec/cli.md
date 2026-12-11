@@ -10,6 +10,7 @@ The CLI is implemented with `clap` (`Parser` derive) in `src/cli.rs`. Running `c
 
 - `<PATH>` (`String`, required positional argument):
   - Path to the CRM data directory (`<cm>`) holding `config.toml`, `events.toml`, `people/`, `companies/`, `events/`, and optional `google/contacts.csv`.
+  - If `<PATH>` does not exist or is not a directory, the CLI prints a clear error message to `stderr` (`CRM path '<path>' does not exist` or `CRM path '<path>' is not a directory`) and exits with a non-zero status.
 
 - `--todo <N>` (`Option<u8>`, default `None`):
   - Show TODO items that have passed or are due within `N` days from now (non-interactive CLI mode).
