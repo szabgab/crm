@@ -746,3 +746,47 @@ fn test_tui_events_coverage_edge_branches() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn test_tui_events_coverage_empty_tasks_and_all_done_render() {
+    let tmp = std::env::temp_dir().join(format!("crm_tui_events_cov_done_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("people")).unwrap();
+    fs::create_dir_all(tmp.join("companies")).unwrap();
+    fs::create_dir_all(tmp.join("events")).unwrap();
+
+    // 1. All tasks done renders Green in EventsList
+    let ev_done = OrganizedEvent {
+        filename: tmp.join("events/done.yaml").to_string_lossy().to_string(),
+        title: "All Done".to_string(),
+        date: Some("2026.12.01".to_string()),
+        speakers: vec![],
+        url: None,
+        permalink: None,
+        done_tasks: vec!["Task A".to_string()],
+        notes: None,
+    };
+    let tasks_cfg = EventTasksConfig {
+        tasks: vec!["Task A".to_string()],
+    };
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today(tmp.to_str().unwrap(), vec![], None, today)
+        .with_events(vec![ev_done.clone()], tasks_cfg);
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('e')));
+    let rendered_done = render_to_string(&mut app);
+    assert!(rendered_done.contains("1/1 done"));
+
+    // 2. Empty tasks config renders default style ("0/0 done") and jump_section is a no-op
+    let mut app_empty = App::with_today(tmp.to_str().unwrap(), vec![], None, today)
+        .with_events(vec![ev_done], EventTasksConfig::default());
+    app_empty.handle_key_event(ctrl_key('g'));
+    app_empty.handle_key_event(key(KeyCode::Char('e')));
+    let rendered_empty = render_to_string(&mut app_empty);
+    assert!(rendered_empty.contains("0/0 done"));
+    app_empty.handle_key_event(key(KeyCode::Enter));
+    app_empty.handle_key_event(key(KeyCode::Tab));
+    app_empty.handle_key_event(key(KeyCode::BackTab));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

@@ -5183,3 +5183,90 @@ fn test_coverage_company_meetup_editor_and_config_list_edges() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_coverage_config_save_no_people_and_validation_fail() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("crm_test_cov_cfg_save_{unique}"));
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("companies")).unwrap();
+
+    let cfg = crm::Config {
+        tui: crm::TuiConfig::default(),
+        locations: crm::LocationsConfig {
+            countries: vec!["USA".to_string()],
+            states: vec![],
+            cities: vec![],
+        },
+        people: crm::PeopleConfig {
+            languages: vec![],
+            technologies: vec!["Rust".to_string()],
+            relationships: vec![],
+            channels: vec![],
+            statuses: vec!["Active".to_string()],
+        },
+    };
+    crm::save_app_config(&dir, &cfg).unwrap();
+
+    // Person with empty name so validate_person fails if a rename touches them
+    let bad_person = Person {
+        filename: dir.join("people/bad.yaml").to_string_lossy().to_string(),
+        name: "   ".to_string(),
+        birthday: None,
+        title: None,
+        city: None,
+        state: None,
+        country: Some("USA".to_string()),
+        company: None,
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        languages: vec![],
+        technologies: vec!["Rust".to_string()],
+        relationships: None,
+        status: "Active".to_string(),
+        comment: None,
+        todo: vec![],
+        events: vec![],
+    };
+    let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
+    let mut app = App::with_today(dir.to_str().unwrap(), vec![bad_person], None, today)
+        .with_locations(cfg.locations.clone())
+        .with_people_config(cfg.people.clone());
+
+    // 1. Edit page_size to 25 (no renames) -> Ctrl+S saves with "Saved config.toml."
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Backspace));
+    app.handle_key_event(key(KeyCode::Backspace));
+    type_str(&mut app, "25");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
+    assert_eq!(app.status_message.as_deref(), Some("Saved config.toml."));
+    assert_eq!(app.tui_config.page_size, 25);
+
+    // 2. Rename "Rust" -> "RustLang" -> Ctrl+S fails validation on bad_person
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
+    for _ in 0..5 {
+        app.handle_key_event(key(KeyCode::Down)); // Technologies
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(&mut app, "Lang");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .error_message
+        .as_deref()
+        .unwrap_or("")
+        .contains("failed validation"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
