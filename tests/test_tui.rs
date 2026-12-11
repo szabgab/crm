@@ -3212,176 +3212,128 @@ fn test_tui_todo_list_header_shows_overdue_today_later_counts() {
     );
 }
 
-#[test]
-fn test_tui_people_list_columns_how_and_country_filter() {
-    use crm::tui_people::people_rows;
+fn people_list_test_fixtures() -> Vec<Person> {
     use crm::Event;
 
-    let today = NaiveDate::from_ymd_opt(2026, 11, 27).unwrap();
-    let people = vec![
-        // Has multiple todos and an event -> `how` should be from the earliest todo ("2026.11.20" -> Call)
-        Person {
-            filename: "alice.yaml".to_string(),
-            name: "Alice".to_string(),
-            birthday: Some("1990-05-14".to_string()),
-            title: None,
-            company: Some("Acme Corp".to_string()),
-            status: "Active".to_string(),
-            city: None,
-            state: None,
-            country: Some("Germany".to_string()),
-            home: None,
-            linkedin: None,
-            github: None,
-            gitlab: None,
-            crates: None,
-            facebook: Some("https://www.facebook.com/alice".to_string()),
-            technologies: vec![],
-            relationships: None,
-            languages: vec![],
-            comment: None,
-            todo: vec![
-                Todo {
-                    date: "2026.12.01".to_string(),
-                    how: "Email".to_string(),
-                    text: "Later todo".to_string(),
-                },
-                Todo {
-                    date: "2026.11.20".to_string(),
-                    how: "Phone".to_string(),
-                    text: "Next todo".to_string(),
-                },
-            ],
-            events: vec![Event {
-                date: "2026.10.01".to_string(),
-                how: "Email".to_string(),
-                text: "Old event".to_string(),
-            }],
+    let base = |filename: &str, name: &str, status: &str, country: &str| Person {
+        filename: filename.to_string(),
+        name: name.to_string(),
+        birthday: None,
+        title: None,
+        company: None,
+        status: status.to_string(),
+        city: None,
+        state: None,
+        country: Some(country.to_string()),
+        home: None,
+        linkedin: None,
+        github: None,
+        gitlab: None,
+        crates: None,
+        facebook: None,
+        technologies: vec![],
+        relationships: None,
+        languages: vec![],
+        comment: None,
+        todo: vec![],
+        events: vec![],
+    };
+
+    let mut alice = base("alice.yaml", "Alice", "Active", "Germany");
+    alice.birthday = Some("1990-05-14".to_string());
+    alice.company = Some("Acme Corp".to_string());
+    alice.facebook = Some("https://www.facebook.com/alice".to_string());
+    alice.todo = vec![
+        Todo {
+            date: "2026.12.01".to_string(),
+            how: "Email".to_string(),
+            text: "Later todo".to_string(),
         },
-        // Has no todos, multiple events -> `how` should be from the latest event ("2026.11.15" -> LinkedIn)
-        Person {
-            filename: "bob.yaml".to_string(),
-            name: "Bob".to_string(),
-            birthday: Some("03-21".to_string()),
-            title: None,
-            company: Some("Beta LLC".to_string()),
-            status: "Dormant".to_string(),
-            city: None,
-            state: None,
-            country: Some("France".to_string()),
-            home: None,
-            linkedin: Some("https://www.linkedin.com/in/bob".to_string()),
-            github: None,
-            gitlab: None,
-            crates: None,
-            facebook: None,
-            technologies: vec![],
-            relationships: None,
-            languages: vec![],
-            comment: None,
-            todo: vec![],
-            events: vec![
-                Event {
-                    date: "2026.09.01".to_string(),
-                    how: "Email".to_string(),
-                    text: "Earlier event".to_string(),
-                },
-                Event {
-                    date: "2026.11.15".to_string(),
-                    how: "LinkedIn".to_string(),
-                    text: "Latest event".to_string(),
-                },
-            ],
+        Todo {
+            date: "2026.11.20".to_string(),
+            how: "Phone".to_string(),
+            text: "Next todo".to_string(),
         },
-        // Neither todos nor events -> `how` should be empty ""
-        Person {
-            filename: "charlie.yaml".to_string(),
-            name: "Charlie".to_string(),
-            birthday: None,
-            title: None,
-            company: None,
-            status: "Active".to_string(),
-            city: None,
-            state: None,
-            country: Some("Germany".to_string()),
-            home: None,
-            linkedin: None,
-            github: None,
-            gitlab: None,
-            crates: None,
-            facebook: None,
-            technologies: vec![],
-            relationships: None,
-            languages: vec![],
-            comment: None,
-            todo: vec![],
-            events: vec![],
+    ];
+    alice.events = vec![Event {
+        date: "2026.10.01".to_string(),
+        how: "Email".to_string(),
+        text: "Old event".to_string(),
+    }];
+
+    let mut bob = base("bob.yaml", "Bob", "Dormant", "France");
+    bob.birthday = Some("03-21".to_string());
+    bob.company = Some("Beta LLC".to_string());
+    bob.linkedin = Some("https://www.linkedin.com/in/bob".to_string());
+    bob.events = vec![
+        Event {
+            date: "2026.09.01".to_string(),
+            how: "Email".to_string(),
+            text: "Earlier event".to_string(),
+        },
+        Event {
+            date: "2026.11.15".to_string(),
+            how: "LinkedIn".to_string(),
+            text: "Latest event".to_string(),
         },
     ];
 
-    let mut app = App::with_today("tests/data/valid", people, None, today);
+    let charlie = base("charlie.yaml", "Charlie", "Active", "Germany");
+    vec![alice, bob, charlie]
+}
 
-    // Shift+Tab twice from TodoList opens PeopleList (Todo -> GoogleContacts -> People)
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::PeopleList));
+fn assert_people_list_columns_and_render(app: &mut App) {
+    use crm::tui_people::people_rows;
 
-    let rows = people_rows(&app);
+    let rows = people_rows(app);
     assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].name, "Alice");
-    assert_eq!(rows[0].company, "Acme Corp");
-    assert_eq!(rows[0].country, "Germany");
-    assert_eq!(rows[0].status, "Active");
-    assert_eq!(rows[0].how, "Phone");
-    assert!(rows[0].has_birthday);
-    assert!(rows[0].has_facebook);
-    assert!(!rows[0].has_linkedin);
 
-    assert_eq!(rows[1].name, "Bob");
-    assert_eq!(rows[1].company, "Beta LLC");
-    assert_eq!(rows[1].country, "France");
-    assert_eq!(rows[1].status, "Dormant");
-    assert_eq!(rows[1].how, "LinkedIn");
-    assert!(rows[1].has_birthday);
-    assert!(!rows[1].has_facebook);
-    assert!(rows[1].has_linkedin);
+    let expected = [
+        (
+            "Alice",
+            "Acme Corp",
+            "Germany",
+            "Active",
+            "Phone",
+            true,
+            true,
+            false,
+        ),
+        (
+            "Bob", "Beta LLC", "France", "Dormant", "LinkedIn", true, false, true,
+        ),
+        ("Charlie", "-", "Germany", "Active", "", false, false, false),
+    ];
+    for (row, (name, company, country, status, how, bday, fb, li)) in rows.iter().zip(expected) {
+        assert_eq!(row.name, name);
+        assert_eq!(row.company, company);
+        assert_eq!(row.country, country);
+        assert_eq!(row.status, status);
+        assert_eq!(row.how, how);
+        assert_eq!(row.has_birthday, bday);
+        assert_eq!(row.has_facebook, fb);
+        assert_eq!(row.has_linkedin, li);
+    }
 
-    assert_eq!(rows[2].name, "Charlie");
-    assert_eq!(rows[2].company, "-");
-    assert_eq!(rows[2].country, "Germany");
-    assert_eq!(rows[2].status, "Active");
-    assert_eq!(rows[2].how, "");
-    assert!(!rows[2].has_birthday);
-    assert!(!rows[2].has_facebook);
-    assert!(!rows[2].has_linkedin);
-
-    let rendered = render_to_string(&mut app);
+    let rendered = render_to_string(app);
     assert!(rendered.contains("CRM People | Showing: 3"));
     assert!(rendered.contains("FB"));
     assert!(rendered.contains("LI"));
     assert!(rendered.contains("Status"));
-    let alice_line = rendered
-        .lines()
-        .find(|l| l.contains("Alice"))
-        .expect("Alice row");
-    assert!(alice_line.contains("🎂"));
-    assert!(alice_line.contains("✓"));
-    assert!(alice_line.contains("Active"));
-    let bob_line = rendered
-        .lines()
-        .find(|l| l.contains("Bob"))
-        .expect("Bob row");
-    assert!(bob_line.contains("🎂"));
-    assert!(bob_line.contains("✓"));
-    assert!(bob_line.contains("Dormant"));
-    let charlie_line = rendered
-        .lines()
-        .find(|l| l.contains("Charlie"))
-        .expect("Charlie row");
-    assert!(!charlie_line.contains("🎂"));
-    assert!(!charlie_line.contains("✓"));
-    // Names are vertically aligned in their own column regardless of birthday emoji,
-    // and FB checkmark appears before LI checkmark
+
+    let find_line = |name: &str| {
+        rendered
+            .lines()
+            .find(|l| l.contains(name))
+            .unwrap_or_else(|| panic!("{name} row"))
+    };
+    let alice_line = find_line("Alice");
+    assert!(alice_line.contains("🎂") && alice_line.contains("✓") && alice_line.contains("Active"));
+    let bob_line = find_line("Bob");
+    assert!(bob_line.contains("🎂") && bob_line.contains("✓") && bob_line.contains("Dormant"));
+    let charlie_line = find_line("Charlie");
+    assert!(!charlie_line.contains("🎂") && !charlie_line.contains("✓"));
+
     let char_col = |line: &str, needle: &str| line[..line.find(needle).unwrap()].chars().count();
     assert!(char_col(alice_line, "✓") < char_col(bob_line, "✓"));
     assert_eq!(char_col(alice_line, "Alice"), char_col(bob_line, "Bob"));
@@ -3389,53 +3341,51 @@ fn test_tui_people_list_columns_how_and_country_filter() {
         char_col(alice_line, "Alice"),
         char_col(charlie_line, "Charlie")
     );
-    assert!(rendered.contains("Acme Corp"));
-    assert!(rendered.contains("Germany"));
-    assert!(rendered.contains("Phone"));
-    assert!(rendered.contains("LinkedIn"));
+    for text in ["Acme Corp", "Germany", "Phone", "LinkedIn"] {
+        assert!(rendered.contains(text));
+    }
+}
 
-    // Filter by country using '/'
+fn assert_people_list_filters_and_help(app: &mut App) {
+    use crm::tui_people::people_rows;
+
     app.handle_key_event(key(KeyCode::Char('/')));
-    type_str(&mut app, "germ");
-    let typing = render_to_string(&mut app);
+    type_str(app, "germ");
+    let typing = render_to_string(app);
     assert!(typing.contains("CRM People | Showing: 2 | Country/Status Search: germ_"));
-    assert_eq!(people_rows(&app).len(), 2);
+    assert_eq!(people_rows(app).len(), 2);
 
-    // Enter applies filter and exits typing mode
     app.handle_key_event(key(KeyCode::Enter));
-    let applied = render_to_string(&mut app);
+    let applied = render_to_string(app);
     assert!(applied.contains("CRM People | Showing: 2 | Country/Status: 'germ'"));
 
-    // Help popup works on PeopleList
     app.handle_key_event(key(KeyCode::Char('h')));
-    let help = render_to_string(&mut app);
+    let help = render_to_string(app);
     assert!(help.contains("People Listing"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // '/' -> Esc clears active filter
     app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(people_rows(&app).len(), 3);
+    assert_eq!(people_rows(app).len(), 3);
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // Filter by status using '/'
     app.handle_key_event(key(KeyCode::Char('/')));
-    type_str(&mut app, "dorm");
-    let status_typing = render_to_string(&mut app);
+    type_str(app, "dorm");
+    let status_typing = render_to_string(app);
     assert!(status_typing.contains("CRM People | Showing: 1 | Country/Status Search: dorm_"));
-    let status_rows = people_rows(&app);
+    let status_rows = people_rows(app);
     assert_eq!(status_rows.len(), 1);
     assert_eq!(status_rows[0].name, "Bob");
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(people_rows(&app).len(), 3);
+    assert_eq!(people_rows(app).len(), 3);
+}
 
-    // Enter opens PersonDetail for selected person; Esc returns to PeopleList
+fn assert_people_list_navigation_and_new_person(app: &mut App) {
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::PersonDetail(_)));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    // Plain 'a' does not add; Ctrl+A opens NewPerson and discarding returns to PeopleList
     app.handle_key_event(key(KeyCode::Char('a')));
     assert!(matches!(app.screen, Screen::PeopleList));
     assert!(app
@@ -3450,13 +3400,6 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(matches!(app.screen, Screen::PeopleList));
 
-    app.handle_key_event(ctrl_key('a'));
-    assert!(matches!(app.screen, Screen::NewPerson(_)));
-    app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('f')));
-    assert!(matches!(app.screen, Screen::PeopleList));
-
-    // Tab twice returns to TodoList (People -> GoogleContacts -> Todo), where Ctrl+A also opens NewPerson
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Tab));
     assert!(
@@ -3466,6 +3409,21 @@ fn test_tui_people_list_columns_how_and_country_filter() {
     );
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
+}
+
+#[test]
+fn test_tui_people_list_columns_how_and_country_filter() {
+    let today = NaiveDate::from_ymd_opt(2026, 11, 27).unwrap();
+    let mut app = App::with_today("tests/data/valid", people_list_test_fixtures(), None, today);
+
+    // Shift+Tab twice from TodoList opens PeopleList (Todo -> GoogleContacts -> People)
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+
+    assert_people_list_columns_and_render(&mut app);
+    assert_people_list_filters_and_help(&mut app);
+    assert_people_list_navigation_and_new_person(&mut app);
 }
 
 #[test]
