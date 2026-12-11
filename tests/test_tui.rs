@@ -1132,6 +1132,74 @@ fn test_tui_loads_all_todos_and_colors_future_items_blue() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
+fn assert_meetups_list_navigation_and_render(app: &mut App) {
+    let meetups = app.meetup_rows();
+    assert_eq!(meetups.len(), 2);
+    assert_eq!(
+        (
+            &meetups[0].date,
+            &meetups[0].group,
+            &meetups[0].company_name
+        ),
+        (
+            &"2026.09.15".to_string(),
+            &"Python NYC".to_string(),
+            &"Acme Corp".to_string()
+        )
+    );
+    assert_eq!(
+        (
+            &meetups[1].date,
+            &meetups[1].group,
+            &meetups[1].company_name
+        ),
+        (
+            &"2026.10.20".to_string(),
+            &"NYC Rustaceans".to_string(),
+            &"Acme Corp".to_string()
+        )
+    );
+
+    assert_eq!(app.meetups_table_state.selected(), Some(0));
+    for (code, expected) in [
+        (KeyCode::Down, Some(1)),
+        (KeyCode::Up, Some(0)),
+        (KeyCode::PageDown, Some(1)),
+        (KeyCode::PageUp, Some(0)),
+    ] {
+        app.handle_key_event(key(code));
+        assert_eq!(app.meetups_table_state.selected(), expected);
+    }
+
+    let rendered = render_to_string(app);
+    for text in [
+        "CRM Meetups | Total: 2",
+        "Python NYC",
+        "NYC Rustaceans",
+        "Acme Corp",
+    ] {
+        assert!(rendered.contains(text));
+    }
+}
+
+fn assert_tab_cycle_from_todo(app: &mut App) {
+    let cycle = [
+        Screen::MeetupsList,
+        Screen::CompaniesList,
+        Screen::EventsList,
+        Screen::PeopleList,
+        Screen::GoogleContactsList,
+        Screen::TodoList,
+    ];
+    for expected in &cycle {
+        app.handle_key_event(key(KeyCode::Tab));
+        assert_eq!(
+            std::mem::discriminant(&app.screen),
+            std::mem::discriminant(expected)
+        );
+    }
+}
+
 #[test]
 fn test_tui_meetups_view_and_switching() {
     let people = read_people("tests/data/valid").expect("read valid people");
@@ -1140,76 +1208,21 @@ fn test_tui_meetups_view_and_switching() {
 
     let mut app =
         App::with_today("tests/data/valid", people, None, today).with_companies(companies);
-    assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
-        std::mem::discriminant(&app.screen)
-    );
+    assert!(matches!(app.screen, Screen::TodoList));
 
-    // Switch to MeetupsList using 'm'
     app.handle_key_event(key(KeyCode::Char('m')));
     assert!(matches!(app.screen, Screen::MeetupsList));
+    assert_meetups_list_navigation_and_render(&mut app);
 
-    let meetups = app.meetup_rows();
-    assert_eq!(meetups.len(), 2);
-    assert_eq!(meetups[0].date, "2026.09.15");
-    assert_eq!(meetups[0].group, "Python NYC");
-    assert_eq!(meetups[0].company_name, "Acme Corp");
-    assert_eq!(meetups[1].date, "2026.10.20");
-    assert_eq!(meetups[1].group, "NYC Rustaceans");
-    assert_eq!(meetups[1].company_name, "Acme Corp");
-
-    // Navigate inside MeetupsList with Down / Up / PageDown / PageUp
-    assert_eq!(app.meetups_table_state.selected(), Some(0));
-    app.handle_key_event(key(KeyCode::Down));
-    assert_eq!(app.meetups_table_state.selected(), Some(1));
-    app.handle_key_event(key(KeyCode::Up));
-    assert_eq!(app.meetups_table_state.selected(), Some(0));
-    app.handle_key_event(key(KeyCode::PageDown));
-    assert_eq!(app.meetups_table_state.selected(), Some(1));
-    app.handle_key_event(key(KeyCode::PageUp));
-    assert_eq!(app.meetups_table_state.selected(), Some(0));
-
-    // Render MeetupsList and verify content
-    let rendered = render_to_string(&mut app);
-    assert!(rendered.contains("CRM Meetups | Total: 2"));
-    assert!(rendered.contains("Python NYC"));
-    assert!(rendered.contains("NYC Rustaceans"));
-    assert!(rendered.contains("Acme Corp"));
-
-    // Switch back to TodoList using 't'
     app.handle_key_event(key(KeyCode::Char('t')));
-    assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
-        std::mem::discriminant(&app.screen)
-    );
+    assert!(matches!(app.screen, Screen::TodoList));
 
-    // Cycle with Tab (TodoList -> MeetupsList -> CompaniesList -> EventsList -> PeopleList -> GoogleContactsList -> TodoList), and back with Esc
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::MeetupsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::CompaniesList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::EventsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::PeopleList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(matches!(app.screen, Screen::GoogleContactsList));
-    app.handle_key_event(key(KeyCode::Tab));
-    assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
-        std::mem::discriminant(&app.screen)
-    );
+    assert_tab_cycle_from_todo(&mut app);
+
     app.handle_key_event(key(KeyCode::Char('m')));
     assert!(matches!(app.screen, Screen::MeetupsList));
     app.handle_key_event(key(KeyCode::Char('t')));
-    assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
-        std::mem::discriminant(&app.screen)
-    );
+    assert!(matches!(app.screen, Screen::TodoList));
 }
 
 #[test]
@@ -3808,6 +3821,107 @@ fn test_tui_company_detail_create_and_edit() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
+fn open_alice_company_picker(app: &mut App) {
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &mut app.screen {
+        st.focus_item(DetailItem::Company);
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+}
+
+fn assert_company_picker_selects_acme(app: &mut App) {
+    open_alice_company_picker(app);
+    app.handle_key_event(key(KeyCode::PageDown));
+    app.handle_key_event(key(KeyCode::PageUp));
+    let modal = render_to_string(app);
+    assert!(modal.contains("Acme Corp (acme-corp.yaml)"));
+    for _ in 0..9 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(app, "acme");
+    app.handle_key_event(key(KeyCode::Enter));
+    let Screen::PersonDetail(st) = &app.screen else {
+        panic!("Expected PersonDetail");
+    };
+    assert_eq!(st.draft.company.as_deref(), Some("acme-corp.yaml"));
+    let detail_rendered = render_to_string(app);
+    assert!(detail_rendered.contains("Company       : Acme Corp (https://acme.example.com)"));
+    assert!(!detail_rendered.contains("Company       : acme-corp.yaml"));
+
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::TodoList));
+    let todo_rendered = render_to_string(app);
+    let alice_todo_line = todo_rendered
+        .lines()
+        .find(|l| l.contains("Alice Smith"))
+        .expect("Alice Smith row in TodoList");
+    assert!(alice_todo_line.contains("🏢") && alice_todo_line.contains("Acme Corp"));
+    assert!(!todo_rendered.contains("acme-corp.yaml"));
+
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    let people_rendered = render_to_string(app);
+    let alice_people_line = people_rendered
+        .lines()
+        .find(|l| l.contains("Alice Smith"))
+        .expect("Alice Smith row in PeopleList");
+    assert!(alice_people_line.contains("🏢") && alice_people_line.contains("Acme Corp"));
+    assert!(!people_rendered.contains("acme-corp.yaml"));
+}
+
+fn assert_company_picker_free_text(app: &mut App) {
+    open_alice_company_picker(app);
+    type_str(app, "Custom Startup");
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::PersonDetail(st) = &app.screen {
+        assert_eq!(st.draft.company.as_deref(), Some("Custom Startup"));
+    }
+    assert!(render_to_string(app).contains("Company       : Custom Startup"));
+
+    app.handle_key_event(ctrl_key('s'));
+    assert!(matches!(app.screen, Screen::PeopleList));
+    let people_free = render_to_string(app);
+    let alice_line = people_free
+        .lines()
+        .find(|l| l.contains("Alice Smith"))
+        .expect("Alice Smith row in PeopleList");
+    assert!(alice_line.contains("Custom Startup") && !alice_line.contains("🏢"));
+
+    app.handle_key_event(key(KeyCode::Tab));
+    app.handle_key_event(key(KeyCode::Tab));
+    assert!(matches!(app.screen, Screen::TodoList));
+    let todo_free = render_to_string(app);
+    assert!(todo_free.contains("Custom Startup") && !todo_free.contains("🏢 Custom Startup"));
+}
+
+fn assert_company_picker_creates_new_company(app: &mut App) {
+    app.handle_key_event(key(KeyCode::BackTab));
+    app.handle_key_event(key(KeyCode::BackTab));
+    open_alice_company_picker(app);
+    app.handle_key_event(ctrl_key('a'));
+    assert!(matches!(app.screen, Screen::NewCompany(_)));
+
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(app, "Delta Co");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Enter));
+    type_str(app, "https://delta.example.com");
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl_key('s'));
+
+    assert!(matches!(app.screen, Screen::PersonDetail(_)));
+    assert!(render_to_string(app).contains("Delta Co (delta-co.yaml)"));
+    app.handle_key_event(key(KeyCode::Enter));
+    let Screen::PersonDetail(st) = &app.screen else {
+        panic!("Expected PersonDetail");
+    };
+    assert_eq!(st.draft.company.as_deref(), Some("delta-co.yaml"));
+    assert!(st.edit_modal.is_none());
+}
+
 #[test]
 fn test_tui_person_company_picker_filename_and_free_text() {
     let tmp = make_temp_cm_dir("person-company-picker");
@@ -3828,128 +3942,9 @@ fn test_tui_person_company_picker_filename_and_free_text() {
         .with_locations(test_locations())
         .with_people_config(test_people_config());
 
-    // Open Alice Smith's detail view
-    app.handle_key_event(key(KeyCode::Enter));
-    if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::Company);
-    }
-
-    // Open Company picker, filter "acme", press Enter -> stores "acme-corp.yaml", displays "Acme Corp"
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::PageDown));
-    app.handle_key_event(key(KeyCode::PageUp));
-    let modal = render_to_string(&mut app);
-    assert!(modal.contains("Acme Corp (acme-corp.yaml)"));
-    // Clear existing filter ("Acme Corp") by backspacing or select directly; let's select Acme Corp
-    for _ in 0..9 {
-        app.handle_key_event(key(KeyCode::Backspace));
-    }
-    type_str(&mut app, "acme");
-    app.handle_key_event(key(KeyCode::Enter));
-    if let Screen::PersonDetail(st) = &app.screen {
-        assert_eq!(st.draft.company.as_deref(), Some("acme-corp.yaml"));
-    } else {
-        panic!("Expected PersonDetail");
-    }
-    let detail_rendered = render_to_string(&mut app);
-    assert!(detail_rendered.contains("Company       : Acme Corp (https://acme.example.com)"));
-    assert!(!detail_rendered.contains("Company       : acme-corp.yaml"));
-
-    // Save and return to TodoList -> TodoList displays 🏢 and "Acme Corp"
-    app.handle_key_event(ctrl_key('s'));
-    assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
-        std::mem::discriminant(&app.screen)
-    );
-    let todo_rendered = render_to_string(&mut app);
-    let alice_todo_line = todo_rendered
-        .lines()
-        .find(|l| l.contains("Alice Smith"))
-        .expect("Alice Smith row in TodoList");
-    assert!(alice_todo_line.contains("🏢"));
-    assert!(alice_todo_line.contains("Acme Corp"));
-    assert!(!todo_rendered.contains("acme-corp.yaml"));
-
-    // PeopleList also displays 🏢 and "Acme Corp"
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::BackTab));
-    assert!(matches!(app.screen, Screen::PeopleList));
-    let people_rendered = render_to_string(&mut app);
-    let alice_people_line = people_rendered
-        .lines()
-        .find(|l| l.contains("Alice Smith"))
-        .expect("Alice Smith row in PeopleList");
-    assert!(alice_people_line.contains("🏢"));
-    assert!(alice_people_line.contains("Acme Corp"));
-    assert!(!people_rendered.contains("acme-corp.yaml"));
-
-    // Re-open Alice Smith from PeopleList and enter free text "Custom Startup"
-    app.handle_key_event(key(KeyCode::Enter));
-    if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::Company);
-    }
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "Custom Startup");
-    app.handle_key_event(key(KeyCode::Enter));
-    if let Screen::PersonDetail(st) = &app.screen {
-        assert_eq!(st.draft.company.as_deref(), Some("Custom Startup"));
-    }
-    let free_rendered = render_to_string(&mut app);
-    assert!(free_rendered.contains("Company       : Custom Startup"));
-
-    // Save free-text company and verify TodoList and PeopleList do NOT show 🏢 for unmapped free text
-    app.handle_key_event(ctrl_key('s'));
-    assert!(matches!(app.screen, Screen::PeopleList));
-    let people_free_rendered = render_to_string(&mut app);
-    let alice_free_people_line = people_free_rendered
-        .lines()
-        .find(|l| l.contains("Alice Smith"))
-        .expect("Alice Smith row in PeopleList");
-    assert!(alice_free_people_line.contains("Custom Startup"));
-    assert!(!alice_free_people_line.contains("🏢"));
-    app.handle_key_event(key(KeyCode::Tab));
-    app.handle_key_event(key(KeyCode::Tab)); // return to TodoList
-    assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
-        std::mem::discriminant(&app.screen)
-    );
-    let todo_free_rendered = render_to_string(&mut app);
-    assert!(todo_free_rendered.contains("Custom Startup"));
-    assert!(!todo_free_rendered.contains("🏢 Custom Startup"));
-    app.handle_key_event(key(KeyCode::BackTab));
-    app.handle_key_event(key(KeyCode::BackTab)); // PeopleList -> Enter Alice Smith
-    app.handle_key_event(key(KeyCode::Enter));
-    if let Screen::PersonDetail(st) = &mut app.screen {
-        st.focus_item(DetailItem::Company);
-    }
-
-    // From Company picker, Ctrl+A opens NewCompany; saving returns to PersonDetail's Company picker with the new company selected
-    app.handle_key_event(key(KeyCode::Enter)); // open Company picker
-    app.handle_key_event(ctrl_key('a')); // open NewCompany
-    assert!(matches!(app.screen, Screen::NewCompany(_)));
-
-    app.handle_key_event(key(KeyCode::Enter)); // Name*
-    type_str(&mut app, "Delta Co");
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Down)); // Filename
-    app.handle_key_event(key(KeyCode::Down)); // URL*
-    app.handle_key_event(key(KeyCode::Enter));
-    type_str(&mut app, "https://delta.example.com");
-    app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(ctrl_key('s')); // save NewCompany -> returns to PersonDetail with Company picker open
-
-    assert!(matches!(app.screen, Screen::PersonDetail(_)));
-    let picker_after = render_to_string(&mut app);
-    assert!(picker_after.contains("Delta Co (delta-co.yaml)"));
-    app.handle_key_event(key(KeyCode::Enter)); // pick Delta Co
-    if let Screen::PersonDetail(st) = &app.screen {
-        assert_eq!(st.draft.company.as_deref(), Some("delta-co.yaml"));
-        assert!(st.edit_modal.is_none());
-    } else {
-        panic!("Expected PersonDetail");
-    }
+    assert_company_picker_selects_acme(&mut app);
+    assert_company_picker_free_text(&mut app);
+    assert_company_picker_creates_new_company(&mut app);
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -4669,10 +4664,8 @@ statuses = ["Active", "Dormant"]
     let _ = fs::remove_dir_all(&tmp);
 }
 
-#[test]
-fn test_tui_google_contacts_list_navigation_and_search() {
-    let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
-    let contacts = vec![
+fn google_contacts_test_fixtures() -> Vec<crm::GoogleContact> {
+    vec![
         crm::GoogleContact {
             first_name: "Éva".to_string(),
             middle_name: "Katalin".to_string(),
@@ -4701,118 +4694,137 @@ fn test_tui_google_contacts_list_navigation_and_search() {
             last_name: "Jones".to_string(),
             ..Default::default()
         },
-    ];
-    let mut app =
-        App::with_today("tests/data/valid", vec![], None, today).with_google_contacts(contacts);
+    ]
+}
 
-    // Jump to GoogleContactsList via Ctrl+G -> 'g'
-    app.handle_key_event(ctrl_key('g'));
-    app.handle_key_event(key(KeyCode::Char('g')));
-    assert!(matches!(app.screen, Screen::GoogleContactsList));
+fn assert_google_contacts_list_nav_and_search(app: &mut App) {
+    let rendered = render_to_string(app);
+    for text in [
+        "CRM Google Contacts | Showing: 3",
+        "First Name",
+        "Middle Name",
+        "Last Name",
+        "Alice",
+        "Marie",
+        "Smith",
+    ] {
+        assert!(rendered.contains(text));
+    }
 
-    let rendered = render_to_string(&mut app);
-    assert!(rendered.contains("CRM Google Contacts | Showing: 3"));
-    assert!(rendered.contains("First Name"));
-    assert!(rendered.contains("Middle Name"));
-    assert!(rendered.contains("Last Name"));
-    assert!(rendered.contains("Alice"));
-    assert!(rendered.contains("Marie"));
-    assert!(rendered.contains("Smith"));
+    for (code, expected) in [
+        (KeyCode::Down, Some(1)),
+        (KeyCode::Up, Some(0)),
+        (KeyCode::End, Some(2)),
+        (KeyCode::Home, Some(0)),
+    ] {
+        app.handle_key_event(key(code));
+        assert_eq!(app.google_contacts_table_state.selected(), expected);
+    }
+    for code in [
+        KeyCode::PageDown,
+        KeyCode::PageUp,
+        KeyCode::Char('j'),
+        KeyCode::Char('k'),
+    ] {
+        app.handle_key_event(key(code));
+    }
 
-    // Navigation keys: Down, Up, PageDown, PageUp, End, Home
-    app.handle_key_event(key(KeyCode::Down));
-    assert_eq!(app.google_contacts_table_state.selected(), Some(1));
-    app.handle_key_event(key(KeyCode::Up));
-    assert_eq!(app.google_contacts_table_state.selected(), Some(0));
-    app.handle_key_event(key(KeyCode::End));
-    assert_eq!(app.google_contacts_table_state.selected(), Some(2));
-    app.handle_key_event(key(KeyCode::Home));
-    assert_eq!(app.google_contacts_table_state.selected(), Some(0));
-    app.handle_key_event(key(KeyCode::PageDown));
-    app.handle_key_event(key(KeyCode::PageUp));
-    app.handle_key_event(key(KeyCode::Char('j')));
-    app.handle_key_event(key(KeyCode::Char('k')));
-
-    // Search mode across First, Middle, Last Name (with deunicode)
     app.handle_key_event(key(KeyCode::Char('/')));
-    type_str(&mut app, "eva");
-    let typing = render_to_string(&mut app);
+    type_str(app, "eva");
+    let typing = render_to_string(app);
     assert!(typing.contains("CRM Google Contacts | Showing: 1 | Search: eva_"));
     assert!(typing.contains("Nagy"));
 
-    // Backspace & navigation while typing
-    app.handle_key_event(key(KeyCode::Backspace));
-    app.handle_key_event(key(KeyCode::Backspace));
-    app.handle_key_event(key(KeyCode::Backspace));
-    type_str(&mut app, "marie");
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Up));
-    app.handle_key_event(key(KeyCode::PageDown));
-    app.handle_key_event(key(KeyCode::PageUp));
-    app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Home));
-    app.handle_key_event(key(KeyCode::Enter));
-    let applied = render_to_string(&mut app);
-    assert!(applied.contains("CRM Google Contacts | Showing: 1 | Search: 'marie'"));
+    for _ in 0..3 {
+        app.handle_key_event(key(KeyCode::Backspace));
+    }
+    type_str(app, "marie");
+    for code in [
+        KeyCode::Down,
+        KeyCode::Up,
+        KeyCode::PageDown,
+        KeyCode::PageUp,
+        KeyCode::End,
+        KeyCode::Home,
+        KeyCode::Enter,
+    ] {
+        app.handle_key_event(key(code));
+    }
+    assert!(render_to_string(app).contains("CRM Google Contacts | Showing: 1 | Search: 'marie'"));
 
-    // Help popup
     app.handle_key_event(key(KeyCode::Char('h')));
-    let help = render_to_string(&mut app);
-    assert!(help.contains("Google Contacts Listing"));
+    assert!(render_to_string(app).contains("Google Contacts Listing"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // '/' -> Esc clears search
     app.handle_key_event(key(KeyCode::Char('/')));
     app.handle_key_event(key(KeyCode::Esc));
-    assert_eq!(crm::tui_google::google_contact_rows(&app).len(), 3);
+    assert_eq!(crm::tui_google::google_contact_rows(app).len(), 3);
 
-    // Unknown key shows error, 'q' quits
     app.handle_key_event(key(KeyCode::Char('x')));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
+}
 
-    // Enter on first sorted row ("Alice Marie Smith") opens read-only GoogleContactDetail
+fn assert_google_contact_detail_nav_and_exit(app: &mut App) {
     app.handle_key_event(key(KeyCode::Home));
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::GoogleContactDetail(_)));
-    let detail = render_to_string(&mut app);
-    assert!(detail.contains("Google Contact: Alice Marie Smith | Read-Only"));
-    assert!(detail.contains("Organization: Acme Corp"));
-    assert!(detail.contains("Title: Engineer"));
-    assert!(detail.contains("E-mail 1 (Work): alice@acme.example"));
-    assert!(detail.contains("Phone 1 (Mobile): +1-555-0100"));
-    assert!(detail.contains("Address 1 (Home): Berlin, Germany"));
-    assert!(detail.contains("Notes: First line"));
-    assert!(detail.contains("Second line"));
+    let detail = render_to_string(app);
+    for text in [
+        "Google Contact: Alice Marie Smith | Read-Only",
+        "Organization: Acme Corp",
+        "Title: Engineer",
+        "E-mail 1 (Work): alice@acme.example",
+        "Phone 1 (Mobile): +1-555-0100",
+        "Address 1 (Home): Berlin, Germany",
+        "Notes: First line",
+        "Second line",
+    ] {
+        assert!(detail.contains(text));
+    }
 
-    // Scrolling & help on GoogleContactDetail
-    app.handle_key_event(key(KeyCode::Down));
-    app.handle_key_event(key(KeyCode::Char('j')));
-    app.handle_key_event(key(KeyCode::Up));
-    app.handle_key_event(key(KeyCode::Char('k')));
-    app.handle_key_event(key(KeyCode::PageDown));
-    app.handle_key_event(key(KeyCode::PageUp));
-    app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Home));
+    for code in [
+        KeyCode::Down,
+        KeyCode::Char('j'),
+        KeyCode::Up,
+        KeyCode::Char('k'),
+        KeyCode::PageDown,
+        KeyCode::PageUp,
+        KeyCode::End,
+        KeyCode::Home,
+    ] {
+        app.handle_key_event(key(code));
+    }
     app.handle_key_event(key(KeyCode::Char('h')));
-    let detail_help = render_to_string(&mut app);
-    assert!(detail_help.contains("Google Contact Details (Read-Only)"));
+    assert!(render_to_string(app).contains("Google Contact Details (Read-Only)"));
     app.handle_key_event(key(KeyCode::Esc));
 
-    // Unknown key in detail shows error, '<' returns to GoogleContactsList
     app.handle_key_event(key(KeyCode::Char('x')));
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('<')));
     assert!(matches!(app.screen, Screen::GoogleContactsList));
 
-    // Re-enter detail and return with Esc, then quit
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::GoogleContactDetail(_)));
     app.handle_key_event(key(KeyCode::Esc));
     assert!(matches!(app.screen, Screen::GoogleContactsList));
     app.handle_key_event(key(KeyCode::Char('q')));
     assert!(app.should_quit);
+}
+
+#[test]
+fn test_tui_google_contacts_list_navigation_and_search() {
+    let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
+    let mut app = App::with_today("tests/data/valid", vec![], None, today)
+        .with_google_contacts(google_contacts_test_fixtures());
+
+    app.handle_key_event(ctrl_key('g'));
+    app.handle_key_event(key(KeyCode::Char('g')));
+    assert!(matches!(app.screen, Screen::GoogleContactsList));
+
+    assert_google_contacts_list_nav_and_search(&mut app);
+    assert_google_contact_detail_nav_and_exit(&mut app);
 }
 
 #[test]
