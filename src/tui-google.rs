@@ -472,3 +472,29 @@ pub fn draw_google_contact_detail(app: &App, frame: &mut Frame, st: &GoogleConta
     .wrap(Wrap { trim: true });
     frame.render_widget(footer, chunks[2]);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{LocationsConfig, PeopleConfig, TuiConfig};
+    use crossterm::event::KeyModifiers;
+
+    #[test]
+    fn test_google_contact_detail_key_ignores_non_detail_screen() {
+        let mut app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+        );
+        app.screen = Screen::TodoList;
+        handle_google_contact_detail_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Down, KeyModifiers::NONE),
+        );
+        assert!(!app.should_quit);
+    }
+}

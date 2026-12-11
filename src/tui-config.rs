@@ -1326,4 +1326,24 @@ mod tests {
             Some("Saved config.toml, but failed to update 'Alice': permission denied")
         );
     }
+
+    #[test]
+    fn test_config_edge_guards() {
+        let cfg = sample_config();
+        let mut st = ConfigState::new(cfg.clone(), ListScreen::Todo);
+        st.focus_idx = 999;
+        st.clamp_focus();
+        assert_eq!(st.focus_idx, ConfigField::ALL.len() - 1);
+
+        let mut app = sample_app(&cfg);
+        assert!(help_entries(&Screen::TodoList, 10).is_none());
+        handle_list_editor_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        handle_config_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+        open_config_screen(&mut app);
+        assert!(matches!(app.screen, Screen::Config(_)));
+        open_config_screen(&mut app);
+        handle_list_editor_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        handle_config_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    }
 }

@@ -3098,5 +3098,61 @@ mod tests {
             "hello",
         );
         assert!(person.events.is_empty());
+
+        let picker = EditModal::company_picker(None, &[], person.clone());
+        assert!(matches!(picker, EditModal::CompanyPicker { .. }));
+
+        assert_eq!(selected_indices(&[10, 20, 30], |&v| v == 20), vec![1]);
+
+        let mut ts = TableState::default();
+        table_select_next(&mut ts, 3);
+        assert_eq!(ts.selected(), Some(0));
+
+        let mut app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![person.clone()],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig::default(),
+        );
+        app.view_jump_modal = Some(0);
+        assert!(app.is_input_active());
+        app.view_jump_modal = None;
+
+        app.handle_delete_person_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        app.delete_person_modal = Some(DeletePersonState {
+            person_idx: 99,
+            person_name: "Ghost".to_string(),
+        });
+        app.handle_delete_person_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+
+        let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);
+        assert!(App::take_confirm_close_resume(&mut st).is_none());
+        st.edit_modal = Some(EditModal::ConfirmDelete {
+            kind: ItemKind::Todo,
+            index: 0,
+        });
+        app.screen = Screen::NewPerson(Box::new(st));
+        assert!(matches!(
+            app.dispatch_modal_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE), 10),
+            ModalAction::None
+        ));
+        if let Screen::NewPerson(ref mut st) = app.screen {
+            st.edit_modal = None;
+            assert!(App::take_confirm_close_resume(st).is_none());
+        }
+        assert!(matches!(
+            app.dispatch_modal_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), 10),
+            ModalAction::None
+        ));
+        app.cycle_list(true);
+
+        app.screen = Screen::TodoList;
+        assert!(matches!(
+            app.dispatch_modal_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), 10),
+            ModalAction::None
+        ));
     }
 }

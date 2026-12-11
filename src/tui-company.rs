@@ -1249,5 +1249,6 @@ mod tests {
             app.error_message.as_deref(),
             Some("Failed to write file: read-only fs")
         );
+        assert!(!is_textarea_active(&Screen::TodoList));
     }
 }
