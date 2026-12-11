@@ -486,7 +486,6 @@ todo:
     fs::write(cm_dir.join("people/warn-person.yaml"), valid_yaml).expect("write valid person");
     let people = read_people(cm_dir.to_str().unwrap()).expect("read people");
     assert_eq!(people[0].events[0].how, "Other");
-    assert!(crm::collect_missing_how_warnings(&people).is_empty());
 
     let output = Command::new(bin)
         .arg(&cm_dir)

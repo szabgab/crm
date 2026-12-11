@@ -247,10 +247,6 @@ pub fn validate_company_filename(filename: &str) -> anyhow::Result<()> {
     validate_filename(filename, COMPANY_FILENAME_PATTERN, r"^[a-z0-9-]+\.yaml$")
 }
 
-pub fn collect_missing_how_warnings(_people: &[Person]) -> Vec<String> {
-    Vec::new()
-}
-
 pub fn collect_free_text_company_warnings(people: &[Person], companies: &[Company]) -> Vec<String> {
     let known: std::collections::HashSet<String> = companies.iter().map(company_filename).collect();
     let mut warnings = Vec::new();

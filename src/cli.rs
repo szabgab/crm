@@ -1,8 +1,8 @@
 use clap::Parser;
 
 use crate::{
-    collect_free_text_company_warnings, collect_missing_how_warnings, events, format_birthday_task,
-    next_birthday_info, read_app_config, read_companies, read_google_contacts, read_people, tui,
+    collect_free_text_company_warnings, events, format_birthday_task, next_birthday_info,
+    read_app_config, read_companies, read_google_contacts, read_people, tui,
     validate_person_channels, validate_person_dates_and_order, validate_person_languages,
     validate_person_locations, validate_person_relationships, validate_person_statuses,
     validate_person_technologies, Company, Meetup, Person,
@@ -90,9 +90,6 @@ where
     }
 
     if args.warn {
-        for warning in collect_missing_how_warnings(&people) {
-            eprintln!("{warning}");
-        }
         for warning in collect_free_text_company_warnings(&people, &companies) {
             eprintln!("{warning}");
         }

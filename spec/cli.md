@@ -18,7 +18,7 @@ The CLI is implemented with `clap` (`Parser` derive) in `src/cli.rs`. Running `c
 - `--validate` (`bool`, default `false`):
   - Run all configuration, schema, file-naming, and date validations, then exit immediately with status `0` if valid (or non-zero on error).
 - `--warn` (`bool`, default `false`):
-  - Print a warning to `stderr` for every `event` and `todo` item missing a `how` field and for every person whose `company` is free text rather than a loaded company filename (non-interactive CLI mode; can also be combined with `--validate`, `--meetups`, or `--todo`).
+  - Print a warning to `stderr` for every person whose `company` is free text rather than a loaded company filename (non-interactive CLI mode; can also be combined with `--validate`, `--meetups`, or `--todo`).
 - `-V`, `--version`:
   - Print version information.
 - `-h`, `--help`:
@@ -28,7 +28,7 @@ The CLI is implemented with `clap` (`Parser` derive) in `src/cli.rs`. Running `c
 
 - `cargo run -- /path/to/cm` — Launches the TUI loading **all** TODO items.
 - `cargo run -- /path/to/cm --validate` — Validates `<cm>/config.toml`, `<cm>/events.toml`, `<cm>/google/contacts.csv` (if present), and all YAML files, then exits.
-- `cargo run -- /path/to/cm --warn` — Validates files and prints warnings for every `event` and `todo` item missing `how`.
+- `cargo run -- /path/to/cm --warn` — Validates files and prints warnings for every person with a free-text `company`.
 - `cargo run -- /path/to/cm --todo 7` — Runs the non-interactive CLI output for TODO items due within 7 days.
 - `cargo run -- /path/to/cm --meetups` — Runs the non-interactive CLI output listing company meetups.
 
@@ -40,12 +40,9 @@ The CLI is implemented with `clap` (`Parser` derive) in `src/cli.rs`. Running `c
 
 When `--warn` is passed:
 1. After loading and validating all data files, scans every `Person` (sorted by filename) for:
-   - `events` and `todo` entries where `how` is `None`.
    - `company` values that do not match any loaded company filename in `<cm>/companies/*.yaml` (free-text company names).
 2. Prints each warning to `stderr` in the format:
    ```text
-   WARNING: missing 'how' in event (<date>) for '<person.name>' (<person.filename>): <text>
-   WARNING: missing 'how' in todo (<date>) for '<person.name>' (<person.filename>): <text>
    WARNING: free-text company '<person.company>' for '<person.name>' (<person.filename>)
    ```
 3. Does not launch the TUI; exits with status `0` after any other requested CLI output (`--meetups` / `--todo`) completes.
