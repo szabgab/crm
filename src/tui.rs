@@ -2917,6 +2917,33 @@ fn cycle_channel(current: Option<&str>, channels: &[String], delta: isize) -> Op
     }
 }
 
+/// Loads organized events and event task configuration and constructs the TUI [`App`].
+#[allow(clippy::too_many_arguments)]
+pub fn build_app(
+    cm_path: &str,
+    people: Vec<Person>,
+    companies: Vec<Company>,
+    google_contacts: Vec<GoogleContact>,
+    todo_days: Option<u8>,
+    tui_config: TuiConfig,
+    locations: LocationsConfig,
+    people_config: PeopleConfig,
+) -> anyhow::Result<App> {
+    let events = crate::events::read_organized_events(cm_path)?;
+    let event_tasks = crate::events::read_event_tasks_config(cm_path)?;
+    Ok(App::new(
+        cm_path,
+        people,
+        companies,
+        todo_days,
+        tui_config,
+        locations,
+        people_config,
+    )
+    .with_events(events, event_tasks)
+    .with_google_contacts(google_contacts))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run_tui(
     cm_path: &str,
@@ -2928,25 +2955,23 @@ pub fn run_tui(
     locations: LocationsConfig,
     people_config: PeopleConfig,
 ) -> anyhow::Result<()> {
+    let mut app = build_app(
+        cm_path,
+        people,
+        companies,
+        google_contacts,
+        todo_days,
+        tui_config,
+        locations,
+        people_config,
+    )?;
+
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let events = crate::events::read_organized_events(cm_path)?;
-    let event_tasks = crate::events::read_event_tasks_config(cm_path)?;
-    let mut app = App::new(
-        cm_path,
-        people,
-        companies,
-        todo_days,
-        tui_config,
-        locations,
-        people_config,
-    )
-    .with_events(events, event_tasks)
-    .with_google_contacts(google_contacts);
     let result = run_event_loop(&mut terminal, &mut app, |timeout| {
         if event::poll(timeout)? {
             Ok(Some(event::read()?))

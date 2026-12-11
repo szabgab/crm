@@ -6316,3 +6316,50 @@ fn test_tui_run_event_loop_with_test_backend() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_build_app_loads_events_and_errors() {
+    let dir = make_temp_cm_dir("build_app");
+    copy_valid_people_to(&dir);
+    let people = read_people(dir.to_str().unwrap()).unwrap();
+    let expected_people = people.len();
+
+    fs::create_dir_all(dir.join("events")).unwrap();
+    fs::write(
+        dir.join("events/2026-05-01-meetup.yaml"),
+        "title: Spring Meetup\ndate: 2026-05-01\n",
+    )
+    .unwrap();
+
+    let app = crm::tui::build_app(
+        dir.to_str().unwrap(),
+        people,
+        vec![],
+        vec![],
+        Some(7),
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    )
+    .unwrap();
+
+    assert_eq!(app.people.len(), expected_people);
+    assert_eq!(app.events.len(), 1);
+    assert_eq!(app.events[0].title, "Spring Meetup");
+    assert_eq!(app.todo_days, Some(7));
+
+    fs::write(dir.join("events/bad.txt"), "not yaml").unwrap();
+    let err = crm::tui::build_app(
+        dir.to_str().unwrap(),
+        vec![],
+        vec![],
+        vec![],
+        None,
+        TuiConfig::default(),
+        test_locations(),
+        test_people_config(),
+    );
+    assert!(err.is_err());
+
+    let _ = fs::remove_dir_all(&dir);
+}
