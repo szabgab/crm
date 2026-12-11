@@ -68,7 +68,7 @@ technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "Typ
 Under the directory `<cm>` passed on the command line, the application expects two subdirectories:
 
 1. `<cm>/people/` — Contains YAML files describing individual contacts (`Person`).
-2. `<cm>/companies/` — Contains YAML files describing organizations (`Company`).
+2. `<cm>/companies/` — Contains YAML files describing organizations (`Company`). If `<cm>/companies/` does not exist, `read_companies` returns an empty `Vec`.
 
 ### File Filtering & Validation Rules
 For both `people/` and `companies/` directories:

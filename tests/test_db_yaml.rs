@@ -381,3 +381,18 @@ fn test_non_utf8_filenames_in_people_and_events() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_read_companies_missing_dir_returns_empty() {
+    let dir = std::env::temp_dir().join(format!(
+        "crm_missing_companies_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    assert!(read_companies(dir.to_str().unwrap()).is_empty());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

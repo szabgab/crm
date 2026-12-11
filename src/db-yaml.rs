@@ -162,6 +162,9 @@ pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
 }
 
 pub fn read_companies(path: &str) -> Vec<Company> {
+    if !Path::new(path).join("companies").exists() {
+        return Vec::new();
+    }
     read_yaml_dir::<Company>(path, "companies", COMPANY_FILENAME_PATTERN)
         .unwrap_or_else(|err| panic!("{err}"))
         .into_iter()
