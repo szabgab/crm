@@ -3353,7 +3353,66 @@ mod tests {
 
         // Search match helpers
         assert!(find_search_match_ranges("Alice", "").is_empty());
-        assert!(find_search_match_ranges("🎉", "a").is_empty());
+        assert!(find_search_match_ranges("\u{200b}", "a").is_empty());
         assert_eq!(find_search_match_ranges("Æther", "a"), vec![(0, 2)]);
+    }
+
+    #[test]
+    fn test_tui_private_helpers_round_three() {
+        let mut app = App::new(
+            "/tmp/nonexistent-cm",
+            vec![],
+            vec![],
+            None,
+            TuiConfig::default(),
+            LocationsConfig::default(),
+            PeopleConfig {
+                languages: vec![],
+                technologies: vec![],
+                relationships: vec![],
+                channels: vec!["Email".to_string()],
+                statuses: vec!["Active".to_string()],
+            },
+        );
+        let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);
+        let noop = KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE);
+
+        // Modal key helper guards for Text, MultiLineText, ItemEditor (when modal is None)
+        st.edit_modal = None;
+        assert!(matches!(
+            handle_text_modal_key(&mut st, noop),
+            ModalAction::None
+        ));
+        let mut clip = String::new();
+        assert!(matches!(
+            handle_multiline_modal_key(&mut st, noop, &mut clip),
+            ModalAction::None
+        ));
+        assert!(matches!(
+            handle_item_editor_modal_key(&mut st, noop, &app.people_config.channels, &mut clip),
+            ModalAction::None
+        ));
+
+        // DiscardNewPerson when screen is not NewPerson
+        app.screen = Screen::TodoList;
+        app.apply_modal_action(ModalAction::DiscardNewPerson);
+
+        // Render ConfirmExistingPerson when existing_name is None
+        st.edit_modal = Some(EditModal::ConfirmExistingPerson {
+            selected: 0,
+            filename: "ghost.yaml".to_string(),
+            existing_person_idx: None,
+            existing_name: None,
+        });
+        app.screen = Screen::NewPerson(Box::new(st));
+        let backend = ratatui::backend::TestBackend::new(80, 24);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        terminal
+            .draw(|frame| {
+                if let Screen::NewPerson(ref st) = app.screen {
+                    crate::tui_person::draw_detail_view(&app, frame, st, true);
+                }
+            })
+            .unwrap();
     }
 }
