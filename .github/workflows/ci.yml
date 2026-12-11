@@ -20,9 +20,9 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    container:
-      image: szabgab/rust:latest
-      options: --user ubuntu
+#    container:
+#      image: szabgab/rust:latest
+#      options: --user ubuntu
     steps:
       - uses: actions/checkout@v6
 
@@ -47,6 +47,9 @@ jobs:
 
       - name: Run clippy to check complexity
         run: cargo clippy --lib --bins -- -D clippy::cognitive_complexity -D warnings
+
+      - name: Install cargo-tarpaulin
+        run: cargo install cargo-tarpaulin --locked
 
       - name: Run test coverage
         run: cargo tarpaulin --engine llvm --all-targets --fail-under 95.2 --out Stdout
