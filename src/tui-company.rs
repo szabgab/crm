@@ -607,232 +607,279 @@ fn handle_text_edit_key(value: &mut String, cursor: &mut usize, key: KeyEvent) {
     }
 }
 
-fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
-    enum Action {
-        None,
-        SaveAndClose,
-        DiscardAndClose(CompanyReturnTarget),
+enum CompanyModalAction {
+    None,
+    SaveAndClose,
+    DiscardAndClose(CompanyReturnTarget),
+}
+
+fn apply_company_text_target(
+    st: &mut CompanyDetailState,
+    target: CompanyTextTarget,
+    value: &str,
+) -> Result<(), String> {
+    let trimmed = value.trim().to_string();
+    let is_new_company = st.is_new();
+    match target {
+        CompanyTextTarget::Name => {
+            if trimmed.is_empty() {
+                return Err("Name cannot be empty.".to_string());
+            }
+            st.draft.name = trimmed.clone();
+            if is_new_company && !st.filename_manually_edited {
+                st.draft_filename = slugify_company_filename(&trimmed);
+            }
+        }
+        CompanyTextTarget::Filename => {
+            validate_company_filename(&trimmed).map_err(|err| format!("{err}"))?;
+            st.draft_filename = trimmed;
+            st.filename_manually_edited = true;
+        }
+        CompanyTextTarget::Url => {
+            if trimmed.is_empty() {
+                return Err("URL cannot be empty.".to_string());
+            }
+            st.draft.url = trimmed;
+        }
+        CompanyTextTarget::Address => {
+            st.draft.address = opt_string(value);
+        }
+        CompanyTextTarget::Comments => {
+            st.draft.comments = opt_string(value);
+        }
     }
+    Ok(())
+}
 
-    let mut action = Action::None;
+fn handle_company_text_modal_key(
+    st: &mut CompanyDetailState,
+    mut modal: CompanyModal,
+    key: KeyEvent,
+    error_message: &mut Option<String>,
+) -> Option<CompanyModal> {
+    if let CompanyModal::Text {
+        target,
+        value,
+        cursor,
+        ..
+    } = &mut modal
     {
-        let (Screen::CompanyDetail(st) | Screen::NewCompany(st)) = &mut app.screen else {
-            return;
-        };
-        let is_new_company = st.is_new();
-        let Some(modal) = &mut st.modal else {
-            return;
-        };
+        match key.code {
+            KeyCode::Esc => return None,
+            KeyCode::Enter => {
+                if let Err(msg) = apply_company_text_target(st, *target, value) {
+                    *error_message = Some(msg);
+                    return Some(modal);
+                }
+                return None;
+            }
+            _ => handle_text_edit_key(value, cursor, key),
+        }
+    }
+    Some(modal)
+}
 
-        match modal {
-            CompanyModal::Text {
-                target,
-                value,
-                cursor,
-                ..
-            } => match key.code {
-                KeyCode::Esc => {
-                    st.modal = None;
-                }
-                KeyCode::Enter => {
-                    let trimmed = value.trim().to_string();
-                    match target {
-                        CompanyTextTarget::Name => {
-                            if trimmed.is_empty() {
-                                app.error_message = Some("Name cannot be empty.".to_string());
-                                return;
-                            }
-                            st.draft.name = trimmed.clone();
-                            if is_new_company && !st.filename_manually_edited {
-                                st.draft_filename = slugify_company_filename(&trimmed);
-                            }
-                        }
-                        CompanyTextTarget::Filename => {
-                            if let Err(err) = validate_company_filename(&trimmed) {
-                                app.error_message = Some(format!("{err}"));
-                                return;
-                            }
-                            st.draft_filename = trimmed;
-                            st.filename_manually_edited = true;
-                        }
-                        CompanyTextTarget::Url => {
-                            if trimmed.is_empty() {
-                                app.error_message = Some("URL cannot be empty.".to_string());
-                                return;
-                            }
-                            st.draft.url = trimmed;
-                        }
-                        CompanyTextTarget::Address => {
-                            st.draft.address = opt_string(value);
-                        }
-                        CompanyTextTarget::Comments => {
-                            st.draft.comments = opt_string(value);
-                        }
-                    }
-                    st.modal = None;
-                }
-                _ => handle_text_edit_key(value, cursor, key),
-            },
-            CompanyModal::MultiLineText { textarea, .. } => match key.code {
-                KeyCode::Esc => {
-                    st.modal = None;
-                }
-                KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                    let val = textarea.lines().join("\n");
-                    st.draft.comments = opt_string(&val);
-                    st.modal = None;
-                }
-                _ => {
-                    textarea_input_with_clipboard(textarea, key, &mut app.clipboard);
-                }
-            },
-            CompanyModal::MeetupEditor {
-                index,
-                field,
-                date,
-                date_cursor,
-                group,
-                group_cursor,
-                comments,
-                is_new,
-            } => match key.code {
-                KeyCode::Esc => {
-                    if *is_new && *index < st.draft.meetups.len() {
-                        st.draft.meetups.remove(*index);
-                        st.clamp_focus();
-                    }
-                    st.modal = None;
-                }
-                KeyCode::Tab => {
-                    *field = match field {
-                        MeetupField::Date => MeetupField::Group,
-                        MeetupField::Group => MeetupField::Comments,
-                        MeetupField::Comments => MeetupField::Date,
-                    };
-                }
-                KeyCode::BackTab => {
-                    *field = match field {
-                        MeetupField::Date => MeetupField::Comments,
-                        MeetupField::Group => MeetupField::Date,
-                        MeetupField::Comments => MeetupField::Group,
-                    };
-                }
-                KeyCode::Down if *field != MeetupField::Comments => {
-                    *field = match field {
-                        MeetupField::Date => MeetupField::Group,
-                        MeetupField::Group => MeetupField::Comments,
-                        MeetupField::Comments => MeetupField::Comments,
-                    };
-                }
-                KeyCode::Up if *field != MeetupField::Comments => {
-                    *field = match field {
-                        MeetupField::Date => MeetupField::Comments,
-                        MeetupField::Group => MeetupField::Date,
-                        MeetupField::Comments => MeetupField::Comments,
-                    };
-                }
-                KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                    let d = date.trim().to_string();
-                    let g = group.trim().to_string();
-                    if d.is_empty() {
-                        app.error_message = Some("Meetup date cannot be empty.".to_string());
-                        return;
-                    }
-                    if g.is_empty() {
-                        app.error_message = Some("Meetup group cannot be empty.".to_string());
-                        return;
-                    }
-                    if let Some(m) = st.draft.meetups.get_mut(*index) {
-                        m.date = d;
-                        m.group = g;
-                        m.comments = opt_string(&comments.lines().join("\n"));
-                    }
-                    st.modal = None;
-                }
-                KeyCode::Enter if *field != MeetupField::Comments => {
-                    let d = date.trim().to_string();
-                    let g = group.trim().to_string();
-                    if d.is_empty() {
-                        app.error_message = Some("Meetup date cannot be empty.".to_string());
-                        return;
-                    }
-                    if g.is_empty() {
-                        app.error_message = Some("Meetup group cannot be empty.".to_string());
-                        return;
-                    }
-                    if let Some(m) = st.draft.meetups.get_mut(*index) {
-                        m.date = d;
-                        m.group = g;
-                        m.comments = opt_string(&comments.lines().join("\n"));
-                    }
-                    st.modal = None;
-                }
-                _ => match field {
-                    MeetupField::Date => handle_text_edit_key(date, date_cursor, key),
-                    MeetupField::Group => handle_text_edit_key(group, group_cursor, key),
-                    MeetupField::Comments => {
-                        textarea_input_with_clipboard(comments, key, &mut app.clipboard);
-                    }
-                },
-            },
-            CompanyModal::ConfirmDeleteMeetup { index } => match key.code {
-                KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
-                    let idx = *index;
-                    if idx < st.draft.meetups.len() {
-                        st.draft.meetups.remove(idx);
-                    }
-                    st.modal = None;
+fn handle_company_multiline_modal_key(
+    st: &mut CompanyDetailState,
+    mut modal: CompanyModal,
+    key: KeyEvent,
+    clipboard: &mut String,
+) -> Option<CompanyModal> {
+    if let CompanyModal::MultiLineText { textarea, .. } = &mut modal {
+        match key.code {
+            KeyCode::Esc => return None,
+            KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                let val = textarea.lines().join("\n");
+                st.draft.comments = opt_string(&val);
+                return None;
+            }
+            _ => textarea_input_with_clipboard(textarea, key, clipboard),
+        }
+    }
+    Some(modal)
+}
+
+fn cycle_meetup_field(field: MeetupField, forward: bool) -> MeetupField {
+    match (field, forward) {
+        (MeetupField::Date, true) | (MeetupField::Comments, false) => MeetupField::Group,
+        (MeetupField::Group, true) | (MeetupField::Date, false) => MeetupField::Comments,
+        (MeetupField::Comments, true) | (MeetupField::Group, false) => MeetupField::Date,
+    }
+}
+
+fn save_meetup_fields(
+    st: &mut CompanyDetailState,
+    index: usize,
+    date: &str,
+    group: &str,
+    comments: &TextArea<'static>,
+) -> Result<(), String> {
+    let d = date.trim().to_string();
+    let g = group.trim().to_string();
+    if d.is_empty() {
+        return Err("Meetup date cannot be empty.".to_string());
+    }
+    if g.is_empty() {
+        return Err("Meetup group cannot be empty.".to_string());
+    }
+    if let Some(m) = st.draft.meetups.get_mut(index) {
+        m.date = d;
+        m.group = g;
+        m.comments = opt_string(&comments.lines().join("\n"));
+    }
+    Ok(())
+}
+
+fn handle_company_meetup_modal_key(
+    st: &mut CompanyDetailState,
+    mut modal: CompanyModal,
+    key: KeyEvent,
+    clipboard: &mut String,
+    error_message: &mut Option<String>,
+) -> Option<CompanyModal> {
+    if let CompanyModal::MeetupEditor {
+        index,
+        field,
+        date,
+        date_cursor,
+        group,
+        group_cursor,
+        comments,
+        is_new,
+    } = &mut modal
+    {
+        match key.code {
+            KeyCode::Esc => {
+                if *is_new && *index < st.draft.meetups.len() {
+                    st.draft.meetups.remove(*index);
                     st.clamp_focus();
                 }
-                KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
-                    st.modal = None;
+                return None;
+            }
+            KeyCode::Tab => *field = cycle_meetup_field(*field, true),
+            KeyCode::BackTab => *field = cycle_meetup_field(*field, false),
+            KeyCode::Down if *field != MeetupField::Comments => {
+                *field = cycle_meetup_field(*field, true);
+            }
+            KeyCode::Up if *field != MeetupField::Comments => {
+                *field = cycle_meetup_field(*field, false);
+            }
+            KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                if let Err(msg) = save_meetup_fields(st, *index, date, group, comments) {
+                    *error_message = Some(msg);
+                    return Some(modal);
                 }
-                _ => {}
-            },
-            CompanyModal::ConfirmClose { selected } => match key.code {
-                KeyCode::Up | KeyCode::Char('k') => {
-                    *selected = selected.saturating_sub(1);
+                return None;
+            }
+            KeyCode::Enter if *field != MeetupField::Comments => {
+                if let Err(msg) = save_meetup_fields(st, *index, date, group, comments) {
+                    *error_message = Some(msg);
+                    return Some(modal);
                 }
-                KeyCode::Down | KeyCode::Char('j') => {
-                    if *selected < 2 {
-                        *selected += 1;
-                    }
-                }
-                KeyCode::Char('s') | KeyCode::Char('S') => {
-                    st.modal = None;
-                    action = Action::SaveAndClose;
-                }
-                KeyCode::Esc => {
-                    st.modal = None;
-                }
-                KeyCode::Char('f') | KeyCode::Char('F') => {
-                    let rt = st.return_to.clone();
-                    st.modal = None;
-                    action = Action::DiscardAndClose(rt);
-                }
-                KeyCode::Enter => match *selected {
-                    0 => {
-                        st.modal = None;
-                        action = Action::SaveAndClose;
-                    }
-                    1 => {
-                        st.modal = None;
-                    }
-                    _ => {
-                        let rt = st.return_to.clone();
-                        st.modal = None;
-                        action = Action::DiscardAndClose(rt);
-                    }
-                },
-                _ => {}
+                return None;
+            }
+            _ => match field {
+                MeetupField::Date => handle_text_edit_key(date, date_cursor, key),
+                MeetupField::Group => handle_text_edit_key(group, group_cursor, key),
+                MeetupField::Comments => textarea_input_with_clipboard(comments, key, clipboard),
             },
         }
     }
+    Some(modal)
+}
+
+fn handle_company_confirm_delete_key(
+    st: &mut CompanyDetailState,
+    modal: CompanyModal,
+    key: KeyEvent,
+) -> Option<CompanyModal> {
+    if let CompanyModal::ConfirmDeleteMeetup { index } = modal {
+        match key.code {
+            KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
+                if index < st.draft.meetups.len() {
+                    st.draft.meetups.remove(index);
+                }
+                st.clamp_focus();
+                return None;
+            }
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => return None,
+            _ => {}
+        }
+    }
+    Some(modal)
+}
+
+fn handle_company_confirm_close_key(
+    st: &mut CompanyDetailState,
+    mut modal: CompanyModal,
+    key: KeyEvent,
+) -> (Option<CompanyModal>, CompanyModalAction) {
+    if let CompanyModal::ConfirmClose { selected } = &mut modal {
+        let choice = match key.code {
+            KeyCode::Up | KeyCode::Char('k') => {
+                *selected = selected.saturating_sub(1);
+                return (Some(modal), CompanyModalAction::None);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if *selected < 2 {
+                    *selected += 1;
+                }
+                return (Some(modal), CompanyModalAction::None);
+            }
+            KeyCode::Char('s') | KeyCode::Char('S') => 0,
+            KeyCode::Esc => 1,
+            KeyCode::Char('f') | KeyCode::Char('F') => 2,
+            KeyCode::Enter => *selected,
+            _ => return (Some(modal), CompanyModalAction::None),
+        };
+        let action = match choice {
+            0 => CompanyModalAction::SaveAndClose,
+            1 => CompanyModalAction::None,
+            _ => CompanyModalAction::DiscardAndClose(st.return_to.clone()),
+        };
+        return (None, action);
+    }
+    (Some(modal), CompanyModalAction::None)
+}
+
+fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
+    let (Screen::CompanyDetail(st) | Screen::NewCompany(st)) = &mut app.screen else {
+        return;
+    };
+    let Some(modal) = st.modal.take() else {
+        return;
+    };
+    let (next_modal, action) = match modal {
+        CompanyModal::Text { .. } => (
+            handle_company_text_modal_key(st, modal, key, &mut app.error_message),
+            CompanyModalAction::None,
+        ),
+        CompanyModal::MultiLineText { .. } => (
+            handle_company_multiline_modal_key(st, modal, key, &mut app.clipboard),
+            CompanyModalAction::None,
+        ),
+        CompanyModal::MeetupEditor { .. } => (
+            handle_company_meetup_modal_key(
+                st,
+                modal,
+                key,
+                &mut app.clipboard,
+                &mut app.error_message,
+            ),
+            CompanyModalAction::None,
+        ),
+        CompanyModal::ConfirmDeleteMeetup { .. } => (
+            handle_company_confirm_delete_key(st, modal, key),
+            CompanyModalAction::None,
+        ),
+        CompanyModal::ConfirmClose { .. } => handle_company_confirm_close_key(st, modal, key),
+    };
+    st.modal = next_modal;
 
     match action {
-        Action::None => {}
-        Action::SaveAndClose => save_company_screen(app),
-        Action::DiscardAndClose(rt) => leave_company_detail(app, rt, None),
+        CompanyModalAction::None => {}
+        CompanyModalAction::SaveAndClose => save_company_screen(app),
+        CompanyModalAction::DiscardAndClose(rt) => leave_company_detail(app, rt, None),
     }
 }
 
