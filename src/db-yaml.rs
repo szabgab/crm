@@ -117,6 +117,9 @@ fn read_yaml_dir<T: serde::de::DeserializeOwned>(
 ) -> anyhow::Result<Vec<(String, T)>> {
     let mut items = vec![];
     let dir_path = Path::new(base_path).join(subdir);
+    if !dir_path.exists() {
+        return Ok(items);
+    }
     let re = regex::Regex::new(filename_pattern)?;
     for entry in fs::read_dir(dir_path)? {
         let entry = entry?;
@@ -162,9 +165,6 @@ pub fn read_people(path: &str) -> anyhow::Result<Vec<Person>> {
 }
 
 pub fn read_companies(path: &str) -> Vec<Company> {
-    if !Path::new(path).join("companies").exists() {
-        return Vec::new();
-    }
     read_yaml_dir::<Company>(path, "companies", COMPANY_FILENAME_PATTERN)
         .unwrap_or_else(|err| panic!("{err}"))
         .into_iter()
