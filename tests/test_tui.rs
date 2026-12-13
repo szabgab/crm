@@ -6818,3 +6818,170 @@ fn test_mutation_fixes_google_list() {
         assert_eq!(st.scroll_offset, end_offset);
     }
 }
+
+#[test]
+fn test_copy_cut_paste_and_bracketed_paste_across_edit_boxes() {
+    use crossterm::event::Event as CEvent;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    let dir = make_temp_cm_dir("copy_cut_paste");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 13).unwrap();
+    let mut app = App::with_config(
+        dir.to_string_lossy().to_string(),
+        vec![],
+        None,
+        today,
+        TuiConfig::default(),
+    )
+    .with_locations(test_locations())
+    .with_people_config(test_people_config());
+
+    let ctrl = |c: char| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
+    let alt = |c: char| KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT);
+
+    // 1. NewPerson "Edit name" modal: Ctrl+V on empty clipboard does NOT insert 'v',
+    //    Ctrl+C copies, Ctrl+X cuts, Ctrl+V / Ctrl+Y paste, Alt/other Ctrl keys ignored.
+    app.handle_key_event(ctrl('a')); // NewPerson
+    app.handle_key_event(key(KeyCode::Enter)); // Edit name modal
+    app.handle_key_event(ctrl('v')); // empty clipboard -> no 'v' inserted
+    app.handle_key_event(ctrl('z')); // other Ctrl key -> ignored
+    app.handle_key_event(alt('v')); // Alt key -> ignored
+    type_str(&mut app, "Alice");
+    app.handle_key_event(ctrl('c'));
+    assert_eq!(app.clipboard, "Alice");
+    app.handle_key_event(ctrl('x'));
+    assert_eq!(app.clipboard, "Alice");
+    app.handle_key_event(ctrl('v'));
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    app.handle_key_event(ctrl('y'));
+    app.handle_key_event(key(KeyCode::Enter)); // save Name -> "Alice Alice"
+    if let Screen::NewPerson(ref st) = app.screen {
+        assert_eq!(st.draft.name, "Alice Alice");
+    } else {
+        panic!("expected NewPerson");
+    }
+
+    // 2. Bracketed paste via run_event_loop on NewPerson EditModal::Text (normalizes newlines)
+    let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    app.handle_key_event(key(KeyCode::Enter)); // Edit name modal again
+    let mut loop_events = vec![
+        Some(CEvent::FocusGained),
+        Some(CEvent::Paste("Jane\r\nDoe".to_string())),
+        Some(CEvent::Key(key(KeyCode::Enter))),
+        Some(CEvent::Key(key(KeyCode::Esc))),
+        Some(CEvent::Key(key(KeyCode::Char('f')))),
+        Some(CEvent::Key(key(KeyCode::Char('q')))),
+    ]
+    .into_iter();
+    crm::tui::run_event_loop(&mut terminal, &mut app, |_| {
+        Ok(loop_events.next().unwrap_or(None))
+    })
+    .unwrap();
+    assert!(app.should_quit);
+    app.should_quit = false;
+
+    // 3. PersonDetail: MultiLineText Ctrl+V & ItemEditor Date/Text copy/cut/paste + handle_paste_event
+    app.handle_key_event(ctrl('a')); // NewPerson
+                                     // Move to Comment (MultiLineText)
+    app.handle_key_event(key(KeyCode::Home));
+    app.handle_key_event(key(KeyCode::Enter)); // Edit name
+    app.handle_key_event(ctrl('x')); // clear if any
+    app.clipboard = "Hello\nWorld".to_string();
+    app.handle_key_event(ctrl('v')); // single-line normalizes \n -> space
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::NewPerson(ref st) = app.screen {
+        assert_eq!(st.draft.name, "Hello World");
+    }
+    // Open MultiLineText (Comment)
+    app.handle_key_event(key(KeyCode::End));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(ctrl('v')); // TextArea Ctrl+V pastes from app.clipboard
+    app.handle_key_event(ctrl('s'));
+    if let Screen::NewPerson(ref st) = app.screen {
+        assert_eq!(st.draft.comment.as_deref(), Some("Hello\nWorld"));
+    }
+    // Open ItemEditor via Ctrl+A
+    app.handle_key_event(ctrl('a')); // ItemEditor on Date field
+    app.handle_key_event(ctrl('c')); // copy Date
+    app.handle_key_event(ctrl('x')); // cut Date
+    app.handle_key_event(ctrl('v')); // paste Date back
+    app.handle_key_event(key(KeyCode::Tab)); // How
+    app.handle_key_event(key(KeyCode::Tab)); // Text (TextArea)
+    app.handle_key_event(ctrl('v')); // paste Date into TextArea
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f'))); // discard ItemEditor
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f'))); // discard NewPerson -> TodoList
+
+    // 4. Company edit boxes: CompanyModal::Text & CompanyModal::MeetupEditor
+    app.handle_key_event(ctrl('g'));
+    app.handle_key_event(key(KeyCode::Char('c'))); // CompaniesList
+    app.handle_key_event(ctrl('a')); // NewCompany
+    app.handle_key_event(key(KeyCode::Enter)); // CompanyModal::Text (Name)
+    type_str(&mut app, "Acme");
+    app.handle_key_event(ctrl('c'));
+    app.handle_key_event(ctrl('x'));
+    app.handle_key_event(ctrl('v'));
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::NewCompany(ref st) = app.screen {
+        assert_eq!(st.draft.name, "Acme");
+    }
+    app.handle_key_event(ctrl('a')); // MeetupEditor (Date)
+    app.handle_key_event(ctrl('x')); // cut default date
+    app.handle_key_event(ctrl('v')); // paste date back
+    app.handle_key_event(key(KeyCode::Tab)); // Group
+    app.handle_key_event(ctrl('v')); // paste into Group
+    app.handle_key_event(key(KeyCode::Tab)); // Comments (TextArea)
+    app.handle_key_event(ctrl('v')); // paste into Comments
+    app.handle_key_event(key(KeyCode::Esc)); // close MeetupEditor
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::Char('f'))); // discard NewCompany -> CompaniesList
+
+    // 5. Event edit boxes: EventEditModal::Text (single-line Title & multiline Notes)
+    app.handle_key_event(ctrl('g'));
+    app.handle_key_event(key(KeyCode::Char('e'))); // EventsList
+    app.handle_key_event(ctrl('a')); // NewEvent
+    app.handle_key_event(key(KeyCode::Enter)); // Title modal (single-line)
+    type_str(&mut app, "Conf");
+    app.handle_key_event(ctrl('c'));
+    app.handle_key_event(ctrl('x'));
+    app.handle_key_event(ctrl('v'));
+    app.handle_key_event(key(KeyCode::Enter));
+    if let Screen::NewEvent(ref st) = app.screen {
+        assert_eq!(st.draft.title, "Conf");
+    }
+    // Navigate to Notes (multiline EventEditModal::Text)
+    for _ in 0..6 {
+        app.handle_key_event(key(KeyCode::Down));
+    }
+    app.handle_key_event(key(KeyCode::Enter));
+    app.clipboard = "Line1\nLine2".to_string();
+    app.handle_key_event(ctrl('v'));
+    app.handle_key_event(ctrl('s'));
+    if let Screen::NewEvent(ref st) = app.screen {
+        assert_eq!(st.draft.notes.as_deref(), Some("Line1\nLine2"));
+    }
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::Char('f'))); // discard NewEvent -> EventsList
+
+    // 6. Config edit boxes: PageSizeInput & ListItemInput
+    app.handle_key_event(ctrl('g'));
+    app.handle_key_event(key(KeyCode::Char('s'))); // Config
+    app.handle_key_event(key(KeyCode::Enter)); // PageSizeInput
+    app.handle_key_event(ctrl('c'));
+    app.handle_key_event(ctrl('x'));
+    app.handle_key_event(ctrl('v'));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Down)); // Countries
+    app.handle_key_event(key(KeyCode::Enter)); // ListEditor
+    app.handle_key_event(ctrl('a')); // ListItemInput
+    type_str(&mut app, "France");
+    app.handle_key_event(ctrl('x'));
+    app.handle_key_event(ctrl('v'));
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Esc)); // close ListEditor
+    app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
+    app.handle_key_event(key(KeyCode::Char('f'))); // discard Config
+    let _ = fs::remove_dir_all(&dir);
+}

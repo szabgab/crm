@@ -9,7 +9,8 @@ use ratatui::Frame;
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::tui::{
-    centered_rect, insert_cursor_marker, textarea_input_with_clipboard, App, EditModal, Screen,
+    apply_text_edit_key_with_clipboard, centered_rect, insert_cursor_marker, paste_text_at_cursor,
+    textarea_input_with_clipboard, App, EditModal, Screen,
 };
 use crate::tui_person::wrap_text_lines;
 use crate::{
@@ -195,6 +196,59 @@ pub fn is_textarea_active(screen: &Screen) -> bool {
                 })
         ),
         _ => false,
+    }
+}
+
+pub fn is_text_edit_active(screen: &Screen) -> bool {
+    match screen {
+        Screen::CompanyDetail(st) | Screen::NewCompany(st) => matches!(
+            st.modal,
+            Some(CompanyModal::Text { .. })
+                | Some(CompanyModal::MultiLineText { .. })
+                | Some(CompanyModal::MeetupEditor {
+                    field: MeetupField::Date | MeetupField::Group | MeetupField::Comments,
+                    ..
+                })
+        ),
+        _ => false,
+    }
+}
+
+pub fn handle_company_paste(screen: &mut Screen, text: &str) {
+    let (Screen::CompanyDetail(st) | Screen::NewCompany(st)) = screen else {
+        return;
+    };
+    match &mut st.modal {
+        Some(CompanyModal::Text { value, cursor, .. }) => {
+            paste_text_at_cursor(value, cursor, text, false);
+        }
+        Some(CompanyModal::MultiLineText { textarea, .. }) => {
+            textarea.insert_str(text);
+        }
+        Some(CompanyModal::MeetupEditor {
+            field: MeetupField::Date,
+            date,
+            date_cursor,
+            ..
+        }) => {
+            paste_text_at_cursor(date, date_cursor, text, false);
+        }
+        Some(CompanyModal::MeetupEditor {
+            field: MeetupField::Group,
+            group,
+            group_cursor,
+            ..
+        }) => {
+            paste_text_at_cursor(group, group_cursor, text, false);
+        }
+        Some(CompanyModal::MeetupEditor {
+            field: MeetupField::Comments,
+            comments,
+            ..
+        }) => {
+            comments.insert_str(text);
+        }
+        _ => {}
     }
 }
 
@@ -573,42 +627,6 @@ fn open_company_edit_modal(app: &mut App, item: CompanyDetailItem) {
     st.modal = Some(modal);
 }
 
-fn handle_text_edit_key(value: &mut String, cursor: &mut usize, key: KeyEvent) {
-    match key.code {
-        KeyCode::Left => *cursor = cursor.saturating_sub(1),
-        KeyCode::Right => {
-            let len = value.chars().count();
-            if *cursor < len {
-                *cursor += 1;
-            }
-        }
-        KeyCode::Home => *cursor = 0,
-        KeyCode::End => *cursor = value.chars().count(),
-        KeyCode::Backspace => {
-            if *cursor > 0 {
-                let mut chars: Vec<char> = value.chars().collect();
-                chars.remove(*cursor - 1);
-                *value = chars.into_iter().collect();
-                *cursor -= 1;
-            }
-        }
-        KeyCode::Delete => {
-            let mut chars: Vec<char> = value.chars().collect();
-            if *cursor < chars.len() {
-                chars.remove(*cursor);
-                *value = chars.into_iter().collect();
-            }
-        }
-        KeyCode::Char(c) => {
-            let mut chars: Vec<char> = value.chars().collect();
-            chars.insert(*cursor, c);
-            *value = chars.into_iter().collect();
-            *cursor += 1;
-        }
-        _ => {}
-    }
-}
-
 enum CompanyModalAction {
     None,
     SaveAndClose,
@@ -657,6 +675,7 @@ fn handle_company_text_modal_key(
     st: &mut CompanyDetailState,
     mut modal: CompanyModal,
     key: KeyEvent,
+    clipboard: &mut String,
     error_message: &mut Option<String>,
 ) -> Option<CompanyModal> {
     if let CompanyModal::Text {
@@ -675,7 +694,7 @@ fn handle_company_text_modal_key(
                 }
                 return None;
             }
-            _ => handle_text_edit_key(value, cursor, key),
+            _ => apply_text_edit_key_with_clipboard(value, cursor, key, clipboard, false),
         }
     }
     Some(modal)
@@ -781,8 +800,12 @@ fn handle_company_meetup_modal_key(
                 return None;
             }
             _ => match field {
-                MeetupField::Date => handle_text_edit_key(date, date_cursor, key),
-                MeetupField::Group => handle_text_edit_key(group, group_cursor, key),
+                MeetupField::Date => {
+                    apply_text_edit_key_with_clipboard(date, date_cursor, key, clipboard, false)
+                }
+                MeetupField::Group => {
+                    apply_text_edit_key_with_clipboard(group, group_cursor, key, clipboard, false)
+                }
                 MeetupField::Comments => textarea_input_with_clipboard(comments, key, clipboard),
             },
         }
@@ -853,7 +876,13 @@ fn handle_company_modal_key(app: &mut App, key: KeyEvent) {
     };
     let (next_modal, action) = match modal {
         CompanyModal::Text { .. } => (
-            handle_company_text_modal_key(st, modal, key, &mut app.error_message),
+            handle_company_text_modal_key(
+                st,
+                modal,
+                key,
+                &mut app.clipboard,
+                &mut app.error_message,
+            ),
             CompanyModalAction::None,
         ),
         CompanyModal::MultiLineText { .. } => (

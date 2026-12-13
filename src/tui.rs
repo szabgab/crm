@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use chrono::{Local, NaiveDate};
-use crossterm::event::{self, Event as CEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, DisableBracketedPaste, EnableBracketedPaste, Event as CEvent, KeyCode, KeyEvent,
+    KeyEventKind, KeyModifiers,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -769,13 +772,92 @@ impl App {
         }
     }
 
+    pub(crate) fn is_text_edit_active(&self) -> bool {
+        if self.is_textarea_active() {
+            return true;
+        }
+        if self.show_help
+            || self.error_message.is_some()
+            || self.postpone_modal.is_some()
+            || self.delete_person_modal.is_some()
+            || self.view_jump_modal.is_some()
+        {
+            return false;
+        }
+        match &self.screen {
+            Screen::PersonDetail(st) | Screen::NewPerson(st) => matches!(
+                st.edit_modal,
+                Some(EditModal::Text { .. })
+                    | Some(EditModal::ItemEditor {
+                        field: ItemField::Date,
+                        ..
+                    })
+            ),
+            Screen::CompanyDetail(_) | Screen::NewCompany(_) => {
+                crate::tui_company::is_text_edit_active(&self.screen)
+            }
+            Screen::EventDetail(_) | Screen::NewEvent(_) => {
+                crate::tui_events::is_text_edit_active(&self.screen)
+            }
+            Screen::Config(_) => crate::tui_config::is_text_edit_active(&self.screen),
+            _ => false,
+        }
+    }
+
+    pub(crate) fn handle_paste_event(&mut self, text: &str) {
+        if self.show_help
+            || self.error_message.is_some()
+            || self.postpone_modal.is_some()
+            || self.delete_person_modal.is_some()
+            || self.view_jump_modal.is_some()
+        {
+            return;
+        }
+        match &mut self.screen {
+            Screen::PersonDetail(st) | Screen::NewPerson(st) => match &mut st.edit_modal {
+                Some(EditModal::Text { value, cursor, .. }) => {
+                    paste_text_at_cursor(value, cursor, text, false);
+                }
+                Some(EditModal::MultiLineText { textarea, .. }) => {
+                    textarea.insert_str(text);
+                }
+                Some(EditModal::ItemEditor {
+                    field: ItemField::Date,
+                    date,
+                    date_cursor,
+                    ..
+                }) => {
+                    paste_text_at_cursor(date, date_cursor, text, false);
+                }
+                Some(EditModal::ItemEditor {
+                    field: ItemField::Text,
+                    text_area,
+                    ..
+                }) => {
+                    text_area.insert_str(text);
+                }
+                _ => {}
+            },
+            Screen::CompanyDetail(_) | Screen::NewCompany(_) => {
+                crate::tui_company::handle_company_paste(&mut self.screen, text);
+            }
+            Screen::EventDetail(_) | Screen::NewEvent(_) => {
+                crate::tui_events::handle_event_paste(&mut self.screen, text);
+            }
+            Screen::Config(_) => {
+                crate::tui_config::handle_config_paste(&mut self.screen, text);
+            }
+            _ => {}
+        }
+    }
+
     pub fn handle_key_event(&mut self, key: KeyEvent) {
         if key.kind != KeyEventKind::Press {
             return;
         }
         if key.code == KeyCode::Char('c')
             && key.modifiers.contains(KeyModifiers::CONTROL)
-            && !self.is_textarea_active()
+            && !self.is_text_edit_active()
         {
             return;
         }
@@ -881,7 +963,7 @@ impl App {
             return ModalAction::None;
         };
         match modal {
-            EditModal::Text { .. } => handle_text_modal_key(st, key),
+            EditModal::Text { .. } => handle_text_modal_key(st, key, &mut self.clipboard),
             EditModal::MultiLineText { .. } => {
                 handle_multiline_modal_key(st, key, &mut self.clipboard)
             }
@@ -1527,7 +1609,11 @@ enum ModalAction {
     ValidationError(String),
 }
 
-fn handle_text_modal_key(st: &mut DetailState, key: KeyEvent) -> ModalAction {
+fn handle_text_modal_key(
+    st: &mut DetailState,
+    key: KeyEvent,
+    clipboard: &mut String,
+) -> ModalAction {
     let Some(EditModal::Text {
         target,
         value,
@@ -1568,17 +1654,10 @@ fn handle_text_modal_key(st: &mut DetailState, key: KeyEvent) -> ModalAction {
                 ModalAction::Commit
             }
         }
-        KeyCode::Left
-        | KeyCode::Right
-        | KeyCode::Home
-        | KeyCode::End
-        | KeyCode::Backspace
-        | KeyCode::Delete
-        | KeyCode::Char(_) => {
-            apply_text_edit_key(value, cursor, key.code);
+        _ => {
+            apply_text_edit_key_with_clipboard(value, cursor, key, clipboard, false);
             ModalAction::None
         }
-        _ => ModalAction::None,
     }
 }
 
@@ -1845,7 +1924,9 @@ fn handle_item_editor_modal_key(
             ItemField::Status => handle_item_status_key(item_status, key.code),
             ItemField::How => handle_item_how_key(how, channels, key.code),
             ItemField::Text => textarea_input_with_clipboard(text_area, key, clipboard),
-            ItemField::Date => apply_text_edit_key(date, date_cursor, key.code),
+            ItemField::Date => {
+                apply_text_edit_key_with_clipboard(date, date_cursor, key, clipboard, false)
+            }
         },
     }
     ModalAction::None
@@ -2498,6 +2579,59 @@ pub(crate) fn remove_char_at(s: &mut String, char_idx: usize) {
     }
 }
 
+pub(crate) fn paste_text_at_cursor(
+    value: &mut String,
+    cursor: &mut usize,
+    text: &str,
+    allow_newlines: bool,
+) {
+    let normalized: String = if allow_newlines {
+        text.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        text.replace("\r\n", " ").replace(['\r', '\n'], " ")
+    };
+    if normalized.is_empty() {
+        return;
+    }
+    let byte_idx = value
+        .char_indices()
+        .nth(*cursor)
+        .map(|(i, _)| i)
+        .unwrap_or(value.len());
+    value.insert_str(byte_idx, &normalized);
+    *cursor += normalized.chars().count();
+}
+
+pub(crate) fn apply_text_edit_key_with_clipboard(
+    value: &mut String,
+    cursor: &mut usize,
+    key: KeyEvent,
+    clipboard: &mut String,
+    allow_newlines: bool,
+) {
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        match key.code {
+            KeyCode::Char('c') | KeyCode::Char('C') => {
+                *clipboard = value.clone();
+            }
+            KeyCode::Char('x') | KeyCode::Char('X') => {
+                *clipboard = value.clone();
+                value.clear();
+                *cursor = 0;
+            }
+            KeyCode::Char('v') | KeyCode::Char('V') | KeyCode::Char('y') | KeyCode::Char('Y') => {
+                paste_text_at_cursor(value, cursor, clipboard, allow_newlines);
+            }
+            _ => {}
+        }
+        return;
+    }
+    if key.modifiers.contains(KeyModifiers::ALT) {
+        return;
+    }
+    apply_text_edit_key(value, cursor, key.code);
+}
+
 fn apply_text_edit_key(value: &mut String, cursor: &mut usize, code: KeyCode) {
     match code {
         KeyCode::Left => {
@@ -2859,6 +2993,14 @@ pub(crate) fn textarea_input_with_clipboard(
     if !clipboard.is_empty() && ta.yank_text() != *clipboard {
         ta.set_yank_text(clipboard.clone());
     }
+    if key.modifiers.contains(KeyModifiers::CONTROL)
+        && matches!(key.code, KeyCode::Char('v') | KeyCode::Char('V'))
+    {
+        if !clipboard.is_empty() {
+            ta.insert_str(clipboard.as_str());
+        }
+        return;
+    }
     ta.input(key);
     let yanked = ta.yank_text();
     if yanked != *clipboard {
@@ -2988,13 +3130,17 @@ pub fn run_tui(
         || {
             enable_raw_mode()?;
             let mut stdout = io::stdout();
-            execute!(stdout, EnterAlternateScreen)?;
+            execute!(stdout, EnterAlternateScreen, EnableBracketedPaste)?;
             let backend = CrosstermBackend::new(stdout);
             Ok(Terminal::new(backend)?)
         },
         |terminal| {
             disable_raw_mode()?;
-            execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+            execute!(
+                terminal.backend_mut(),
+                LeaveAlternateScreen,
+                DisableBracketedPaste
+            )?;
             terminal.show_cursor()?;
             Ok(())
         },
@@ -3020,8 +3166,12 @@ where
 {
     while !app.should_quit {
         terminal.draw(|frame| app.draw(frame))?;
-        if let Some(CEvent::Key(key)) = next_event(Duration::from_millis(200))? {
-            app.handle_key_event(key);
+        if let Some(ev) = next_event(Duration::from_millis(200))? {
+            match ev {
+                CEvent::Key(key) => app.handle_key_event(key),
+                CEvent::Paste(text) => app.handle_paste_event(&text),
+                _ => {}
+            }
         }
     }
     Ok(())
@@ -3446,11 +3596,11 @@ mod tests {
 
         // Modal key helper guards for Text, MultiLineText, ItemEditor (when modal is None)
         st.edit_modal = None;
+        let mut clip = String::new();
         assert!(matches!(
-            handle_text_modal_key(&mut st, noop),
+            handle_text_modal_key(&mut st, noop, &mut clip),
             ModalAction::None
         ));
-        let mut clip = String::new();
         assert!(matches!(
             handle_multiline_modal_key(&mut st, noop, &mut clip),
             ModalAction::None
@@ -3554,5 +3704,175 @@ mod tests {
         );
         assert!(tui_err.is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_paste_event_and_text_edit_active_edge_guards() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 13).unwrap();
+        let mut app = App::with_config(
+            "/tmp/nonexistent".to_string(),
+            vec![],
+            None,
+            today,
+            TuiConfig::default(),
+        );
+
+        // TodoList: not active, paste is ignored
+        assert!(!app.is_text_edit_active());
+        assert!(!crate::tui_company::is_text_edit_active(&app.screen));
+        assert!(!crate::tui_events::is_text_edit_active(&app.screen));
+        app.handle_paste_event("ignored");
+
+        // Overlay guards (show_help / error_message)
+        app.show_help = true;
+        assert!(!app.is_text_edit_active());
+        app.handle_paste_event("ignored");
+        app.show_help = false;
+
+        // Non-text modal on NewPerson (SingleEnum)
+        let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);
+        st.edit_modal = Some(EditModal::SingleEnum {
+            label: "Country",
+            target: SingleEnumTarget::Country,
+            filter: String::new(),
+            selected: 0,
+            allow_none: false,
+            snapshot: st.draft.clone(),
+            had_validation_error: false,
+        });
+        app.screen = Screen::NewPerson(Box::new(st));
+        assert!(!app.is_text_edit_active());
+        app.handle_paste_event("ignored");
+
+        // MultiLineText & ItemEditor Text/Date paste
+        if let Screen::NewPerson(ref mut st) = app.screen {
+            st.edit_modal = Some(EditModal::MultiLineText {
+                target: TextTarget::Comment,
+                textarea: Box::new(TextArea::default()),
+                initial_text: String::new(),
+                snapshot: st.draft.clone(),
+                filename_snapshot: String::new(),
+            });
+        }
+        assert!(app.is_text_edit_active());
+        app.handle_paste_event("multi");
+        if let Screen::NewPerson(ref mut st) = app.screen {
+            st.edit_modal = Some(EditModal::ItemEditor {
+                kind: ItemKind::Todo,
+                index: 0,
+                is_new: true,
+                field: ItemField::Date,
+                item_status: ItemKind::Todo,
+                date: String::new(),
+                date_cursor: 0,
+                how: None,
+                text_area: Box::new(TextArea::default()),
+                initial_item_status: ItemKind::Todo,
+                initial_date: String::new(),
+                initial_how: None,
+                initial_text: String::new(),
+                snapshot: st.draft.clone(),
+                had_validation_error: false,
+            });
+        }
+        app.handle_paste_event("2026.12.13");
+        if let Screen::NewPerson(ref mut st) = app.screen {
+            if let Some(EditModal::ItemEditor { ref mut field, .. }) = st.edit_modal {
+                *field = ItemField::Text;
+            }
+        }
+        app.handle_paste_event("task body");
+
+        // Company paste across variants and guards
+        crate::tui_company::handle_company_paste(&mut app.screen, "wrong screen");
+        let mut cst =
+            crate::tui_company::CompanyDetailState::for_new(std::path::Path::new(&app.cm_path));
+        cst.modal = Some(crate::tui_company::CompanyModal::Text {
+            label: "Name",
+            target: crate::tui_company::CompanyTextTarget::Name,
+            value: String::new(),
+            cursor: 0,
+        });
+        app.screen = Screen::NewCompany(Box::new(cst));
+        assert!(app.is_text_edit_active());
+        app.handle_paste_event("Acme");
+        if let Screen::NewCompany(ref mut cst) = app.screen {
+            let mut ta = TextArea::default();
+            ta.insert_str("");
+            cst.modal = Some(crate::tui_company::CompanyModal::MultiLineText {
+                label: "Comments",
+                textarea: Box::new(ta),
+            });
+        }
+        app.handle_paste_event("note");
+        if let Screen::NewCompany(ref mut cst) = app.screen {
+            cst.modal = Some(crate::tui_company::CompanyModal::MeetupEditor {
+                index: 0,
+                field: crate::tui_company::MeetupField::Date,
+                date: String::new(),
+                date_cursor: 0,
+                group: String::new(),
+                group_cursor: 0,
+                comments: Box::new(TextArea::default()),
+                is_new: true,
+            });
+        }
+        app.handle_paste_event("2026.12.13");
+        if let Screen::NewCompany(ref mut cst) = app.screen {
+            if let Some(crate::tui_company::CompanyModal::MeetupEditor { ref mut field, .. }) =
+                cst.modal
+            {
+                *field = crate::tui_company::MeetupField::Group;
+            }
+        }
+        app.handle_paste_event("Rust");
+        if let Screen::NewCompany(ref mut cst) = app.screen {
+            if let Some(crate::tui_company::CompanyModal::MeetupEditor { ref mut field, .. }) =
+                cst.modal
+            {
+                *field = crate::tui_company::MeetupField::Comments;
+            }
+        }
+        app.handle_paste_event("Talk");
+        if let Screen::NewCompany(ref mut cst) = app.screen {
+            cst.modal = None;
+        }
+        app.handle_paste_event("ignored");
+
+        // Event paste across variants and guards
+        crate::tui_events::handle_event_paste(&mut app.screen, "wrong screen");
+        let mut est = crate::tui_events::EventDetailState::for_new(&app.cm_path);
+        est.edit_modal = Some(crate::tui_events::EventEditModal::Text {
+            label: "Title",
+            target: crate::tui_events::EventTextTarget::Title,
+            buffer: String::new(),
+            cursor: 0,
+            multiline: false,
+            snapshot: est.draft.clone(),
+            filename_snapshot: String::new(),
+        });
+        app.screen = Screen::NewEvent(Box::new(est));
+        assert!(app.is_text_edit_active());
+        app.handle_paste_event("Conf");
+        if let Screen::NewEvent(ref mut est) = app.screen {
+            est.edit_modal = None;
+        }
+        app.handle_paste_event("ignored");
+
+        // Config paste across variants and guards
+        crate::tui_config::handle_config_paste(&mut app.screen, "wrong screen");
+        let mut cfg =
+            crate::tui_config::ConfigState::new(crate::Config::default(), ListScreen::Todo);
+        cfg.modal = Some(crate::tui_config::ConfigModal::PageSizeInput {
+            value: String::new(),
+            cursor: 0,
+        });
+        app.screen = Screen::Config(Box::new(cfg));
+        assert!(app.is_text_edit_active());
+        app.handle_paste_event("25");
+        if let Screen::Config(ref mut cfg) = app.screen {
+            cfg.modal = None;
+        }
+        app.handle_paste_event("ignored");
     }
 }

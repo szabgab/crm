@@ -151,11 +151,18 @@ The full-screen view is divided into navigable sections:
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:
 - **Text Fields** (`name`, `birthday`, `title`, `home`, `linkedin`, `github`, `gitlab`, `crates`, `facebook`, `todo.text`, `event.text`, `todo.date`, `event.date`):
   - Inline text input cursor supporting character insertion, `Backspace`, `Delete`, `Left`/`Right`, `Home`/`End`.
+  - Clipboard & paste support:
+    - `Ctrl+C`: Copy the entire field value to the app-level clipboard.
+    - `Ctrl+X`: Cut the entire field value to the app-level clipboard and clear the field.
+    - `Ctrl+V` / `Ctrl+Y`: Paste from the app-level clipboard at the cursor (newlines normalized to spaces).
+    - Terminal bracketed paste (`Event::Paste`): Insert pasted OS clipboard text at the cursor (newlines normalized to spaces).
+    - Other `Ctrl+...` and `Alt+...` combinations are ignored so they do not insert stray characters.
 - **Company Field** (`company`):
   - Filterable company picker / free-text modal listing `<None / Clear>` (when filter is empty), loaded companies from `<cm>/companies/*.yaml` (storing the company's `<slug>.yaml` filename while displaying `Company::name`), and a `Use free text` option so arbitrary company names can still be entered.
   - Pressing `Ctrl+A` inside the company picker opens `NewCompanyView` (`spec/tui-company.md`) to add a new company, and returns to the originating `PersonDetailView` / `NewPersonView` company picker (with the new company highlighted) once saved or canceled.
 - **Multi-Line Comment Field** (`comment`):
-  - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified). Text copied (`Ctrl+C`) or cut (`Ctrl+X`) in any `TextArea` is stored in an app-level clipboard so it can be pasted (`Ctrl+Y`) into another `TextArea`.
+  - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified).
+  - Text copied (`Ctrl+C`) or cut (`Ctrl+X`) in any `TextArea` is stored in the shared app-level clipboard so it can be pasted (`Ctrl+V` or `Ctrl+Y`) into any `TextArea` or single-line text input, and terminal bracketed paste (`Event::Paste`) inserts text at the cursor.
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
   - Filterable popup picker listing all valid configured entries (`[people].statuses` for `status`, `[locations]` for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`).
   - Typing filters options; `Up`/`Down`/`PageUp`/`PageDown` selects; `Enter` confirms selection and exits Edit Mode.

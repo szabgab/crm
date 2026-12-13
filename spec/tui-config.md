@@ -61,6 +61,7 @@
 - Editing Actions:
   - `Ctrl+A`: Open a text input modal to add a new value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted.
   - `Enter` / `e`: Open a text input modal to rename the selected value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted. Records the rename so saving `ConfigView` updates all `Person` records referencing the old value.
+  - Text input modals (`page_size` and list item add/rename) support `Ctrl+C` (copy), `Ctrl+X` (cut), `Ctrl+V` / `Ctrl+Y` (paste via shared app-level clipboard), and terminal bracketed paste (`Event::Paste`).
   - `d`: Delete the selected value.
     - Checks all loaded `Person` records in `App::people` for references to that value in the corresponding field (`country`, `state`, `city`, `languages`, or `technologies`).
     - If any `Person` uses the value, deletion is **blocked** and an error popup explains how many people reference it.

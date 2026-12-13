@@ -14,9 +14,9 @@ use crate::events::{
     validate_event_filename, validate_organized_event, EventTasksConfig, OrganizedEvent,
 };
 use crate::tui::{
-    centered_rect, insert_char_at, remove_char_at, search_matches, table_normalize,
-    table_page_down, table_page_up, table_select_first, table_select_last, table_select_next,
-    table_select_prev, App, Screen,
+    apply_text_edit_key_with_clipboard, centered_rect, insert_char_at, paste_text_at_cursor,
+    search_matches, table_normalize, table_page_down, table_page_up, table_select_first,
+    table_select_last, table_select_next, table_select_prev, App, Screen,
 };
 use crate::Person;
 
@@ -204,6 +204,30 @@ pub fn is_input_active(screen: &Screen) -> bool {
     match screen {
         Screen::EventDetail(st) | Screen::NewEvent(st) => st.edit_modal.is_some(),
         _ => false,
+    }
+}
+
+pub fn is_text_edit_active(screen: &Screen) -> bool {
+    match screen {
+        Screen::EventDetail(st) | Screen::NewEvent(st) => {
+            matches!(st.edit_modal, Some(EventEditModal::Text { .. }))
+        }
+        _ => false,
+    }
+}
+
+pub fn handle_event_paste(screen: &mut Screen, text: &str) {
+    let (Screen::EventDetail(st) | Screen::NewEvent(st)) = screen else {
+        return;
+    };
+    if let Some(EventEditModal::Text {
+        buffer,
+        cursor,
+        multiline,
+        ..
+    }) = &mut st.edit_modal
+    {
+        paste_text_at_cursor(buffer, cursor, text, *multiline);
     }
 }
 
@@ -554,6 +578,7 @@ fn handle_event_modal_key(app: &mut App, key: KeyEvent) {
 
 fn dispatch_event_modal_key(app: &mut App, key: KeyEvent) -> EventModalAction {
     let step = app.tui_config.effective_page_size();
+    let clipboard = &mut app.clipboard;
     let (Screen::EventDetail(st) | Screen::NewEvent(st)) = &mut app.screen else {
         return EventModalAction::None;
     };
@@ -577,6 +602,7 @@ fn dispatch_event_modal_key(app: &mut App, key: KeyEvent) -> EventModalAction {
             snapshot,
             filename_snapshot,
             key,
+            clipboard,
         ),
         EventEditModal::Speakers {
             options,
@@ -593,6 +619,7 @@ fn dispatch_event_modal_key(app: &mut App, key: KeyEvent) -> EventModalAction {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_event_text_modal_key(
     target: EventTextTarget,
     buffer: &mut String,
@@ -601,6 +628,7 @@ fn handle_event_text_modal_key(
     snapshot: &OrganizedEvent,
     filename_snapshot: &str,
     key: KeyEvent,
+    clipboard: &mut String,
 ) -> EventModalAction {
     match key.code {
         KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -629,43 +657,10 @@ fn handle_event_text_modal_key(
                 EventModalAction::Revert(snapshot.clone(), Some(filename_snapshot.to_string()))
             }
         }
-        KeyCode::Left => {
-            *cursor = cursor.saturating_sub(1);
+        _ => {
+            apply_text_edit_key_with_clipboard(buffer, cursor, key, clipboard, multiline);
             EventModalAction::None
         }
-        KeyCode::Right => {
-            if *cursor < buffer.chars().count() {
-                *cursor += 1;
-            }
-            EventModalAction::None
-        }
-        KeyCode::Home => {
-            *cursor = 0;
-            EventModalAction::None
-        }
-        KeyCode::End => {
-            *cursor = buffer.chars().count();
-            EventModalAction::None
-        }
-        KeyCode::Backspace => {
-            if *cursor > 0 {
-                *cursor -= 1;
-                remove_char_at(buffer, *cursor);
-            }
-            EventModalAction::None
-        }
-        KeyCode::Delete => {
-            if *cursor < buffer.chars().count() {
-                remove_char_at(buffer, *cursor);
-            }
-            EventModalAction::None
-        }
-        KeyCode::Char(c) => {
-            insert_char_at(buffer, *cursor, c);
-            *cursor += 1;
-            EventModalAction::None
-        }
-        _ => EventModalAction::None,
     }
 }
 

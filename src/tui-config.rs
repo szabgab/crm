@@ -7,7 +7,8 @@ use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragra
 use ratatui::Frame;
 
 use crate::tui::{
-    centered_rect, highlight_matches, insert_cursor_marker, search_matches, App, ListScreen, Screen,
+    apply_text_edit_key_with_clipboard, centered_rect, highlight_matches, insert_cursor_marker,
+    paste_text_at_cursor, search_matches, App, ListScreen, Screen,
 };
 use crate::{
     save_app_config, save_person, validate_person, Config, LocationsConfig, PeopleConfig, Person,
@@ -231,6 +232,30 @@ pub fn is_input_active(screen: &Screen) -> bool {
         }
     }
     false
+}
+
+pub fn is_text_edit_active(screen: &Screen) -> bool {
+    matches!(
+        screen,
+        Screen::Config(st)
+            if matches!(
+                st.modal,
+                Some(ConfigModal::PageSizeInput { .. } | ConfigModal::ListItemInput { .. })
+            )
+    )
+}
+
+pub fn handle_config_paste(screen: &mut Screen, text: &str) {
+    let Screen::Config(st) = screen else {
+        return;
+    };
+    match &mut st.modal {
+        Some(ConfigModal::PageSizeInput { value, cursor })
+        | Some(ConfigModal::ListItemInput { value, cursor, .. }) => {
+            paste_text_at_cursor(value, cursor, text, false);
+        }
+        _ => {}
+    }
 }
 
 pub fn help_entries(
@@ -776,42 +801,6 @@ fn handle_list_editor_key(app: &mut App, key: KeyEvent) {
     }
 }
 
-fn handle_text_edit_key(value: &mut String, cursor: &mut usize, key: KeyEvent) {
-    match key.code {
-        KeyCode::Left => *cursor = cursor.saturating_sub(1),
-        KeyCode::Right => {
-            let len = value.chars().count();
-            if *cursor < len {
-                *cursor += 1;
-            }
-        }
-        KeyCode::Home => *cursor = 0,
-        KeyCode::End => *cursor = value.chars().count(),
-        KeyCode::Backspace => {
-            if *cursor > 0 {
-                let mut chars: Vec<char> = value.chars().collect();
-                chars.remove(*cursor - 1);
-                *value = chars.into_iter().collect();
-                *cursor -= 1;
-            }
-        }
-        KeyCode::Delete => {
-            let mut chars: Vec<char> = value.chars().collect();
-            if *cursor < chars.len() {
-                chars.remove(*cursor);
-                *value = chars.into_iter().collect();
-            }
-        }
-        KeyCode::Char(c) => {
-            let mut chars: Vec<char> = value.chars().collect();
-            chars.insert(*cursor, c);
-            *value = chars.into_iter().collect();
-            *cursor += 1;
-        }
-        _ => {}
-    }
-}
-
 fn handle_config_modal_key(app: &mut App, key: KeyEvent) {
     enum Action {
         None,
@@ -821,6 +810,7 @@ fn handle_config_modal_key(app: &mut App, key: KeyEvent) {
 
     let mut action = Action::None;
     {
+        let clipboard = &mut app.clipboard;
         let Screen::Config(st) = &mut app.screen else {
             return;
         };
@@ -846,7 +836,7 @@ fn handle_config_modal_key(app: &mut App, key: KeyEvent) {
                         }
                     }
                 }
-                _ => handle_text_edit_key(value, cursor, key),
+                _ => apply_text_edit_key_with_clipboard(value, cursor, key, clipboard, false),
             },
             ConfigModal::ListItemInput {
                 field,
@@ -898,7 +888,7 @@ fn handle_config_modal_key(app: &mut App, key: KeyEvent) {
                     }
                     st.modal = None;
                 }
-                _ => handle_text_edit_key(value, cursor, key),
+                _ => apply_text_edit_key_with_clipboard(value, cursor, key, clipboard, false),
             },
             ConfigModal::ConfirmClose { selected } => match key.code {
                 KeyCode::Up | KeyCode::Char('k') => {

@@ -140,6 +140,10 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
      - `Enter` inserts newline
      - `Ctrl+S` saves & closes
      - `Esc` opens Unsaved confirmation popup
+   - All text edit modals (`Title`, `Filename`, `Date`, `URL`, `Permalink`, `Notes`) support:
+     - `Ctrl+C` (copy), `Ctrl+X` (cut), `Ctrl+V` / `Ctrl+Y` (paste via shared app-level clipboard)
+     - Terminal bracketed paste (`Event::Paste`)
+     - Newlines are preserved in `Notes` and normalized to spaces in single-line fields.
 3. **Task Checklist Section**:
    - Lists each task from `<cm>/events.toml` in configured order:
      - Completed (`task` in `done_tasks`): `[x] <task>` (styled green/dim).
