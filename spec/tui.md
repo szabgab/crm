@@ -104,7 +104,7 @@ The full-screen view is divided into navigable sections:
      - `name` (required)
      - `birthday` (`YYYY-MM-DD` or `MM-DD`)
      - `title`
-     - `company` (when mapped to a company file that has a non-empty `url`, displays `<name> (<url>)`)
+     - `company` (when mapped to a company file, prefixes the value with `🏢 `, and if the company has a non-empty `url`, displays `🏢 <name> (<url>)`)
      - `status` (required, from `[people].statuses`)
      - `city` (from `[locations].cities`)
      - `state` (from `[locations].states`)

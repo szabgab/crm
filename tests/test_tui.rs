@@ -3863,7 +3863,14 @@ fn assert_company_picker_selects_acme(app: &mut App) {
     };
     assert_eq!(st.draft.company.as_deref(), Some("acme-corp.yaml"));
     let detail_rendered = render_to_string(app);
-    assert!(detail_rendered.contains("Company       : Acme Corp (https://acme.example.com)"));
+    let company_line = detail_rendered
+        .lines()
+        .find(|l| l.contains("Company       :"))
+        .expect("Company line in PersonDetail");
+    assert!(
+        company_line.contains("🏢")
+            && company_line.contains("Acme Corp (https://acme.example.com)")
+    );
     assert!(!detail_rendered.contains("Company       : acme-corp.yaml"));
 
     app.handle_key_event(ctrl_key('s'));

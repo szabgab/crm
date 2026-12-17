@@ -1047,9 +1047,9 @@ fn format_detail_item(st: &DetailState, item: DetailItem, companies: &[Company])
                 .as_deref()
                 .map(|c| match find_company(c, companies) {
                     Some(company) if !company.url.trim().is_empty() => {
-                        format!("{} ({})", company.name, company.url.trim())
+                        format!("🏢 {} ({})", company.name, company.url.trim())
                     }
-                    Some(company) => company.name.clone(),
+                    Some(company) => format!("🏢 {}", company.name),
                     None => c.to_string(),
                 })
                 .unwrap_or_default();
@@ -1296,6 +1296,7 @@ mod tests {
         };
         if let Screen::PersonDetail(ref st) = app.screen {
             let line = format_detail_item(st, DetailItem::Company, &[blank_url_co]);
+            assert_eq!(line, "Company       : 🏢 Acme");
             assert!(!line.contains("()"), "line: {line}");
         }
     }
