@@ -69,13 +69,14 @@ Under the directory `<cm>` passed on the command line, the application expects t
 
 1. `<cm>/people/` — Contains YAML files describing individual contacts (`Person`). If `<cm>/people/` does not exist, `read_people` returns an empty `Vec`.
 2. `<cm>/companies/` — Contains YAML files describing organizations (`Company`). If `<cm>/companies/` does not exist, `read_companies` returns an empty `Vec`.
+3. `<cm>/items/` — Contains YAML files describing standalone items (`Item`). If `<cm>/items/` does not exist, `read_items` returns an empty `Vec`.
 
 ### File Filtering & Validation Rules
-For both `people/` and `companies/` directories:
+For `people/`, `companies/`, and `items/` directories:
 - Non-file entries (such as subdirectories) are ignored.
 - Files ending with `skeleton.yaml` or `.swp` are ignored.
-- All other files **must** have the `.yaml` extension; otherwise, the program returns an error (`read_people`) or panics (`read_companies`).
-- File names **must** match the regular expression `^[a-z-]+\.yaml$` for `people/` (only lowercase ASCII letters and hyphens before `.yaml`) and `^[a-z0-9-]+\.yaml$` for `companies/` (lowercase ASCII letters, digits, and hyphens before `.yaml`). Any non-matching file name causes an error (`read_people`) or panic (`read_companies`).
+- All other files **must** have the `.yaml` extension; otherwise, the program returns an error (`read_people`, `read_items`) or panics (`read_companies`).
+- File names **must** match the regular expression `^[a-z-]+\.yaml$` for `people/` (only lowercase ASCII letters and hyphens before `.yaml`) and `^[a-z0-9-]+\.yaml$` for `companies/` and `items/` (lowercase ASCII letters, digits, and hyphens before `.yaml`). Any non-matching file name causes an error (`read_people`, `read_items`) or panic (`read_companies`).
 - All YAML structures use `#[serde(deny_unknown_fields)]`, meaning any unrecognized key in a YAML file will cause deserialization to fail.
 
 ---
@@ -141,6 +142,18 @@ Represents an organization or company in the CRM.
 - `date` (`String`, required): Date of the meetup (sorted lexicographically when displayed).
 - `group` (`String`, required): Name of the meetup group.
 - `comments` (`String`, optional, default `None`): Free-form notes or comments about the meetup.
+
+---
+
+### 3. Item (`<cm>/items/*.yaml`)
+
+Represents a standalone action item not tied to a specific person.
+
+- `filename` (`String`, optional, skipped when serializing): Overwritten at runtime with the full path to the YAML file. New items are auto-named `YYYY-MM-DD-<slug-of-text>.yaml` (with `-2`, `-3`, ... on collision).
+- `date` (`String`, required): Due date in `YYYY.MM.DD` format (`%Y.%m.%d`).
+- `how` (`String`, required): Planned communication channel (validated against `[people].channels`).
+- `text` (`String`, required): Description of the item (non-empty).
+- `status` (`ItemStatus`, required): Status of the item (`todo`, `done`, or `skipped`).
 
 ---
 

@@ -11,7 +11,10 @@ use crate::tui::{
     todo_date_style_from_flags, App, DeletePersonState, DetailState, PostponeState, Screen,
     TodoRow,
 };
-use crate::{company_display_name, format_birthday_task, is_company_mapped, next_birthday_info};
+use crate::tui_item::StandaloneItemModal;
+use crate::{
+    company_display_name, format_birthday_task, is_company_mapped, next_birthday_info, ItemStatus,
+};
 
 pub fn due_todos(app: &App) -> Vec<TodoRow> {
     let end_date_str = app.todo_days.map(|days| {
@@ -60,6 +63,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 todo_rows.push(TodoRow {
                     person_idx,
                     todo_idx: None,
+                    item_idx: None,
                     date: bday_date.clone(),
                     person_name: person.name.clone(),
                     company: company_str.to_string(),
@@ -79,6 +83,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 people_rows.push(TodoRow {
                     person_idx,
                     todo_idx: None,
+                    item_idx: None,
                     date: String::new(),
                     person_name: person.name.clone(),
                     company: person
@@ -114,6 +119,7 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
             todo_rows.push(TodoRow {
                 person_idx,
                 todo_idx: Some(todo_idx),
+                item_idx: None,
                 date: todo.date.clone(),
                 person_name: person.name.clone(),
                 company: company_str.to_string(),
@@ -126,6 +132,35 @@ pub fn due_todos(app: &App) -> Vec<TodoRow> {
                 is_birthday: false,
             });
         }
+    }
+    for (item_idx, item) in app.items.iter().enumerate() {
+        if item.status != ItemStatus::Todo {
+            continue;
+        }
+        if let Some(ref end_str) = end_date_str {
+            if item.date > *end_str {
+                continue;
+            }
+        }
+        if !query.is_empty() && !search_matches(&item.text, query) {
+            continue;
+        }
+        let (is_overdue, is_future) = todo_date_status(&item.date, app.today);
+        todo_rows.push(TodoRow {
+            person_idx: 0,
+            todo_idx: None,
+            item_idx: Some(item_idx),
+            date: item.date.clone(),
+            person_name: "-".to_string(),
+            company: "-".to_string(),
+            company_mapped: false,
+            country: "-".to_string(),
+            how: item.how.clone(),
+            text: item.text.clone(),
+            is_overdue,
+            is_future,
+            is_birthday: false,
+        });
     }
     todo_rows.sort_by(|a, b| {
         a.date
@@ -205,7 +240,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ("m / Tab", "Switch to Meetups listing".to_string()),
             ("Ctrl+G", "Open view switcher popup".to_string()),
             ("p", "Postpone selected TODO".to_string()),
-            ("Ctrl+A", "Create a new person file in people/".to_string()),
+            ("Ctrl+A", "Create a new item in items/".to_string()),
             (
                 "d",
                 "Delete selected person (with confirmation)".to_string(),
@@ -216,16 +251,15 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
     )
 }
 
-fn open_new_person(app: &mut App) {
+fn open_new_item(app: &mut App) {
     app.status_message = None;
-    let state = DetailState::for_new(&app.cm_path);
-    app.screen = Screen::NewPerson(Box::new(state));
+    app.item_modal = Some(StandaloneItemModal::for_new(app.today));
 }
 
 pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
     app.error_message = None;
     if key.code == KeyCode::Char('a') && key.modifiers.contains(KeyModifiers::CONTROL) {
-        open_new_person(app);
+        open_new_item(app);
         return;
     }
     if app.search_active {
@@ -302,11 +336,13 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
             let rows = due_todos(app);
             if let Some(selected) = app.table_state.selected() {
                 if let Some(row) = rows.get(selected) {
-                    if let Some(person) = app.people.get(row.person_idx) {
-                        app.delete_person_modal = Some(DeletePersonState {
-                            person_idx: row.person_idx,
-                            person_name: person.name.clone(),
-                        });
+                    if row.item_idx.is_none() {
+                        if let Some(person) = app.people.get(row.person_idx) {
+                            app.delete_person_modal = Some(DeletePersonState {
+                                person_idx: row.person_idx,
+                                person_name: person.name.clone(),
+                            });
+                        }
                     }
                 }
             }
@@ -319,6 +355,15 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
                         app.postpone_modal = Some(PostponeState {
                             person_idx: Some(row.person_idx),
                             todo_idx,
+                            item_idx: None,
+                            selected: 0,
+                            custom_days: String::new(),
+                        });
+                    } else if let Some(item_idx) = row.item_idx {
+                        app.postpone_modal = Some(PostponeState {
+                            person_idx: None,
+                            todo_idx: 0,
+                            item_idx: Some(item_idx),
                             selected: 0,
                             custom_days: String::new(),
                         });
@@ -344,10 +389,18 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
             let rows = due_todos(app);
             if let Some(selected) = app.table_state.selected() {
                 if let Some(row) = rows.get(selected) {
-                    let person = app.people[row.person_idx].clone();
-                    let state = DetailState::for_existing(row.person_idx, person, row.todo_idx);
-                    app.status_message = None;
-                    app.screen = Screen::PersonDetail(Box::new(state));
+                    if let Some(item_idx) = row.item_idx {
+                        if let Some(item) = app.items.get(item_idx) {
+                            app.status_message = None;
+                            app.item_modal =
+                                Some(StandaloneItemModal::for_existing(item_idx, item));
+                        }
+                    } else {
+                        let person = app.people[row.person_idx].clone();
+                        let state = DetailState::for_existing(row.person_idx, person, row.todo_idx);
+                        app.status_message = None;
+                        app.screen = Screen::PersonDetail(Box::new(state));
+                    }
                 }
             }
         }

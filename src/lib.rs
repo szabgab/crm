@@ -10,7 +10,10 @@ pub mod events;
 pub mod google;
 pub mod tui;
 
-pub use db_yaml::{read_companies, read_people, save_company, save_person, serialize_person_yaml};
+pub use db_yaml::{
+    read_companies, read_items, read_people, save_company, save_item, save_person,
+    serialize_person_yaml,
+};
 pub use google::{read_google_contacts, GoogleContact};
 #[path = "tui-companies.rs"]
 pub mod tui_companies;
@@ -22,6 +25,8 @@ pub mod tui_config;
 pub mod tui_events;
 #[path = "tui-google.rs"]
 pub mod tui_google;
+#[path = "tui-item.rs"]
+pub mod tui_item;
 #[path = "tui-meetups.rs"]
 pub mod tui_meetups;
 #[path = "tui-people.rs"]
@@ -132,6 +137,43 @@ pub struct Todo {
     pub date: String,
     pub how: String,
     pub text: String,
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ItemStatus {
+    Todo,
+    Done,
+    Skipped,
+}
+
+impl ItemStatus {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Todo => "todo",
+            Self::Done => "done",
+            Self::Skipped => "skipped",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Todo => "TODO",
+            Self::Done => "DONE",
+            Self::Skipped => "SKIPPED",
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Item {
+    #[serde(default = "get_empty_string", skip_serializing)]
+    pub filename: String,
+    pub date: String,
+    pub how: String,
+    pub text: String,
+    pub status: ItemStatus,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
@@ -251,6 +293,78 @@ pub fn validate_person_filename(filename: &str) -> anyhow::Result<()> {
 
 pub fn validate_company_filename(filename: &str) -> anyhow::Result<()> {
     validate_filename(filename, COMPANY_FILENAME_PATTERN, r"^[a-z0-9-]+\.yaml$")
+}
+
+pub fn validate_item_filename(filename: &str) -> anyhow::Result<()> {
+    validate_filename(filename, COMPANY_FILENAME_PATTERN, r"^[a-z0-9-]+\.yaml$")
+}
+
+pub fn slugify_item_filename(date: &str, text: &str) -> String {
+    let ascii_text = deunicode::deunicode(text);
+    let mut slug = String::new();
+    let mut last_was_dash = true;
+    for ch in ascii_text.chars() {
+        let lower = ch.to_ascii_lowercase();
+        if lower.is_ascii_lowercase() || lower.is_ascii_digit() {
+            slug.push(lower);
+            last_was_dash = false;
+        } else if !last_was_dash {
+            slug.push('-');
+            last_was_dash = true;
+        }
+        if slug.len() >= 50 {
+            break;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    let slug_part = if slug.is_empty() { "item" } else { &slug };
+    let date_prefix = date.trim().replace('.', "-");
+    if date_prefix.is_empty() {
+        format!("{slug_part}.yaml")
+    } else {
+        format!("{date_prefix}-{slug_part}.yaml")
+    }
+}
+
+pub fn next_available_item_filename(cm_path: &Path, date: &str, text: &str) -> String {
+    let base = slugify_item_filename(date, text);
+    let items_dir = cm_path.join("items");
+    let candidate = items_dir.join(&base);
+    if !candidate.exists() {
+        return candidate.to_string_lossy().to_string();
+    }
+    let stem = base.strip_suffix(".yaml").unwrap_or(&base);
+    let mut suffix = 2usize;
+    loop {
+        let numbered = items_dir.join(format!("{stem}-{suffix}.yaml"));
+        if !numbered.exists() {
+            return numbered.to_string_lossy().to_string();
+        }
+        suffix += 1;
+    }
+}
+
+pub fn validate_item(item: &Item, people_config: &PeopleConfig) -> anyhow::Result<()> {
+    NaiveDate::parse_from_str(&item.date, "%Y.%m.%d").map_err(|err| {
+        anyhow::anyhow!(
+            "Invalid item date '{}' in '{}' (expected YYYY.MM.DD): {err}",
+            item.date,
+            item.filename
+        )
+    })?;
+    validate_in_list(
+        &item.how,
+        &people_config.channels,
+        "channel",
+        "[people].channels",
+        &item.filename,
+    )?;
+    if item.text.trim().is_empty() {
+        anyhow::bail!("Item text cannot be empty in '{}'", item.filename);
+    }
+    Ok(())
 }
 
 pub fn collect_free_text_company_warnings(people: &[Person], companies: &[Company]) -> Vec<String> {

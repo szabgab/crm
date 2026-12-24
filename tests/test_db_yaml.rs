@@ -397,3 +397,102 @@ fn test_read_companies_and_people_missing_dir_returns_empty() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_items_read_save_slugify_and_validate() {
+    let dir = std::env::temp_dir().join(format!("crm_test_items_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Missing items/ dir returns empty
+    assert!(crm::read_items(&dir.to_string_lossy()).unwrap().is_empty());
+
+    assert_eq!(
+        crm::slugify_item_filename("2026.12.24", "Call Alice about Rust!"),
+        "2026-12-24-call-alice-about-rust.yaml"
+    );
+    assert_eq!(
+        crm::slugify_item_filename("2026.12.24", "!!!"),
+        "2026-12-24-item.yaml"
+    );
+    assert_eq!(crm::slugify_item_filename("", "hello"), "hello.yaml");
+    let long_slug = crm::slugify_item_filename(
+        "2026.12.24",
+        "this is a very long text description that exceeds fifty characters easily",
+    );
+    assert!(long_slug.starts_with("2026-12-24-"));
+    assert!(long_slug.len() <= "2026-12-24-".len() + 50 + ".yaml".len());
+
+    let people_cfg = PeopleConfig {
+        channels: vec!["email".to_string(), "phone".to_string()],
+        ..Default::default()
+    };
+
+    let item1_path = crm::next_available_item_filename(&dir, "2026.12.24", "Follow up");
+    assert!(item1_path.ends_with("2026-12-24-follow-up.yaml"));
+    let item1 = crm::Item {
+        filename: item1_path.clone(),
+        date: "2026.12.24".to_string(),
+        how: "email".to_string(),
+        text: "Follow up".to_string(),
+        status: crm::ItemStatus::Todo,
+    };
+    crm::save_item(&item1, &people_cfg).unwrap();
+
+    // Collision appends -2 and -3
+    let item2_path = crm::next_available_item_filename(&dir, "2026.12.24", "Follow up");
+    assert!(item2_path.ends_with("2026-12-24-follow-up-2.yaml"));
+    let item2 = crm::Item {
+        filename: item2_path.clone(),
+        date: "2026.12.25".to_string(),
+        how: "phone".to_string(),
+        text: "Done task".to_string(),
+        status: crm::ItemStatus::Done,
+    };
+    crm::save_item(&item2, &people_cfg).unwrap();
+
+    let item2_dup_path = crm::next_available_item_filename(&dir, "2026.12.24", "Follow up");
+    assert!(item2_dup_path.ends_with("2026-12-24-follow-up-3.yaml"));
+
+    let item3_path = crm::next_available_item_filename(&dir, "2026.12.26", "Skipped task");
+    let item3 = crm::Item {
+        filename: item3_path,
+        date: "2026.12.26".to_string(),
+        how: "email".to_string(),
+        text: "Skipped task".to_string(),
+        status: crm::ItemStatus::Skipped,
+    };
+    crm::save_item(&item3, &people_cfg).unwrap();
+
+    let loaded = crm::read_items(&dir.to_string_lossy()).unwrap();
+    assert_eq!(loaded.len(), 3);
+    assert_eq!(crm::ItemStatus::Todo.as_str(), "todo");
+    assert_eq!(crm::ItemStatus::Done.as_str(), "done");
+    assert_eq!(crm::ItemStatus::Skipped.as_str(), "skipped");
+    assert_eq!(crm::ItemStatus::Done.label(), "DONE");
+    assert_eq!(crm::ItemStatus::Skipped.label(), "SKIPPED");
+
+    // Validation error branches
+    assert!(crm::validate_item_filename("skeleton.yaml").is_err());
+    assert!(crm::validate_item_filename("Bad_Name.yaml").is_err());
+
+    let bad_date = crm::Item {
+        date: "bad".to_string(),
+        ..item1.clone()
+    };
+    assert!(crm::validate_item(&bad_date, &people_cfg).is_err());
+
+    let bad_channel = crm::Item {
+        how: "carrier-pigeon".to_string(),
+        ..item1.clone()
+    };
+    assert!(crm::validate_item(&bad_channel, &people_cfg).is_err());
+
+    let empty_text = crm::Item {
+        text: "   ".to_string(),
+        ..item1
+    };
+    assert!(crm::validate_item(&empty_text, &people_cfg).is_err());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

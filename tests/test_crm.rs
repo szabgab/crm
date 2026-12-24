@@ -1197,3 +1197,85 @@ fn test_cli_nonexistent_or_non_directory_path_errors() {
 
     let _ = std::fs::remove_file(&file_path);
 }
+
+#[test]
+fn test_cli_validate_and_show_todo_with_items() {
+    let dir = std::env::temp_dir().join(format!("crm_cli_items_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("people")).unwrap();
+    std::fs::create_dir_all(dir.join("items")).unwrap();
+    std::fs::write(
+        dir.join("config.toml"),
+        "[people]\nchannels = [\"email\", \"phone\"]\n",
+    )
+    .unwrap();
+
+    let cfg = crm::read_app_config(&dir.to_string_lossy()).unwrap();
+    let item_todo = crm::Item {
+        filename: dir
+            .join("items/2020-01-01-todo-item.yaml")
+            .to_string_lossy()
+            .to_string(),
+        date: "2020.01.01".to_string(),
+        how: "email".to_string(),
+        text: "Standalone todo item".to_string(),
+        status: crm::ItemStatus::Todo,
+    };
+    let item_done = crm::Item {
+        filename: dir
+            .join("items/2020-01-01-done-item.yaml")
+            .to_string_lossy()
+            .to_string(),
+        date: "2020.01.01".to_string(),
+        how: "phone".to_string(),
+        text: "Standalone done item".to_string(),
+        status: crm::ItemStatus::Done,
+    };
+    crm::save_item(&item_todo, &cfg.people).unwrap();
+    crm::save_item(&item_done, &cfg.people).unwrap();
+
+    crm::cli::run_with_tui(
+        crm::cli::Cli {
+            path: dir.to_string_lossy().to_string(),
+            todo: None,
+            meetups: false,
+            validate: true,
+            warn: false,
+        },
+        |_, _, _, _, _, _, _, _| Ok(()),
+    )
+    .expect("--validate with valid items should succeed");
+
+    crm::cli::show_todo_with_items(
+        crm::cli::Cli {
+            path: dir.to_string_lossy().to_string(),
+            todo: Some(1),
+            meetups: false,
+            validate: false,
+            warn: false,
+        },
+        vec![],
+        &[item_todo, item_done],
+    );
+
+    // Invalid item channel causes run_with_tui to fail validation
+    std::fs::write(
+        dir.join("items/2020-01-02-bad.yaml"),
+        "date: 2020.01.02\nhow: invalid\ntext: Bad item\nstatus: todo\n",
+    )
+    .unwrap();
+    let err = crm::cli::run_with_tui(
+        crm::cli::Cli {
+            path: dir.to_string_lossy().to_string(),
+            todo: None,
+            meetups: false,
+            validate: true,
+            warn: false,
+        },
+        |_, _, _, _, _, _, _, _| Ok(()),
+    )
+    .expect_err("invalid item channel should fail validation");
+    assert!(err.to_string().contains("Invalid channel"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

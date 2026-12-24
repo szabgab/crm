@@ -2,10 +2,11 @@ use clap::Parser;
 
 use crate::{
     collect_free_text_company_warnings, events, format_birthday_task, next_birthday_info,
-    read_app_config, read_companies, read_google_contacts, read_people, tui,
-    validate_person_channels, validate_person_dates_and_order, validate_person_languages,
-    validate_person_locations, validate_person_relationships, validate_person_statuses,
-    validate_person_technologies, Company, Meetup, Person,
+    read_app_config, read_companies, read_google_contacts, read_items, read_people, tui,
+    validate_item, validate_person_channels, validate_person_dates_and_order,
+    validate_person_languages, validate_person_locations, validate_person_relationships,
+    validate_person_statuses, validate_person_technologies, Company, Item, ItemStatus, Meetup,
+    Person,
 };
 
 #[derive(Parser)]
@@ -82,6 +83,10 @@ where
     for event in &organized_events {
         events::validate_organized_event(event, &people, &event_tasks_config)?;
     }
+    let items = read_items(cm_path)?;
+    for item in &items {
+        validate_item(item, &config.people)?;
+    }
 
     for person in &people {
         validate_person_locations(person, &config.locations)?;
@@ -118,7 +123,7 @@ where
     }
 
     show_meetups(&args, companies);
-    show_todo(args, people);
+    show_todo_with_items(args, people, &items);
 
     Ok(())
 }
@@ -141,6 +146,10 @@ pub fn show_meetups(args: &Cli, companies: Vec<Company>) {
 }
 
 pub fn show_todo(args: Cli, people: Vec<Person>) {
+    show_todo_with_items(args, people, &[]);
+}
+
+pub fn show_todo_with_items(args: Cli, people: Vec<Person>, items: &[Item]) {
     if let Some(todo_days) = args.todo {
         let now = chrono::Local::now();
         // add 1 day to include today
@@ -163,6 +172,11 @@ pub fn show_todo(args: Cli, people: Vec<Person>) {
                         format_birthday_task(turning_age),
                     ));
                 }
+            }
+        }
+        for item in items {
+            if item.status == ItemStatus::Todo {
+                todos.push((item.date.clone(), "-".to_string(), item.text.clone()));
             }
         }
         todos.sort_by(|a, b| a.0.cmp(&b.0));

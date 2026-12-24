@@ -9,7 +9,7 @@ The CLI is implemented with `clap` (`Parser` derive) in `src/cli.rs`. Running `c
 ## 2. Arguments, Flags & Options (`Cli`)
 
 - `<PATH>` (`String`, required positional argument):
-  - Path to the CRM data directory (`<cm>`) holding `config.toml`, `events.toml`, `people/`, `companies/`, `events/`, and optional `google/contacts.csv`.
+  - Path to the CRM data directory (`<cm>`) holding `config.toml`, `events.toml`, `people/`, `companies/`, `events/`, `items/`, and optional `google/contacts.csv`.
   - If `<PATH>` does not exist or is not a directory, the CLI prints a clear error message to `stderr` (`CRM path '<path>' does not exist` or `CRM path '<path>' is not a directory`) and exits with a non-zero status.
 
 - `--todo <N>` (`Option<u8>`, default `None`):
@@ -51,7 +51,7 @@ When `--warn` is passed:
 ### Behavior of `--validate`
 
 When `--validate` is passed:
-1. Loads `<cm>/config.toml`, `<cm>/events.toml`, and `<cm>/google/contacts.csv` (if present), reads all companies, people, and organized events from `<cm>`, and validates all fields, references, and dates.
+1. Loads `<cm>/config.toml`, `<cm>/events.toml`, and `<cm>/google/contacts.csv` (if present), reads all companies, people, organized events, and standalone items from `<cm>`, and validates all fields, references, and dates.
 2. Exits immediately with status `0` (without launching the TUI or printing meetups/TODOs), or exits with a non-zero error/panic if any validation fails.
 
 ### Behavior of `--meetups`
@@ -68,8 +68,9 @@ When `--meetups` is passed:
 
 When `--todo <N>` is passed:
 1. Computes `end_date = Local::now() + Duration::days(N as i64)` (prints `end_date` to stderr via `dbg!`) and formats its date as `YYYY.MM.DD`.
-2. Collects items across all loaded people:
+2. Collects items across all loaded people and standalone items:
    - All `(Todo, person.name)` pairs
+   - All standalone `Item` records from `<cm>/items/` with `status: todo` (displayed with `"-"` as the person name)
    - Each person's next upcoming `birthday` occurrence on or after today (as `"Birthday (turning <age>)"`, or `"Birthday"` when birth year is omitted)
 3. Sorts the items in ascending order by `todo.date` (lexicographical string comparison).
 4. Prints a header:

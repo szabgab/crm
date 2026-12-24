@@ -553,7 +553,8 @@ fn test_tui_create_new_person_file() {
     let mut app = App::with_today(&tmp, people, None, today)
         .with_locations(test_locations())
         .with_people_config(test_people_config());
-    // Press 'a' to open NewPersonView
+    app.screen = Screen::PeopleList;
+    // Press Ctrl+A to open NewPersonView
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 
@@ -611,8 +612,8 @@ fn test_tui_create_new_person_file() {
         app.error_message
     );
     assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
+        matches!(app.screen, Screen::PeopleList),
+        "expected PeopleList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
 
@@ -1733,6 +1734,7 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         st.draft.name = "Alice Smith".to_string();
     }
     app.handle_key_event(key(KeyCode::Esc));
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a'));
     if let Screen::NewPerson(st) = &mut app.screen {
         st.draft.name = "Alice Smith".to_string();
@@ -1772,6 +1774,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     );
 
     // Open NewPerson form and press 'h' for help popup
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Char('h')));
     assert!(app.show_help);
@@ -1798,8 +1801,8 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
+        matches!(app.screen, Screen::PeopleList),
+        "expected PeopleList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
     app.handle_key_event(key(KeyCode::Enter));
@@ -2118,6 +2121,7 @@ fn test_tui_detail_page_and_home_end_navigation() {
 
     // Also test Home / End / PageUp / PageDown on NewPerson
     app.handle_key_event(key(KeyCode::Esc));
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a'));
     let new_total = match &app.screen {
         Screen::NewPerson(st) => st.items().len(),
@@ -2475,6 +2479,7 @@ fn test_tui_new_person_esc_confirm_popup() {
         .with_people_config(test_people_config());
 
     // 1. Open NewPerson -> Esc opens "Unsaved New Person" popup -> "Keep editing" (Down + Enter)
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Esc));
     let popup = render_to_string(&mut app);
@@ -2487,14 +2492,14 @@ fn test_tui_new_person_esc_confirm_popup() {
     app.handle_key_event(key(KeyCode::Enter));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 
-    // 2. "Forget about it" (Down, Down + Enter) discards draft and returns to TodoList
+    // 2. "Forget about it" (Down, Down + Enter) discards draft and returns to PeopleList
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
     assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
+        matches!(app.screen, Screen::PeopleList),
+        "expected PeopleList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
 
@@ -2510,8 +2515,8 @@ fn test_tui_new_person_esc_confirm_popup() {
     app.handle_key_event(key(KeyCode::Enter));
     assert!(app.error_message.is_none());
     assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
+        matches!(app.screen, Screen::PeopleList),
+        "expected PeopleList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
     assert!(tmp.join("people").join("eve-stone.yaml").exists());
@@ -3429,7 +3434,9 @@ fn assert_people_list_navigation_and_new_person(app: &mut App) {
         std::mem::discriminant(&app.screen)
     );
     app.handle_key_event(ctrl_key('a'));
-    assert!(matches!(app.screen, Screen::NewPerson(_)));
+    assert!(app.item_modal.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.item_modal.is_none());
 }
 
 #[test]
@@ -3459,6 +3466,7 @@ fn test_tui_new_person_checks_existing_filename_and_allows_viewing() {
         .with_people_config(test_people_config());
 
     // Open NewPerson form and enter an existing person's name ("Alice Smith" -> alice-smith.yaml)
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a'));
     assert!(matches!(app.screen, Screen::NewPerson(_)));
 
@@ -4387,6 +4395,7 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
         "expected TodoList, err={:?}",
         app.error_message
     );
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a'));
     app.handle_key_event(key(KeyCode::Enter));
     type_str(&mut app, "Alice");
@@ -4399,8 +4408,8 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
     app.handle_key_event(key(KeyCode::Char('f')));
     assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
+        matches!(app.screen, Screen::PeopleList),
+        "expected PeopleList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
 
@@ -4494,8 +4503,8 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Char('f'))); // DiscardNewPerson
     assert!(
-        matches!(app.screen, Screen::TodoList),
-        "expected TodoList, got {:?}",
+        matches!(app.screen, Screen::PeopleList),
+        "expected PeopleList, got {:?}",
         std::mem::discriminant(&app.screen)
     );
 
@@ -5933,6 +5942,7 @@ fn test_tui_coverage_gaps_round_three() {
     app.handle_key_event(key(KeyCode::Char('f'))); // DiscardConfirmedClose
 
     // 2. NewPerson ConfirmExistingPerson: Enter on choice 1 (CancelDelete) & choice 2 (DiscardNewPerson) (tui.rs:1955-1956)
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl_key('a')); // NewPerson
     app.handle_key_event(key(KeyCode::Enter)); // Name modal
     type_str(&mut app, "Alice");
@@ -6849,6 +6859,7 @@ fn test_copy_cut_paste_and_bracketed_paste_across_edit_boxes() {
 
     // 1. NewPerson "Edit name" modal: Ctrl+V on empty clipboard does NOT insert 'v',
     //    Ctrl+C copies, Ctrl+X cuts, Ctrl+V / Ctrl+Y paste, Alt/other Ctrl keys ignored.
+    app.screen = Screen::PeopleList;
     app.handle_key_event(ctrl('a')); // NewPerson
     app.handle_key_event(key(KeyCode::Enter)); // Edit name modal
     app.handle_key_event(ctrl('v')); // empty clipboard -> no 'v' inserted
@@ -6990,5 +7001,156 @@ fn test_copy_cut_paste_and_bracketed_paste_across_edit_boxes() {
     app.handle_key_event(key(KeyCode::Esc)); // close ListEditor
     app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
     app.handle_key_event(key(KeyCode::Char('f'))); // discard Config
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tui_standalone_item_create_and_validation() {
+    let dir = make_temp_cm_dir("standalone-items-create");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+    let mut app =
+        App::with_today(&dir, vec![], None, today).with_people_config(test_people_config());
+
+    // Ctrl+A on TodoList opens the New Item modal
+    app.handle_key_event(ctrl_key('a'));
+    assert!(app.item_modal.is_some());
+    assert!(app.is_textarea_active());
+    assert!(app.is_text_edit_active());
+    let rendered = render_to_string(&mut app);
+    assert!(rendered.contains("New Item"));
+    assert!(rendered.contains("TODO"));
+
+    // Validation: too few visible chars
+    type_str(&mut app, "abc");
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("at least 5 visible characters")));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Paste into Text and cycle Status / Date / How
+    app.handle_paste_event("defgh");
+    app.handle_key_event(key(KeyCode::Tab)); // Text -> Status
+    assert!(!app.is_textarea_active());
+    assert!(!app.is_text_edit_active());
+    app.handle_key_event(key(KeyCode::Down)); // Todo -> Done
+    app.handle_key_event(key(KeyCode::Down)); // Done -> Skipped
+    app.handle_key_event(key(KeyCode::Up)); // Skipped -> Done
+    app.handle_key_event(key(KeyCode::Char('s'))); // Skipped
+    app.handle_key_event(key(KeyCode::Char('d'))); // Done
+    app.handle_key_event(key(KeyCode::Char('t'))); // Todo
+
+    app.handle_key_event(key(KeyCode::Tab)); // Status -> Date
+    assert!(app.is_text_edit_active());
+    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Status
+    app.handle_key_event(key(KeyCode::BackTab)); // Status -> Text
+    app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
+    app.handle_key_event(key(KeyCode::BackTab)); // How -> Date
+    app.handle_paste_event(""); // no-op paste
+
+    // Save without How selected fails
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app
+        .error_message
+        .as_deref()
+        .is_some_and(|m| m.contains("Please select a channel")));
+    app.handle_key_event(key(KeyCode::Esc));
+
+    // Select How channel
+    app.handle_key_event(key(KeyCode::Tab)); // Date -> How
+    app.handle_key_event(key(KeyCode::Down)); // first channel
+    app.handle_key_event(key(KeyCode::Up)); // None
+    app.handle_key_event(key(KeyCode::Char(' '))); // first channel
+    app.handle_key_event(key(KeyCode::Backspace)); // None
+    app.handle_key_event(key(KeyCode::Char('e'))); // "Email"
+
+    // Esc opens confirm close when modified; test navigation & Keep editing
+    app.handle_key_event(key(KeyCode::Esc));
+    let confirm_render = render_to_string(&mut app);
+    assert!(confirm_render.contains("Unsaved Item Changes"));
+    app.handle_key_event(key(KeyCode::Down)); // Keep editing
+    app.handle_key_event(key(KeyCode::Up)); // Save before closing
+    app.handle_key_event(key(KeyCode::Down)); // Keep editing
+    app.handle_key_event(key(KeyCode::Enter)); // Keep editing
+    assert!(app.item_modal.is_some());
+
+    // Esc -> Save via 's'
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('s')));
+    assert!(app.item_modal.is_none());
+    assert_eq!(app.items.len(), 1);
+    assert!(dir.join("items").join("2026-12-24-abcdefgh.yaml").exists());
+
+    // Forget changes ('f') discards a new item
+    app.handle_key_event(ctrl_key('a'));
+    type_str(&mut app, "discard me");
+    app.handle_key_event(key(KeyCode::Esc));
+    app.handle_key_event(key(KeyCode::Char('f')));
+    assert!(app.item_modal.is_none());
+    assert_eq!(app.items.len(), 1);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tui_standalone_item_edit_postpone_and_filter() {
+    let dir = make_temp_cm_dir("standalone-items-edit");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+    let item_path = dir
+        .join("items")
+        .join("2026-12-24-follow-up.yaml")
+        .to_string_lossy()
+        .to_string();
+    let item = crm::Item {
+        filename: item_path.clone(),
+        date: "2026.12.24".to_string(),
+        how: "Email".to_string(),
+        text: "Follow up on proposal".to_string(),
+        status: crm::ItemStatus::Todo,
+    };
+    crm::save_item(&item, &test_people_config()).unwrap();
+
+    let mut app = App::with_today(&dir, vec![], None, today)
+        .with_people_config(test_people_config())
+        .with_items(vec![item]);
+    assert_eq!(app.due_todos().len(), 1);
+
+    // Pressing 'd' on a standalone item does not open delete person modal
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app.delete_person_modal.is_none());
+
+    // Pressing 'p' on a standalone item postpones it
+    app.handle_key_event(key(KeyCode::Char('p')));
+    assert!(app.postpone_modal.is_some());
+    app.handle_key_event(key(KeyCode::Char('a'))); // +1d
+    assert_eq!(app.items[0].date, "2026.12.25");
+
+    // Search filter hides non-matching standalone item
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(&mut app, "nomatch");
+    assert!(app.due_todos().is_empty());
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(app.due_todos().len(), 1);
+
+    // todo_days filter hides future standalone item
+    app.todo_days = Some(0);
+    assert!(app.due_todos().is_empty());
+    app.todo_days = None;
+    assert_eq!(app.due_todos().len(), 1);
+
+    // Enter on standalone item opens Edit Item modal; change status to Done and save via confirm-close Enter
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.item_modal.is_some());
+    let edit_render = render_to_string(&mut app);
+    assert!(edit_render.contains("Edit Item"));
+    app.handle_key_event(key(KeyCode::Tab)); // Text -> Status
+    app.handle_key_event(key(KeyCode::Char('d'))); // Done
+    app.handle_key_event(key(KeyCode::Esc)); // confirm close
+    app.handle_key_event(key(KeyCode::Enter)); // Save before closing
+    assert!(app.item_modal.is_none());
+    assert_eq!(app.items[0].status, crm::ItemStatus::Done);
+    assert!(app.due_todos().is_empty());
+
     let _ = fs::remove_dir_all(&dir);
 }

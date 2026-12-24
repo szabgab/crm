@@ -22,8 +22,8 @@ use ratatui::{Frame, Terminal};
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
-    save_person, slugify_person_filename, Company, Event, GoogleContact, LocationsConfig,
-    PeopleConfig, Person, Todo, TuiConfig,
+    save_item, save_person, slugify_person_filename, Company, Event, GoogleContact, Item,
+    LocationsConfig, PeopleConfig, Person, Todo, TuiConfig,
 };
 
 pub use crate::tui_meetups::MeetupRow;
@@ -32,6 +32,7 @@ pub use crate::tui_meetups::MeetupRow;
 pub struct TodoRow {
     pub person_idx: usize,
     pub todo_idx: Option<usize>,
+    pub item_idx: Option<usize>,
     pub date: String,
     pub person_name: String,
     pub company: String,
@@ -427,6 +428,7 @@ pub(crate) fn table_select_last(state: &mut TableState, len: usize) {
 pub struct PostponeState {
     pub person_idx: Option<usize>,
     pub todo_idx: usize,
+    pub item_idx: Option<usize>,
     pub selected: usize,
     pub custom_days: String,
 }
@@ -549,6 +551,8 @@ pub struct App {
     pub events: Vec<crate::events::OrganizedEvent>,
     pub event_tasks_config: crate::events::EventTasksConfig,
     pub events_table_state: TableState,
+    pub items: Vec<Item>,
+    pub item_modal: Option<crate::tui_item::StandaloneItemModal>,
     pub screen: Screen,
     pub error_message: Option<String>,
     pub status_message: Option<String>,
@@ -624,6 +628,8 @@ impl App {
             events: Vec::new(),
             event_tasks_config: crate::events::EventTasksConfig::default(),
             events_table_state: TableState::default(),
+            items: Vec::new(),
+            item_modal: None,
             screen: Screen::TodoList,
             error_message: None,
             status_message: None,
@@ -651,6 +657,12 @@ impl App {
 
     pub fn with_people_config(mut self, people_config: PeopleConfig) -> Self {
         self.people_config = people_config;
+        self
+    }
+
+    pub fn with_items(mut self, items: Vec<Item>) -> Self {
+        self.items = items;
+        self.normalize_table_selection();
         self
     }
 
@@ -727,6 +739,7 @@ impl App {
         if self.postpone_modal.is_some()
             || self.delete_person_modal.is_some()
             || self.view_jump_modal.is_some()
+            || self.item_modal.is_some()
         {
             return true;
         }
@@ -747,7 +760,7 @@ impl App {
         }
     }
 
-    pub(crate) fn is_textarea_active(&self) -> bool {
+    pub fn is_textarea_active(&self) -> bool {
         if self.show_help
             || self.error_message.is_some()
             || self.postpone_modal.is_some()
@@ -755,6 +768,9 @@ impl App {
             || self.view_jump_modal.is_some()
         {
             return false;
+        }
+        if let Some(modal) = &self.item_modal {
+            return crate::tui_item::is_textarea_active(modal);
         }
         match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => matches!(
@@ -772,7 +788,7 @@ impl App {
         }
     }
 
-    pub(crate) fn is_text_edit_active(&self) -> bool {
+    pub fn is_text_edit_active(&self) -> bool {
         if self.is_textarea_active() {
             return true;
         }
@@ -783,6 +799,9 @@ impl App {
             || self.view_jump_modal.is_some()
         {
             return false;
+        }
+        if let Some(modal) = &self.item_modal {
+            return crate::tui_item::is_text_edit_active(modal);
         }
         match &self.screen {
             Screen::PersonDetail(st) | Screen::NewPerson(st) => matches!(
@@ -804,13 +823,17 @@ impl App {
         }
     }
 
-    pub(crate) fn handle_paste_event(&mut self, text: &str) {
+    pub fn handle_paste_event(&mut self, text: &str) {
         if self.show_help
             || self.error_message.is_some()
             || self.postpone_modal.is_some()
             || self.delete_person_modal.is_some()
             || self.view_jump_modal.is_some()
         {
+            return;
+        }
+        if let Some(modal) = &mut self.item_modal {
+            crate::tui_item::handle_paste(modal, text);
             return;
         }
         match &mut self.screen {
@@ -891,6 +914,10 @@ impl App {
         }
         if self.view_jump_modal.is_some() {
             self.handle_view_jump_key(key);
+            return;
+        }
+        if self.item_modal.is_some() {
+            crate::tui_item::handle_standalone_item_modal_key(self, key);
             return;
         }
         if !self.is_input_active() && key.code == KeyCode::Char('h') {
@@ -1207,6 +1234,9 @@ impl App {
         if let Some(selected) = self.view_jump_modal {
             self.draw_view_jump_popup(frame, selected);
         }
+        if let Some(modal) = &self.item_modal {
+            crate::tui_item::draw_standalone_item_modal(frame, modal);
+        }
         if self.show_help {
             self.draw_help_popup(frame);
         }
@@ -1310,7 +1340,7 @@ impl App {
             KeyCode::Char(c) => {
                 let lower = c.to_ascii_lowercase();
                 if let Some((_, days)) = PRESETS.iter().find(|(k, _)| *k == lower) {
-                    self.apply_postpone(state.person_idx, state.todo_idx, *days);
+                    self.apply_postpone(state.person_idx, state.todo_idx, state.item_idx, *days);
                     return;
                 }
             }
@@ -1327,7 +1357,7 @@ impl App {
                     self.error_message = Some("Invalid number of days.".to_string());
                     return;
                 };
-                self.apply_postpone(state.person_idx, state.todo_idx, days);
+                self.apply_postpone(state.person_idx, state.todo_idx, state.item_idx, days);
                 return;
             }
             _ => {}
@@ -1336,7 +1366,13 @@ impl App {
         self.postpone_modal = Some(state);
     }
 
-    fn apply_postpone(&mut self, person_idx: Option<usize>, todo_idx: usize, days: i64) {
+    fn apply_postpone(
+        &mut self,
+        person_idx: Option<usize>,
+        todo_idx: usize,
+        item_idx: Option<usize>,
+        days: i64,
+    ) {
         let new_date_for = |old_date: &str, today: NaiveDate| -> String {
             let base = NaiveDate::parse_from_str(old_date, "%Y.%m.%d")
                 .map(|d| d.max(today))
@@ -1345,6 +1381,26 @@ impl App {
                 .format("%Y.%m.%d")
                 .to_string()
         };
+
+        if let Some(iidx) = item_idx {
+            let Some(mut updated) = self.items.get(iidx).cloned() else {
+                return;
+            };
+            let new_date = new_date_for(&updated.date, self.today);
+            updated.date = new_date.clone();
+            match save_item(&updated, &self.people_config) {
+                Ok(()) => {
+                    self.items[iidx] = updated;
+                    self.normalize_table_selection();
+                    self.error_message = None;
+                    self.status_message = Some(format!("Postponed TODO to {new_date}."));
+                }
+                Err(err) => {
+                    self.error_message = Some(format!("Failed to postpone TODO: {err}"));
+                }
+            }
+            return;
+        }
 
         if let Some(pidx) = person_idx {
             let Some(original) = self.people.get(pidx).cloned() else {
@@ -3025,7 +3081,11 @@ pub(crate) fn sort_person_items_if_valid(person: &mut Person) {
     }
 }
 
-fn cycle_channel(current: Option<&str>, channels: &[String], delta: isize) -> Option<String> {
+pub(crate) fn cycle_channel(
+    current: Option<&str>,
+    channels: &[String],
+    delta: isize,
+) -> Option<String> {
     let total = (channels.len() + 1) as isize;
     let cur_idx: isize = match current {
         None => 0,
@@ -3057,6 +3117,7 @@ pub fn build_app(
 ) -> anyhow::Result<App> {
     let events = crate::events::read_organized_events(cm_path)?;
     let event_tasks = crate::events::read_event_tasks_config(cm_path)?;
+    let items = crate::read_items(cm_path)?;
     Ok(App::new(
         cm_path,
         people,
@@ -3067,6 +3128,7 @@ pub fn build_app(
         people_config,
     )
     .with_events(events, event_tasks)
+    .with_items(items)
     .with_google_contacts(google_contacts))
 }
 
@@ -3392,9 +3454,19 @@ mod tests {
         app.handle_postpone_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
 
         // apply_postpone edge guards: out of bounds person, out of bounds todo, write error
-        app.apply_postpone(Some(99), 0, 1);
-        app.apply_postpone(Some(0), 99, 1);
-        app.apply_postpone(Some(0), 0, 1);
+        app.apply_postpone(Some(99), 0, None, 1);
+        app.apply_postpone(Some(0), 99, None, 1);
+        app.apply_postpone(Some(0), 0, None, 1);
+        app.apply_postpone(None, 0, Some(99), 1);
+        app.items.push(crate::Item {
+            filename: "/nonexistent/items/bad.yaml".to_string(),
+            date: "2026.11.18".to_string(),
+            how: "InvalidChannel".to_string(),
+            text: "Test item".to_string(),
+            status: crate::ItemStatus::Todo,
+        });
+        app.apply_postpone(None, 0, Some(0), 1);
+        assert!(app.error_message.is_some());
         assert!(app
             .error_message
             .as_deref()

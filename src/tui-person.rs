@@ -397,6 +397,7 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
                 app.postpone_modal = Some(PostponeState {
                     person_idx,
                     todo_idx,
+                    item_idx: None,
                     selected: 0,
                     custom_days: String::new(),
                 });

@@ -7,9 +7,9 @@ use crate::events::{
     validate_event_filename, validate_organized_event, EventTasksConfig, OrganizedEvent,
 };
 use crate::{
-    validate_company, validate_company_filename, validate_person, validate_person_filename,
-    Company, LocationsConfig, PeopleConfig, Person, COMPANY_FILENAME_PATTERN,
-    YAML_FILENAME_PATTERN,
+    validate_company, validate_company_filename, validate_item, validate_item_filename,
+    validate_person, validate_person_filename, Company, Item, LocationsConfig, PeopleConfig,
+    Person, COMPANY_FILENAME_PATTERN, YAML_FILENAME_PATTERN,
 };
 
 const NULLABLE_PERSON_KEYS: &[&str] = &[
@@ -110,6 +110,24 @@ pub fn save_company(company: &Company) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn save_item(item: &Item, people_config: &PeopleConfig) -> anyhow::Result<()> {
+    validate_item(item, people_config)?;
+    let path = Path::new(&item.filename);
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| anyhow::anyhow!("Invalid file path '{}'", item.filename))?;
+    validate_item_filename(file_name)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let yaml = serde_yml::to_string(item)?;
+    let tmp_path = path.with_extension("yaml.tmp");
+    fs::write(&tmp_path, yaml)?;
+    fs::rename(&tmp_path, path)?;
+    Ok(())
+}
+
 fn read_yaml_dir<T: serde::de::DeserializeOwned>(
     base_path: &str,
     subdir: &str,
@@ -173,6 +191,18 @@ pub fn read_companies(path: &str) -> Vec<Company> {
             company
         })
         .collect()
+}
+
+pub fn read_items(path: &str) -> anyhow::Result<Vec<Item>> {
+    read_yaml_dir::<Item>(path, "items", COMPANY_FILENAME_PATTERN).map(|entries| {
+        entries
+            .into_iter()
+            .map(|(filename, mut item)| {
+                item.filename = filename;
+                item
+            })
+            .collect()
+    })
 }
 
 /// Reads all `<cm>/events/*.yaml` files. Returns an empty `Vec` if `<cm>/events/` does not exist.
