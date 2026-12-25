@@ -269,15 +269,12 @@ pub fn help_entries(
         return None;
     };
     if st.list_editor.is_some() {
-        return Some((
-            "Config List Editor",
-            crate::tui::parse_help_entries_md(CONFIG_LIST_KEYS_MD, page_size),
+        return Some(crate::tui::parse_help_entries_md(
+            CONFIG_LIST_KEYS_MD,
+            page_size,
         ));
     }
-    Some((
-        "Config Editor (config.toml)",
-        crate::tui::parse_help_entries_md(CONFIG_KEYS_MD, page_size),
-    ))
+    Some(crate::tui::parse_help_entries_md(CONFIG_KEYS_MD, page_size))
 }
 
 fn sort_config_list(list: &mut [String]) {

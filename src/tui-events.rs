@@ -239,13 +239,10 @@ pub fn help_entries(
     page_size: usize,
 ) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     match screen {
-        Screen::EventsList => Some((
-            "Events Listing",
-            crate::tui::parse_help_entries_md(EVENTS_KEYS_MD, page_size),
-        )),
-        Screen::EventDetail(_) | Screen::NewEvent(_) => Some((
-            "Event Detail & Checklist View",
-            crate::tui::parse_help_entries_md(EVENT_DETAIL_KEYS_MD, page_size),
+        Screen::EventsList => Some(crate::tui::parse_help_entries_md(EVENTS_KEYS_MD, page_size)),
+        Screen::EventDetail(_) | Screen::NewEvent(_) => Some(crate::tui::parse_help_entries_md(
+            EVENT_DETAIL_KEYS_MD,
+            page_size,
         )),
         _ => None,
     }

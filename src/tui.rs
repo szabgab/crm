@@ -2589,9 +2589,15 @@ pub(crate) fn draw_confirm_popup(frame: &mut Frame, popup: Rect, title: &str, me
 pub(crate) fn parse_help_entries_md(
     md: &'static str,
     page_size: usize,
-) -> Vec<(&'static str, String)> {
+) -> (&'static str, Vec<(&'static str, String)>) {
+    let title = md
+        .lines()
+        .find_map(|line| line.strip_prefix("# "))
+        .map(|h1| h1.split(" (`").next().unwrap_or(h1).trim())
+        .unwrap_or("Help");
     let page_str = page_size.to_string();
-    md.lines()
+    let entries = md
+        .lines()
         .filter_map(|line| {
             let rest = line.strip_prefix("- ")?;
             let (raw_key, raw_desc) = rest.split_once(": ")?;
@@ -2599,7 +2605,8 @@ pub(crate) fn parse_help_entries_md(
             let desc = raw_desc.trim().replace("{page_size}", &page_str);
             Some((key, desc))
         })
-        .collect()
+        .collect();
+    (title, entries)
 }
 
 pub(crate) fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {

@@ -1,4 +1,4 @@
-# New Person Form Keybindings (`spec/tui-new-person-keys.md`)
+# New Person Form (`spec/tui-new-person-keys.md`)
 
 - `Up / k, Down / j`: Move focus between fields.
 - `PageUp / PageDown`: Jump {page_size} items up/down.

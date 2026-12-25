@@ -1,4 +1,4 @@
-# Meetups Listing Keybindings (`spec/tui-meetups-keys.md`)
+# Meetups Listing (`spec/tui-meetups-keys.md`)
 
 - `Up / k`: Move selection up one row.
 - `Down / j`: Move selection down one row.

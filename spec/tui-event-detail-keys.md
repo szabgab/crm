@@ -1,4 +1,4 @@
-# Event Detail & Checklist Keybindings (`spec/tui-event-detail-keys.md`)
+# Event Detail & Checklist View (`spec/tui-event-detail-keys.md`)
 
 - `Up / k, Down / j`: Move focus between fields and tasks.
 - `PageUp / PageDown`: Move +/- {page_size} items.

@@ -1,4 +1,4 @@
-# Companies Listing Keybindings (`spec/tui-companies-keys.md`)
+# Companies Listing (`spec/tui-companies-keys.md`)
 
 - `Up / k`: Move selection up one row.
 - `Down / j`: Move selection down one row.

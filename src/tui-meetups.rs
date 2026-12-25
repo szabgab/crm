@@ -46,10 +46,7 @@ pub fn normalize_meetups_selection(app: &mut App) {
 const MEETUPS_KEYS_MD: &str = include_str!("../spec/tui-meetups-keys.md");
 
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    (
-        "Meetups Listing",
-        crate::tui::parse_help_entries_md(MEETUPS_KEYS_MD, page_size),
-    )
+    crate::tui::parse_help_entries_md(MEETUPS_KEYS_MD, page_size)
 }
 
 pub fn handle_meetups_list_key(app: &mut App, key: KeyEvent) {

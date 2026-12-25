@@ -1,4 +1,4 @@
-# Company Detail & Edit Keybindings (`spec/tui-company-keys.md`)
+# Company Detail & Edit View (`spec/tui-company-keys.md`)
 
 - `Up / k, Down / j`: Move focus between fields and meetups.
 - `PageUp / PageDown`: Jump {page_size} items up/down.

@@ -259,13 +259,13 @@ pub fn help_entries(
     page_size: usize,
 ) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     match screen {
-        Screen::CompanyDetail(_) => Some((
-            "Company Detail & Edit View",
-            crate::tui::parse_help_entries_md(COMPANY_KEYS_MD, page_size),
+        Screen::CompanyDetail(_) => Some(crate::tui::parse_help_entries_md(
+            COMPANY_KEYS_MD,
+            page_size,
         )),
         Screen::NewCompany(_) => Some((
             "New Company Form",
-            crate::tui::parse_help_entries_md(COMPANY_KEYS_MD, page_size),
+            crate::tui::parse_help_entries_md(COMPANY_KEYS_MD, page_size).1,
         )),
         _ => None,
     }

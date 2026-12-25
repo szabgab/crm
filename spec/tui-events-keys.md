@@ -1,4 +1,4 @@
-# Events Listing Keybindings (`spec/tui-events-keys.md`)
+# Events Listing (`spec/tui-events-keys.md`)
 
 - `Up / k`: Move selection up one row.
 - `Down / j`: Move selection down one row.

@@ -1,4 +1,4 @@
-# Config Editor Keybindings (`spec/tui-config-keys.md`)
+# Config Editor (config.toml) (`spec/tui-config-keys.md`)
 
 - `Up / k, Down / j`: Move selection between fields.
 - `Home / End`: Jump to first / last field.

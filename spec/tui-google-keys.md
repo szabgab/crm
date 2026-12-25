@@ -1,4 +1,4 @@
-# Google Contacts Listing Keybindings (`spec/tui-google-keys.md`)
+# Google Contacts Listing (`spec/tui-google-keys.md`)
 
 - `Up / k`: Move selection up one row.
 - `Down / j`: Move selection down one row.

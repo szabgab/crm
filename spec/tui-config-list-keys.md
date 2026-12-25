@@ -1,4 +1,4 @@
-# Config List Editor Keybindings (`spec/tui-config-list-keys.md`)
+# Config List Editor (`spec/tui-config-list-keys.md`)
 
 - `Up / k`: Move selection up one item.
 - `Down / j`: Move selection down one item.

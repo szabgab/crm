@@ -1,4 +1,4 @@
-# People Listing Keybindings (`spec/tui-people-keys.md`)
+# People Listing (`spec/tui-people-keys.md`)
 
 - `Up / k`: Move selection up one row.
 - `Down / j`: Move selection down one row.

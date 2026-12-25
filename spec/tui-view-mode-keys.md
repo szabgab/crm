@@ -1,4 +1,4 @@
-# Person Detail View Mode Keybindings (`spec/tui-view-mode-keys.md`)
+# Person Detail & Edit View (`spec/tui-view-mode-keys.md`)
 
 - `Up / Down (j / k)`: Move focus between fields and list items.
 - `PageUp / PageDown`: Move focus up/down {page_size} items (clamped to first/last item).

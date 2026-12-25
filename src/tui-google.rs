@@ -74,10 +74,7 @@ const GOOGLE_KEYS_MD: &str = include_str!("../spec/tui-google-keys.md");
 const GOOGLE_DETAIL_KEYS_MD: &str = include_str!("../spec/tui-google-detail-keys.md");
 
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    (
-        "Google Contacts Listing",
-        crate::tui::parse_help_entries_md(GOOGLE_KEYS_MD, page_size),
-    )
+    crate::tui::parse_help_entries_md(GOOGLE_KEYS_MD, page_size)
 }
 
 pub fn handle_google_contacts_list_key(app: &mut App, key: KeyEvent) {
@@ -298,10 +295,7 @@ pub fn draw_google_contacts_list(app: &mut App, frame: &mut Frame) {
 }
 
 pub fn detail_help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    (
-        "Google Contact Details (Read-Only)",
-        crate::tui::parse_help_entries_md(GOOGLE_DETAIL_KEYS_MD, page_size),
-    )
+    crate::tui::parse_help_entries_md(GOOGLE_DETAIL_KEYS_MD, page_size)
 }
 
 fn detail_lines(contact: &crate::GoogleContact) -> Vec<Line<'static>> {

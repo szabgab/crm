@@ -102,10 +102,7 @@ pub fn normalize_people_selection(app: &mut App) {
 const PEOPLE_KEYS_MD: &str = include_str!("../spec/tui-people-keys.md");
 
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    (
-        "People Listing",
-        crate::tui::parse_help_entries_md(PEOPLE_KEYS_MD, page_size),
-    )
+    crate::tui::parse_help_entries_md(PEOPLE_KEYS_MD, page_size)
 }
 
 fn open_new_person(app: &mut App) {

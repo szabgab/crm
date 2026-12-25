@@ -222,10 +222,7 @@ fn select_last_row(app: &mut App) {
 const TODO_KEYS_MD: &str = include_str!("../spec/tui-todo-keys.md");
 
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    (
-        "TODOs & People Listing",
-        crate::tui::parse_help_entries_md(TODO_KEYS_MD, page_size),
-    )
+    crate::tui::parse_help_entries_md(TODO_KEYS_MD, page_size)
 }
 
 fn open_new_item(app: &mut App) {

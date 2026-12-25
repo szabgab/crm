@@ -215,13 +215,13 @@ pub fn help_entries(
     page_size: usize,
 ) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     match screen {
-        Screen::PersonDetail(_) => Some((
-            "Person Detail & Edit View",
-            crate::tui::parse_help_entries_md(VIEW_MODE_KEYS_MD, page_size),
+        Screen::PersonDetail(_) => Some(crate::tui::parse_help_entries_md(
+            VIEW_MODE_KEYS_MD,
+            page_size,
         )),
-        Screen::NewPerson(_) => Some((
-            "New Person Form",
-            crate::tui::parse_help_entries_md(NEW_PERSON_KEYS_MD, page_size),
+        Screen::NewPerson(_) => Some(crate::tui::parse_help_entries_md(
+            NEW_PERSON_KEYS_MD,
+            page_size,
         )),
         _ => None,
     }

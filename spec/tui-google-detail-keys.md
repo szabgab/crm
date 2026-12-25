@@ -1,4 +1,4 @@
-# Google Contact Details Keybindings (`spec/tui-google-detail-keys.md`)
+# Google Contact Details (Read-Only) (`spec/tui-google-detail-keys.md`)
 
 - `Up / k`: Scroll up one line.
 - `Down / j`: Scroll down one line.

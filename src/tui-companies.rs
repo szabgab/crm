@@ -65,10 +65,7 @@ pub fn normalize_companies_selection(app: &mut App) {
 const COMPANIES_KEYS_MD: &str = include_str!("../spec/tui-companies-keys.md");
 
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    (
-        "Companies Listing",
-        crate::tui::parse_help_entries_md(COMPANIES_KEYS_MD, page_size),
-    )
+    crate::tui::parse_help_entries_md(COMPANIES_KEYS_MD, page_size)
 }
 
 fn open_new_company(app: &mut App) {
