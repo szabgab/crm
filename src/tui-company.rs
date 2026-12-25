@@ -9,8 +9,8 @@ use ratatui::Frame;
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::tui::{
-    apply_text_edit_key_with_clipboard, centered_rect, insert_cursor_marker, paste_text_at_cursor,
-    textarea_input_with_clipboard, App, EditModal, Screen,
+    apply_text_edit_key_with_clipboard, centered_rect, insert_cursor_marker, parse_yes_no_key,
+    paste_text_at_cursor, textarea_input_with_clipboard, App, ConfirmDecision, EditModal, Screen,
 };
 use crate::tui_person::wrap_text_lines;
 use crate::{
@@ -819,16 +819,21 @@ fn handle_company_confirm_delete_key(
     key: KeyEvent,
 ) -> Option<CompanyModal> {
     if let CompanyModal::ConfirmDeleteMeetup { index } = modal {
-        match key.code {
-            KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter => {
+        let decision = if key.code == KeyCode::Enter {
+            ConfirmDecision::Confirmed
+        } else {
+            parse_yes_no_key(key.code)
+        };
+        match decision {
+            ConfirmDecision::Confirmed => {
                 if index < st.draft.meetups.len() {
                     st.draft.meetups.remove(index);
                 }
                 st.clamp_focus();
                 return None;
             }
-            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => return None,
-            _ => {}
+            ConfirmDecision::Cancelled => return None,
+            ConfirmDecision::Pending => {}
         }
     }
     Some(modal)

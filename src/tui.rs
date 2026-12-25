@@ -1025,12 +1025,10 @@ impl App {
                 &self.people_config.channels,
                 &mut self.clipboard,
             ),
-            EditModal::ConfirmDelete { kind, index } => match key.code {
-                KeyCode::Char('y') | KeyCode::Char('Y') => {
-                    ModalAction::ConfirmDelete(*kind, *index)
-                }
-                KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => ModalAction::CancelDelete,
-                _ => ModalAction::None,
+            EditModal::ConfirmDelete { kind, index } => match parse_yes_no_key(key.code) {
+                ConfirmDecision::Confirmed => ModalAction::ConfirmDelete(*kind, *index),
+                ConfirmDecision::Cancelled => ModalAction::CancelDelete,
+                ConfirmDecision::Pending => ModalAction::None,
             },
             EditModal::ConfirmClose { selected, .. } => {
                 handle_confirm_close_modal_key(selected, key)
@@ -1523,8 +1521,8 @@ impl App {
             return;
         };
 
-        match key.code {
-            KeyCode::Char('y') | KeyCode::Char('Y') => {
+        match parse_yes_no_key(key.code) {
+            ConfirmDecision::Confirmed => {
                 let Some(person) = self.people.get(state.person_idx) else {
                     return;
                 };
@@ -1542,10 +1540,8 @@ impl App {
                     }
                 }
             }
-            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
-                // Cancelled
-            }
-            _ => {
+            ConfirmDecision::Cancelled => {}
+            ConfirmDecision::Pending => {
                 // No default action: keep modal open until explicit y/n/Esc
                 self.delete_person_modal = Some(state);
             }
@@ -1553,22 +1549,12 @@ impl App {
     }
 
     fn draw_delete_person_popup(&self, frame: &mut Frame, state: &DeletePersonState) {
-        let area = frame.area();
-        let popup = centered_rect(54, 30, area);
-        frame.render_widget(Clear, popup);
-
-        let p = Paragraph::new(format!(
+        let popup = centered_rect(54, 30, frame.area());
+        let message = format!(
             "Delete {}?\n\nThis will permanently remove the person file.\n\nPress 'y' to confirm or 'n' / Esc to cancel.",
             state.person_name
-        ))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Confirm Delete Person ")
-                .border_style(Style::default().fg(Color::Red)),
-        )
-        .wrap(Wrap { trim: true });
-        frame.render_widget(p, popup);
+        );
+        draw_confirm_popup(frame, popup, " Confirm Delete Person ", &message);
     }
 
     fn handle_delete_todo_key(&mut self, key: KeyEvent) {
@@ -1576,70 +1562,62 @@ impl App {
             return;
         };
 
-        match key.code {
-            KeyCode::Char('y') | KeyCode::Char('Y') => {
-                if let Some(item_idx) = state.item_idx {
-                    let Some(item) = self.items.get(item_idx) else {
-                        return;
-                    };
-                    let filename = item.filename.clone();
-                    match std::fs::remove_file(&filename) {
-                        Ok(()) => {
-                            self.items.remove(item_idx);
-                            self.normalize_table_selection();
-                            self.error_message = None;
-                            self.status_message = Some("Deleted TODO item.".to_string());
-                        }
-                        Err(err) => {
-                            self.error_message = Some(format!("Failed to delete TODO: {err}"));
-                        }
-                    }
-                } else if let Some(person_idx) = state.person_idx {
-                    let Some(original) = self.people.get(person_idx).cloned() else {
-                        return;
-                    };
-                    let mut updated = original;
-                    if state.todo_idx >= updated.todo.len() {
-                        return;
-                    }
-                    updated.todo.remove(state.todo_idx);
-                    match save_person(&updated, self.today, &self.locations, &self.people_config) {
-                        Ok(()) => {
-                            self.people[person_idx] = updated;
-                            self.normalize_table_selection();
-                            self.error_message = None;
-                            self.status_message = Some("Deleted TODO item.".to_string());
-                        }
-                        Err(err) => {
-                            self.error_message = Some(format!("Failed to delete TODO: {err}"));
-                        }
-                    }
-                }
-            }
-            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {}
-            _ => {
+        match parse_yes_no_key(key.code) {
+            ConfirmDecision::Confirmed => self.execute_delete_todo(&state),
+            ConfirmDecision::Cancelled => {}
+            ConfirmDecision::Pending => {
                 self.delete_todo_modal = Some(state);
             }
         }
     }
 
-    fn draw_delete_todo_popup(&self, frame: &mut Frame, state: &DeleteTodoState) {
-        let area = frame.area();
-        let popup = centered_rect(54, 30, area);
-        frame.render_widget(Clear, popup);
+    fn execute_delete_todo(&mut self, state: &DeleteTodoState) {
+        if let Some(item_idx) = state.item_idx {
+            let Some(item) = self.items.get(item_idx) else {
+                return;
+            };
+            let filename = item.filename.clone();
+            match std::fs::remove_file(&filename) {
+                Ok(()) => {
+                    self.items.remove(item_idx);
+                    self.normalize_table_selection();
+                    self.error_message = None;
+                    self.status_message = Some("Deleted TODO item.".to_string());
+                }
+                Err(err) => {
+                    self.error_message = Some(format!("Failed to delete TODO: {err}"));
+                }
+            }
+        } else if let Some(person_idx) = state.person_idx {
+            let Some(original) = self.people.get(person_idx).cloned() else {
+                return;
+            };
+            let mut updated = original;
+            if state.todo_idx >= updated.todo.len() {
+                return;
+            }
+            updated.todo.remove(state.todo_idx);
+            match save_person(&updated, self.today, &self.locations, &self.people_config) {
+                Ok(()) => {
+                    self.people[person_idx] = updated;
+                    self.normalize_table_selection();
+                    self.error_message = None;
+                    self.status_message = Some("Deleted TODO item.".to_string());
+                }
+                Err(err) => {
+                    self.error_message = Some(format!("Failed to delete TODO: {err}"));
+                }
+            }
+        }
+    }
 
-        let p = Paragraph::new(format!(
+    fn draw_delete_todo_popup(&self, frame: &mut Frame, state: &DeleteTodoState) {
+        let popup = centered_rect(54, 30, frame.area());
+        let message = format!(
             "Delete TODO item?\n\n{}\n\nPress 'y' to confirm or 'n' / Esc to cancel.",
             state.text
-        ))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Confirm Delete TODO ")
-                .border_style(Style::default().fg(Color::Red)),
-        )
-        .wrap(Wrap { trim: true });
-        frame.render_widget(p, popup);
+        );
+        draw_confirm_popup(frame, popup, " Confirm Delete TODO ", &message);
     }
 
     fn draw_error_popup(&self, frame: &mut Frame, err: &str) {
@@ -2493,17 +2471,10 @@ pub(crate) fn draw_edit_modal(
                 ItemKind::Todo => "TODO",
                 ItemKind::Event => "Event",
             };
-            let p = Paragraph::new(format!(
+            let message = format!(
                 "Delete this {kind_name} item?\n\nPress 'y' to confirm or 'n' / Esc to cancel."
-            ))
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(" Confirm Delete ")
-                    .border_style(Style::default().fg(Color::Red)),
-            )
-            .wrap(Wrap { trim: true });
-            frame.render_widget(p, popup);
+            );
+            draw_confirm_popup(frame, popup, " Confirm Delete ", &message);
         }
         EditModal::ConfirmClose {
             selected,
@@ -2586,6 +2557,33 @@ pub(crate) fn draw_edit_modal(
             frame.render_widget(p, popup);
         }
     }
+}
+
+pub(crate) enum ConfirmDecision {
+    Confirmed,
+    Cancelled,
+    Pending,
+}
+
+pub(crate) fn parse_yes_no_key(code: KeyCode) -> ConfirmDecision {
+    match code {
+        KeyCode::Char('y') | KeyCode::Char('Y') => ConfirmDecision::Confirmed,
+        KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => ConfirmDecision::Cancelled,
+        _ => ConfirmDecision::Pending,
+    }
+}
+
+pub(crate) fn draw_confirm_popup(frame: &mut Frame, popup: Rect, title: &str, message: &str) {
+    frame.render_widget(Clear, popup);
+    let p = Paragraph::new(message)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(title)
+                .border_style(Style::default().fg(Color::Red)),
+        )
+        .wrap(Wrap { trim: true });
+    frame.render_widget(p, popup);
 }
 
 pub(crate) fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
