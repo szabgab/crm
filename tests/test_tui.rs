@@ -7041,9 +7041,12 @@ fn test_tui_standalone_item_create_and_validation() {
     app.handle_key_event(key(KeyCode::Char('d'))); // Done
     app.handle_key_event(key(KeyCode::Char('t'))); // Todo
 
-    app.handle_key_event(key(KeyCode::Tab)); // Status -> Date
+    app.handle_key_event(key(KeyCode::Tab)); // Status -> Repeat
+    assert!(!app.is_text_edit_active());
+    app.handle_key_event(key(KeyCode::Tab)); // Repeat -> Date
     assert!(app.is_text_edit_active());
-    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Status
+    app.handle_key_event(key(KeyCode::BackTab)); // Date -> Repeat
+    app.handle_key_event(key(KeyCode::BackTab)); // Repeat -> Status
     app.handle_key_event(key(KeyCode::BackTab)); // Status -> Text
     app.handle_key_event(key(KeyCode::BackTab)); // Text -> How
     app.handle_key_event(key(KeyCode::BackTab)); // How -> Date
@@ -7108,6 +7111,7 @@ fn test_tui_standalone_item_edit_postpone_and_filter() {
         how: "Email".to_string(),
         text: "Follow up on proposal".to_string(),
         status: crm::ItemStatus::Todo,
+        repeat: crm::Recurrence::None,
     };
     crm::save_item(&item, &test_people_config()).unwrap();
 
@@ -7151,6 +7155,60 @@ fn test_tui_standalone_item_edit_postpone_and_filter() {
     assert!(app.item_modal.is_none());
     assert_eq!(app.items[0].status, crm::ItemStatus::Done);
     assert!(app.due_todos().is_empty());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tui_standalone_item_recurring_done_and_skipped() {
+    let dir = make_temp_cm_dir("standalone-items-recurring");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+    let mut app =
+        App::with_today(&dir, vec![], None, today).with_people_config(test_people_config());
+
+    // Create a recurring monthly item via Ctrl+A
+    app.handle_key_event(ctrl_key('a'));
+    type_str(&mut app, "Pay monthly rent");
+    app.handle_key_event(key(KeyCode::Tab)); // Text -> Status
+    app.handle_key_event(key(KeyCode::Tab)); // Status -> Repeat
+    app.handle_key_event(key(KeyCode::Down)); // None -> Daily
+    app.handle_key_event(key(KeyCode::Up)); // Daily -> None
+    app.handle_key_event(key(KeyCode::Char(' '))); // None -> Daily
+    app.handle_key_event(key(KeyCode::Char('w'))); // Weekly
+    app.handle_key_event(key(KeyCode::Char('y'))); // Yearly
+    app.handle_key_event(key(KeyCode::Char('n'))); // None
+    app.handle_key_event(key(KeyCode::Char('d'))); // Daily
+    app.handle_key_event(key(KeyCode::Char('m'))); // Monthly
+    app.handle_key_event(key(KeyCode::Tab)); // Repeat -> Date
+    app.handle_key_event(key(KeyCode::Tab)); // Date -> How
+    app.handle_key_event(key(KeyCode::Char('e'))); // Email
+    app.handle_key_event(ctrl_key('s'));
+    assert!(app.item_modal.is_none());
+    assert_eq!(app.items.len(), 1);
+    assert_eq!(app.items[0].repeat, crm::Recurrence::Monthly);
+
+    // Mark it Done -> spawns next occurrence on 2027.01.24
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Tab)); // Text -> Status
+    app.handle_key_event(key(KeyCode::Char('d'))); // Done
+    app.handle_key_event(ctrl_key('s'));
+    assert_eq!(app.items.len(), 2);
+    assert_eq!(app.items[0].status, crm::ItemStatus::Done);
+    assert_eq!(app.items[1].status, crm::ItemStatus::Todo);
+    assert_eq!(app.items[1].date, "2027.01.24");
+    assert_eq!(app.items[1].repeat, crm::Recurrence::Monthly);
+    assert_eq!(app.due_todos().len(), 1);
+
+    // Mark the spawned item Skipped -> spawns next occurrence on 2027.02.24
+    app.handle_key_event(key(KeyCode::Enter));
+    app.handle_key_event(key(KeyCode::Tab)); // Text -> Status
+    app.handle_key_event(key(KeyCode::Char('s'))); // Skipped
+    app.handle_key_event(ctrl_key('s'));
+    assert_eq!(app.items.len(), 3);
+    assert_eq!(app.items[1].status, crm::ItemStatus::Skipped);
+    assert_eq!(app.items[2].status, crm::ItemStatus::Todo);
+    assert_eq!(app.items[2].date, "2027.02.24");
+    assert_eq!(app.due_todos().len(), 1);
 
     let _ = fs::remove_dir_all(&dir);
 }

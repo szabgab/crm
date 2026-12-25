@@ -436,6 +436,7 @@ fn test_items_read_save_slugify_and_validate() {
         how: "email".to_string(),
         text: "Follow up".to_string(),
         status: crm::ItemStatus::Todo,
+        repeat: crm::Recurrence::None,
     };
     crm::save_item(&item1, &people_cfg).unwrap();
 
@@ -448,6 +449,7 @@ fn test_items_read_save_slugify_and_validate() {
         how: "phone".to_string(),
         text: "Done task".to_string(),
         status: crm::ItemStatus::Done,
+        repeat: crm::Recurrence::None,
     };
     crm::save_item(&item2, &people_cfg).unwrap();
 
@@ -461,6 +463,7 @@ fn test_items_read_save_slugify_and_validate() {
         how: "email".to_string(),
         text: "Skipped task".to_string(),
         status: crm::ItemStatus::Skipped,
+        repeat: crm::Recurrence::None,
     };
     crm::save_item(&item3, &people_cfg).unwrap();
 
@@ -493,6 +496,64 @@ fn test_items_read_save_slugify_and_validate() {
         ..item1
     };
     assert!(crm::validate_item(&empty_text, &people_cfg).is_err());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_item_recurrence_next_date_and_yaml_roundtrip() {
+    assert_eq!(crm::Recurrence::None.next_date("2026.12.24"), None);
+    assert_eq!(
+        crm::Recurrence::Daily.next_date("2026.12.31"),
+        Some("2027.01.01".to_string())
+    );
+    assert_eq!(
+        crm::Recurrence::Weekly.next_date("2026.12.24"),
+        Some("2026.12.31".to_string())
+    );
+    assert_eq!(
+        crm::Recurrence::Monthly.next_date("2026.01.31"),
+        Some("2026.02.28".to_string())
+    );
+    assert_eq!(
+        crm::Recurrence::Monthly.next_date("2024.01.31"),
+        Some("2024.02.29".to_string())
+    );
+    assert_eq!(
+        crm::Recurrence::Yearly.next_date("2024.02.29"),
+        Some("2025.02.28".to_string())
+    );
+    assert_eq!(crm::Recurrence::Daily.next_date("invalid"), None);
+
+    assert_eq!(crm::Recurrence::None.label(), "None");
+    assert_eq!(crm::Recurrence::Daily.label(), "Daily");
+    assert_eq!(crm::Recurrence::Weekly.label(), "Weekly");
+    assert_eq!(crm::Recurrence::Monthly.label(), "Monthly");
+    assert_eq!(crm::Recurrence::Yearly.label(), "Yearly");
+
+    let dir = std::env::temp_dir().join(format!("crm_test_repeat_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let cfg = PeopleConfig {
+        channels: vec!["email".to_string()],
+        ..Default::default()
+    };
+    let item = crm::Item {
+        filename: dir
+            .join("items/2026-12-24-monthly.yaml")
+            .to_string_lossy()
+            .to_string(),
+        date: "2026.12.24".to_string(),
+        how: "email".to_string(),
+        text: "Monthly check-in".to_string(),
+        status: crm::ItemStatus::Todo,
+        repeat: crm::Recurrence::Monthly,
+    };
+    crm::save_item(&item, &cfg).unwrap();
+    let raw = std::fs::read_to_string(&item.filename).unwrap();
+    assert!(raw.contains("repeat: monthly"));
+    let loaded = crm::read_items(&dir.to_string_lossy()).unwrap();
+    assert_eq!(loaded[0].repeat, crm::Recurrence::Monthly);
 
     let _ = std::fs::remove_dir_all(&dir);
 }

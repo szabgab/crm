@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Days, Months, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 pub mod cli;
@@ -165,6 +165,47 @@ impl ItemStatus {
     }
 }
 
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Recurrence {
+    #[default]
+    None,
+    Daily,
+    Weekly,
+    Monthly,
+    Yearly,
+}
+
+impl Recurrence {
+    pub const fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Daily => "Daily",
+            Self::Weekly => "Weekly",
+            Self::Monthly => "Monthly",
+            Self::Yearly => "Yearly",
+        }
+    }
+
+    /// Computes the next occurrence date (`YYYY.MM.DD`) from `date_str` (`YYYY.MM.DD`),
+    /// clamping month-end dates (e.g. Jan 31 -> Feb 28/29, Feb 29 -> Feb 28).
+    pub fn next_date(self, date_str: &str) -> Option<String> {
+        let date = NaiveDate::parse_from_str(date_str, "%Y.%m.%d").ok()?;
+        let next = match self {
+            Self::None => return None,
+            Self::Daily => date.checked_add_days(Days::new(1))?,
+            Self::Weekly => date.checked_add_days(Days::new(7))?,
+            Self::Monthly => date.checked_add_months(Months::new(1))?,
+            Self::Yearly => date.checked_add_months(Months::new(12))?,
+        };
+        Some(next.format("%Y.%m.%d").to_string())
+    }
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
@@ -174,6 +215,8 @@ pub struct Item {
     pub how: String,
     pub text: String,
     pub status: ItemStatus,
+    #[serde(default, skip_serializing_if = "Recurrence::is_none")]
+    pub repeat: Recurrence,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]

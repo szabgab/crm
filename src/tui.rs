@@ -3464,6 +3464,7 @@ mod tests {
             how: "InvalidChannel".to_string(),
             text: "Test item".to_string(),
             status: crate::ItemStatus::Todo,
+            repeat: crate::Recurrence::None,
         });
         app.apply_postpone(None, 0, Some(0), 1);
         assert!(app.error_message.is_some());

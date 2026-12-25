@@ -154,6 +154,7 @@ Represents a standalone action item not tied to a specific person.
 - `how` (`String`, required): Planned communication channel (validated against `[people].channels`).
 - `text` (`String`, required): Description of the item (non-empty).
 - `status` (`ItemStatus`, required): Status of the item (`todo`, `done`, or `skipped`).
+- `repeat` (`Recurrence`, optional, default `none`, omitted when `none`): Recurrence schedule (`none`, `daily`, `weekly`, `monthly`, or `yearly`).
 
 ---
 

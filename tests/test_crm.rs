@@ -1220,6 +1220,7 @@ fn test_cli_validate_and_show_todo_with_items() {
         how: "email".to_string(),
         text: "Standalone todo item".to_string(),
         status: crm::ItemStatus::Todo,
+        repeat: crm::Recurrence::None,
     };
     let item_done = crm::Item {
         filename: dir
@@ -1230,6 +1231,7 @@ fn test_cli_validate_and_show_todo_with_items() {
         how: "phone".to_string(),
         text: "Standalone done item".to_string(),
         status: crm::ItemStatus::Done,
+        repeat: crm::Recurrence::None,
     };
     crm::save_item(&item_todo, &cfg.people).unwrap();
     crm::save_item(&item_done, &cfg.people).unwrap();

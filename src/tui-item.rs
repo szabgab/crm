@@ -10,20 +10,31 @@ use tui_textarea::{CursorMove, TextArea};
 
 use crate::tui::{
     apply_text_edit_key_with_clipboard, centered_rect, cycle_channel, insert_cursor_marker,
-    paste_text_at_cursor, textarea_input_with_clipboard, App, ItemField,
+    paste_text_at_cursor, textarea_input_with_clipboard, App,
 };
-use crate::{next_available_item_filename, save_item, Item, ItemStatus};
+use crate::{next_available_item_filename, save_item, Item, ItemStatus, Recurrence};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandaloneField {
+    Status,
+    Repeat,
+    Date,
+    How,
+    Text,
+}
 
 #[derive(Debug, Clone)]
 pub struct StandaloneItemModal {
     pub item_idx: Option<usize>,
-    pub field: ItemField,
+    pub field: StandaloneField,
     pub status: ItemStatus,
+    pub repeat: Recurrence,
     pub date: String,
     pub date_cursor: usize,
     pub how: Option<String>,
     pub text_area: Box<TextArea<'static>>,
     pub initial_status: ItemStatus,
+    pub initial_repeat: Recurrence,
     pub initial_date: String,
     pub initial_how: Option<String>,
     pub initial_text: String,
@@ -36,13 +47,15 @@ impl StandaloneItemModal {
         let date_cursor = date.chars().count();
         Self {
             item_idx: None,
-            field: ItemField::Text,
+            field: StandaloneField::Text,
             status: ItemStatus::Todo,
+            repeat: Recurrence::None,
             date: date.clone(),
             date_cursor,
             how: None,
             text_area: Box::new(TextArea::default()),
             initial_status: ItemStatus::Todo,
+            initial_repeat: Recurrence::None,
             initial_date: date,
             initial_how: None,
             initial_text: String::new(),
@@ -62,13 +75,15 @@ impl StandaloneItemModal {
         let date_cursor = item.date.chars().count();
         Self {
             item_idx: Some(item_idx),
-            field: ItemField::Text,
+            field: StandaloneField::Text,
             status: item.status,
+            repeat: item.repeat,
             date: item.date.clone(),
             date_cursor,
             how: Some(item.how.clone()),
             text_area: Box::new(text_area),
             initial_status: item.status,
+            initial_repeat: item.repeat,
             initial_date: item.date.clone(),
             initial_how: Some(item.how.clone()),
             initial_text: item.text.clone(),
@@ -78,6 +93,7 @@ impl StandaloneItemModal {
 
     pub fn is_unchanged(&self) -> bool {
         self.status == self.initial_status
+            && self.repeat == self.initial_repeat
             && self.date == self.initial_date
             && self.how == self.initial_how
             && self.text_area.lines().join("\n") == self.initial_text
@@ -85,11 +101,12 @@ impl StandaloneItemModal {
 }
 
 pub(crate) fn is_textarea_active(modal: &StandaloneItemModal) -> bool {
-    modal.confirm_close.is_none() && modal.field == ItemField::Text
+    modal.confirm_close.is_none() && modal.field == StandaloneField::Text
 }
 
 pub(crate) fn is_text_edit_active(modal: &StandaloneItemModal) -> bool {
-    modal.confirm_close.is_none() && matches!(modal.field, ItemField::Text | ItemField::Date)
+    modal.confirm_close.is_none()
+        && matches!(modal.field, StandaloneField::Text | StandaloneField::Date)
 }
 
 pub(crate) fn handle_paste(modal: &mut StandaloneItemModal, text: &str) {
@@ -97,13 +114,13 @@ pub(crate) fn handle_paste(modal: &mut StandaloneItemModal, text: &str) {
         return;
     }
     match modal.field {
-        ItemField::Date => {
+        StandaloneField::Date => {
             paste_text_at_cursor(&mut modal.date, &mut modal.date_cursor, text, false)
         }
-        ItemField::Text => {
+        StandaloneField::Text => {
             modal.text_area.insert_str(text);
         }
-        ItemField::Status | ItemField::How => {}
+        StandaloneField::Status | StandaloneField::Repeat | StandaloneField::How => {}
     }
 }
 
@@ -124,6 +141,37 @@ fn handle_status_key(status: &mut ItemStatus, code: KeyCode) {
             't' => *status = ItemStatus::Todo,
             'd' => *status = ItemStatus::Done,
             's' => *status = ItemStatus::Skipped,
+            _ => {}
+        },
+        _ => {}
+    }
+}
+
+fn cycle_recurrence(repeat: Recurrence, delta: isize) -> Recurrence {
+    const RECURRENCES: [Recurrence; 5] = [
+        Recurrence::None,
+        Recurrence::Daily,
+        Recurrence::Weekly,
+        Recurrence::Monthly,
+        Recurrence::Yearly,
+    ];
+    let idx = RECURRENCES.iter().position(|&r| r == repeat).unwrap_or(0) as isize;
+    let next = (idx + delta).rem_euclid(RECURRENCES.len() as isize) as usize;
+    RECURRENCES[next]
+}
+
+fn handle_repeat_key(repeat: &mut Recurrence, code: KeyCode) {
+    match code {
+        KeyCode::Up | KeyCode::Left => *repeat = cycle_recurrence(*repeat, -1),
+        KeyCode::Down | KeyCode::Right | KeyCode::Char(' ') => {
+            *repeat = cycle_recurrence(*repeat, 1);
+        }
+        KeyCode::Char(c) => match c.to_ascii_lowercase() {
+            'n' => *repeat = Recurrence::None,
+            'd' => *repeat = Recurrence::Daily,
+            'w' => *repeat = Recurrence::Weekly,
+            'm' => *repeat = Recurrence::Monthly,
+            'y' => *repeat = Recurrence::Yearly,
             _ => {}
         },
         _ => {}
@@ -171,10 +219,11 @@ fn save_standalone_item(app: &mut App, modal: &StandaloneItemModal) -> Result<()
     };
     let item = Item {
         filename: filename.clone(),
-        date: trimmed_date,
+        date: trimmed_date.clone(),
         how: channel.to_string(),
-        text: trimmed_text,
+        text: trimmed_text.clone(),
         status: modal.status,
+        repeat: modal.repeat,
     };
     save_item(&item, &app.people_config).map_err(|e| e.to_string())?;
     if let Some(idx) = modal.item_idx {
@@ -182,12 +231,35 @@ fn save_standalone_item(app: &mut App, modal: &StandaloneItemModal) -> Result<()
     } else {
         app.items.push(item);
     }
+
+    let mut spawned_msg = String::new();
+    let transitioned_to_closed = modal.item_idx.is_some()
+        && modal.initial_status == ItemStatus::Todo
+        && matches!(modal.status, ItemStatus::Done | ItemStatus::Skipped);
+    if transitioned_to_closed {
+        if let Some(next_date) = modal.repeat.next_date(&trimmed_date) {
+            let next_filename =
+                next_available_item_filename(&app.cm_path, &next_date, &trimmed_text);
+            let next_item = Item {
+                filename: next_filename.clone(),
+                date: next_date.clone(),
+                how: channel.to_string(),
+                text: trimmed_text,
+                status: ItemStatus::Todo,
+                repeat: modal.repeat,
+            };
+            save_item(&next_item, &app.people_config).map_err(|e| e.to_string())?;
+            app.items.push(next_item);
+            spawned_msg = format!(" Scheduled next occurrence for {next_date}.");
+        }
+    }
+
     app.normalize_table_selection();
     let short_name = Path::new(&filename)
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or(&filename);
-    app.status_message = Some(format!("Saved item {short_name}."));
+    app.status_message = Some(format!("Saved item {short_name}.{spawned_msg}"));
     Ok(())
 }
 
@@ -248,18 +320,20 @@ pub(crate) fn handle_standalone_item_modal_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Tab => {
             modal.field = match modal.field {
-                ItemField::Status => ItemField::Date,
-                ItemField::Date => ItemField::How,
-                ItemField::How => ItemField::Text,
-                ItemField::Text => ItemField::Status,
+                StandaloneField::Status => StandaloneField::Repeat,
+                StandaloneField::Repeat => StandaloneField::Date,
+                StandaloneField::Date => StandaloneField::How,
+                StandaloneField::How => StandaloneField::Text,
+                StandaloneField::Text => StandaloneField::Status,
             };
         }
         KeyCode::BackTab => {
             modal.field = match modal.field {
-                ItemField::Status => ItemField::Text,
-                ItemField::Date => ItemField::Status,
-                ItemField::How => ItemField::Date,
-                ItemField::Text => ItemField::How,
+                StandaloneField::Status => StandaloneField::Text,
+                StandaloneField::Repeat => StandaloneField::Status,
+                StandaloneField::Date => StandaloneField::Repeat,
+                StandaloneField::How => StandaloneField::Date,
+                StandaloneField::Text => StandaloneField::How,
             };
         }
         KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -277,16 +351,19 @@ pub(crate) fn handle_standalone_item_modal_key(app: &mut App, key: KeyEvent) {
             return;
         }
         _ => match modal.field {
-            ItemField::Status => handle_status_key(&mut modal.status, key.code),
-            ItemField::How => handle_how_key(&mut modal.how, &app.people_config.channels, key.code),
-            ItemField::Date => apply_text_edit_key_with_clipboard(
+            StandaloneField::Status => handle_status_key(&mut modal.status, key.code),
+            StandaloneField::Repeat => handle_repeat_key(&mut modal.repeat, key.code),
+            StandaloneField::How => {
+                handle_how_key(&mut modal.how, &app.people_config.channels, key.code)
+            }
+            StandaloneField::Date => apply_text_edit_key_with_clipboard(
                 &mut modal.date,
                 &mut modal.date_cursor,
                 key,
                 &mut app.clipboard,
                 false,
             ),
-            ItemField::Text => {
+            StandaloneField::Text => {
                 textarea_input_with_clipboard(&mut modal.text_area, key, &mut app.clipboard);
             }
         },
@@ -333,28 +410,33 @@ pub(crate) fn draw_standalone_item_modal(frame: &mut Frame, modal: &StandaloneIt
         return;
     }
 
-    let status_prefix = if modal.field == ItemField::Status {
+    let status_prefix = if modal.field == StandaloneField::Status {
         "> "
     } else {
         "  "
     };
-    let date_prefix = if modal.field == ItemField::Date {
+    let repeat_prefix = if modal.field == StandaloneField::Repeat {
         "> "
     } else {
         "  "
     };
-    let how_prefix = if modal.field == ItemField::How {
+    let date_prefix = if modal.field == StandaloneField::Date {
         "> "
     } else {
         "  "
     };
-    let text_prefix = if modal.field == ItemField::Text {
+    let how_prefix = if modal.field == StandaloneField::How {
+        "> "
+    } else {
+        "  "
+    };
+    let text_prefix = if modal.field == StandaloneField::Text {
         "> "
     } else {
         "  "
     };
     let how_str = modal.how.as_deref().unwrap_or("<None>");
-    let date_display = if modal.field == ItemField::Date {
+    let date_display = if modal.field == StandaloneField::Date {
         insert_cursor_marker(&modal.date, modal.date_cursor)
     } else {
         modal.date.clone()
@@ -375,7 +457,7 @@ pub(crate) fn draw_standalone_item_modal(frame: &mut Frame, modal: &StandaloneIt
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),
+            Constraint::Length(4),
             Constraint::Min(3),
             Constraint::Length(1),
         ])
@@ -386,13 +468,17 @@ pub(crate) fn draw_standalone_item_modal(frame: &mut Frame, modal: &StandaloneIt
             "{status_prefix}Status (↑/↓/Space): {}",
             modal.status.label()
         )),
+        Line::from(format!(
+            "{repeat_prefix}Repeat (↑/↓/Space): {}",
+            modal.repeat.label()
+        )),
         Line::from(format!("{date_prefix}Date (YYYY.MM.DD) : {date_display}")),
         Line::from(format!("{how_prefix}How (↑/↓ or char) : {how_str}")),
     ];
     frame.render_widget(Paragraph::new(meta_lines), chunks[0]);
 
     let mut ta = (*modal.text_area).clone();
-    let text_border_style = if modal.field == ItemField::Text {
+    let text_border_style = if modal.field == StandaloneField::Text {
         Style::default().fg(Color::Yellow)
     } else {
         Style::default().fg(Color::DarkGray)
@@ -435,15 +521,18 @@ mod tests {
             how: "Email".to_string(),
             text: String::new(),
             status: ItemStatus::Todo,
+            repeat: Recurrence::None,
         };
         let mut modal = StandaloneItemModal::for_existing(0, &empty_item);
         handle_paste(&mut modal, "abc");
-        modal.field = ItemField::Date;
+        modal.field = StandaloneField::Date;
         handle_paste(&mut modal, "1");
-        modal.field = ItemField::Status;
+        modal.field = StandaloneField::Status;
         handle_paste(&mut modal, "x");
         handle_status_key(&mut modal.status, KeyCode::Char('z'));
         handle_status_key(&mut modal.status, KeyCode::Tab);
+        handle_repeat_key(&mut modal.repeat, KeyCode::Char('z'));
+        handle_repeat_key(&mut modal.repeat, KeyCode::Tab);
         handle_how_key(&mut modal.how, &[], KeyCode::Char('z'));
         handle_how_key(&mut modal.how, &[], KeyCode::Tab);
 
@@ -451,10 +540,11 @@ mod tests {
         let backend = TestBackend::new(80, 24);
         let mut term = Terminal::new(backend).unwrap();
         for f in [
-            ItemField::Status,
-            ItemField::Date,
-            ItemField::How,
-            ItemField::Text,
+            StandaloneField::Status,
+            StandaloneField::Repeat,
+            StandaloneField::Date,
+            StandaloneField::How,
+            StandaloneField::Text,
         ] {
             modal.field = f;
             term.draw(|frame| draw_standalone_item_modal(frame, &modal))
@@ -478,10 +568,13 @@ mod tests {
         assert!(app.item_modal.as_ref().unwrap().confirm_close.is_none());
 
         // Exercise Tab from How -> Text and typing in Date
-        app.item_modal.as_mut().unwrap().field = ItemField::How;
+        app.item_modal.as_mut().unwrap().field = StandaloneField::How;
         handle_standalone_item_modal_key(&mut app, KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
-        assert_eq!(app.item_modal.as_ref().unwrap().field, ItemField::Text);
-        app.item_modal.as_mut().unwrap().field = ItemField::Date;
+        assert_eq!(
+            app.item_modal.as_ref().unwrap().field,
+            StandaloneField::Text
+        );
+        app.item_modal.as_mut().unwrap().field = StandaloneField::Date;
         handle_standalone_item_modal_key(
             &mut app,
             KeyEvent::new(KeyCode::Left, KeyModifiers::NONE),
