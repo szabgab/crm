@@ -252,53 +252,20 @@ pub fn handle_company_paste(screen: &mut Screen, text: &str) {
     }
 }
 
+const COMPANY_KEYS_MD: &str = include_str!("../spec/tui-company-keys.md");
+
 pub fn help_entries(
     screen: &Screen,
     page_size: usize,
 ) -> Option<(&'static str, Vec<(&'static str, String)>)> {
-    let page_desc = format!("Jump {page_size} items up/down");
     match screen {
         Screen::CompanyDetail(_) => Some((
             "Company Detail & Edit View",
-            vec![
-                (
-                    "Up / k, Down / j",
-                    "Move focus between fields and meetups".to_string(),
-                ),
-                ("PageUp / PageDown", page_desc),
-                ("Home / End", "Jump to first / last item".to_string()),
-                (
-                    "Tab / Shift+Tab",
-                    "Jump between Metadata and Meetups sections".to_string(),
-                ),
-                ("Enter / e", "Edit focused field or meetup".to_string()),
-                ("Ctrl+A", "Add a new meetup".to_string()),
-                ("d", "Delete focused meetup (with confirmation)".to_string()),
-                ("Ctrl+S", "Validate and save company YAML file".to_string()),
-                ("Esc / <", "Return to Companies listing".to_string()),
-                ("h", "Show / close this help window".to_string()),
-            ],
+            crate::tui::parse_help_entries_md(COMPANY_KEYS_MD, page_size),
         )),
         Screen::NewCompany(_) => Some((
             "New Company Form",
-            vec![
-                ("Up / k, Down / j", "Move focus between fields".to_string()),
-                ("PageUp / PageDown", page_desc),
-                ("Home / End", "Jump to first / last item".to_string()),
-                (
-                    "Tab / Shift+Tab",
-                    "Jump between Metadata and Meetups sections".to_string(),
-                ),
-                ("Enter / e", "Edit focused field or meetup".to_string()),
-                ("Ctrl+A", "Add a new meetup".to_string()),
-                ("d", "Delete focused meetup".to_string()),
-                (
-                    "Ctrl+S",
-                    "Validate and save the new company YAML file".to_string(),
-                ),
-                ("Esc", "Cancel and return to Companies listing".to_string()),
-                ("h", "Show / close this help window".to_string()),
-            ],
+            crate::tui::parse_help_entries_md(COMPANY_KEYS_MD, page_size),
         )),
         _ => None,
     }
@@ -819,21 +786,16 @@ fn handle_company_confirm_delete_key(
     key: KeyEvent,
 ) -> Option<CompanyModal> {
     if let CompanyModal::ConfirmDeleteMeetup { index } = modal {
-        let decision = if key.code == KeyCode::Enter {
-            ConfirmDecision::Confirmed
-        } else {
-            parse_yes_no_key(key.code)
-        };
-        match decision {
-            ConfirmDecision::Confirmed => {
+        match (key.code, parse_yes_no_key(key.code)) {
+            (KeyCode::Enter, _) | (_, ConfirmDecision::Confirmed) => {
                 if index < st.draft.meetups.len() {
                     st.draft.meetups.remove(index);
                 }
                 st.clamp_focus();
                 return None;
             }
-            ConfirmDecision::Cancelled => return None,
-            ConfirmDecision::Pending => {}
+            (_, ConfirmDecision::Cancelled) => return None,
+            (_, ConfirmDecision::Pending) => {}
         }
     }
     Some(modal)

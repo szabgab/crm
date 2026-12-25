@@ -70,31 +70,13 @@ pub fn normalize_google_contacts_selection(app: &mut App) {
     table_normalize(&mut app.google_contacts_table_state, len);
 }
 
+const GOOGLE_KEYS_MD: &str = include_str!("../spec/tui-google-keys.md");
+const GOOGLE_DETAIL_KEYS_MD: &str = include_str!("../spec/tui-google-detail-keys.md");
+
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
     (
         "Google Contacts Listing",
-        vec![
-            ("Up / k", "Move selection up one row".to_string()),
-            ("Down / j", "Move selection down one row".to_string()),
-            (
-                "PageUp / PageDown",
-                format!("Jump {page_size} rows up/down"),
-            ),
-            ("Home / End", "Jump to first / last row".to_string()),
-            ("Enter", "View contact details (read-only)".to_string()),
-            (
-                "/",
-                "Search by first, middle, or last name (Up/Down/PgUp/PgDn navigate while typing)"
-                    .to_string(),
-            ),
-            (
-                "Tab / Shift+Tab",
-                "Switch to next / previous list view".to_string(),
-            ),
-            ("Ctrl+G", "Open view switcher popup".to_string()),
-            ("h", "Show / close this help window".to_string()),
-            ("q", "Quit the application".to_string()),
-        ],
+        crate::tui::parse_help_entries_md(GOOGLE_KEYS_MD, page_size),
     )
 }
 
@@ -318,18 +300,7 @@ pub fn draw_google_contacts_list(app: &mut App, frame: &mut Frame) {
 pub fn detail_help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
     (
         "Google Contact Details (Read-Only)",
-        vec![
-            ("Up / k", "Scroll up one line".to_string()),
-            ("Down / j", "Scroll down one line".to_string()),
-            (
-                "PageUp / PageDown",
-                format!("Scroll {page_size} lines up/down"),
-            ),
-            ("Home / End", "Jump to top / bottom".to_string()),
-            ("Esc / <", "Return to Google Contacts listing".to_string()),
-            ("h", "Show / close this help window".to_string()),
-            ("q", "Quit the application".to_string()),
-        ],
+        crate::tui::parse_help_entries_md(GOOGLE_DETAIL_KEYS_MD, page_size),
     )
 }
 

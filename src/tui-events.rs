@@ -231,54 +231,21 @@ pub fn handle_event_paste(screen: &mut Screen, text: &str) {
     }
 }
 
+const EVENTS_KEYS_MD: &str = include_str!("../spec/tui-events-keys.md");
+const EVENT_DETAIL_KEYS_MD: &str = include_str!("../spec/tui-event-detail-keys.md");
+
 pub fn help_entries(
     screen: &Screen,
     page_size: usize,
 ) -> Option<(&'static str, Vec<(&'static str, String)>)> {
-    let page_desc = format!("Move +/- {page_size} items");
     match screen {
         Screen::EventsList => Some((
             "Events Listing",
-            vec![
-                ("Up / k", "Move selection up one row".to_string()),
-                ("Down / j", "Move selection down one row".to_string()),
-                ("PageUp / PageDown", page_desc),
-                ("Home / End", "Jump to first / last row".to_string()),
-                ("Enter", "Open Event Detail & Checklist view".to_string()),
-                ("Ctrl+A", "Create a new event file in events/".to_string()),
-                (
-                    "Tab / Shift+Tab",
-                    "Switch to next / previous list view".to_string(),
-                ),
-                ("Ctrl+G", "Open view switcher popup".to_string()),
-                ("h", "Show / close this help window".to_string()),
-                ("q", "Quit the application".to_string()),
-            ],
+            crate::tui::parse_help_entries_md(EVENTS_KEYS_MD, page_size),
         )),
         Screen::EventDetail(_) | Screen::NewEvent(_) => Some((
             "Event Detail & Checklist View",
-            vec![
-                (
-                    "Up / k, Down / j",
-                    "Move focus between fields and tasks".to_string(),
-                ),
-                ("PageUp / PageDown", page_desc),
-                ("Home / End", "Jump to first / last item".to_string()),
-                (
-                    "Tab / Shift+Tab",
-                    "Jump between Metadata and Tasks".to_string(),
-                ),
-                (
-                    "Enter / e",
-                    "Edit focused field or toggle focused task".to_string(),
-                ),
-                (
-                    "Space",
-                    "Toggle focused task between [ ] and [x]".to_string(),
-                ),
-                ("Ctrl+S", "Validate and save event YAML".to_string()),
-                ("Esc", "Return to Events listing".to_string()),
-            ],
+            crate::tui::parse_help_entries_md(EVENT_DETAIL_KEYS_MD, page_size),
         )),
         _ => None,
     }

@@ -133,7 +133,7 @@ The full-screen view is divided into navigable sections:
 ### Navigation & Editing Behavior
 
 #### View Mode Keybindings
-See [spec/tui-view-mode-keys.md](tui-view-mode-keys.md).
+See [spec/tui-view-mode-keys.md](tui-view-mode-keys.md) (and [spec/tui-new-person-keys.md](tui-new-person-keys.md) for `NewPersonView`).
 
 #### Edit Mode & Input Widgets
 Depending on the type of the focused field, entering **Edit Mode** presents an appropriate widget:

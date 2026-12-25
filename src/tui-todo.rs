@@ -219,31 +219,12 @@ fn select_last_row(app: &mut App) {
     table_select_last(&mut app.table_state, len);
 }
 
+const TODO_KEYS_MD: &str = include_str!("../spec/tui-todo-keys.md");
+
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
-    let page_desc = format!("Move selection up/down {page_size} rows");
     (
         "TODOs & People Listing",
-        vec![
-            ("Up / k", "Move selection up one row".to_string()),
-            ("Down / j", "Move selection down one row".to_string()),
-            ("PageUp / PageDown", page_desc),
-            ("Home / End", "Jump to first / last row".to_string()),
-            (
-                "Enter",
-                "Open Person Detail & Edit view for selected row".to_string(),
-            ),
-            (
-                "/",
-                "Start live search (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
-            ),
-            ("m / Tab", "Switch to Meetups listing".to_string()),
-            ("Ctrl+G", "Open view switcher popup".to_string()),
-            ("p", "Postpone selected TODO".to_string()),
-            ("Ctrl+A", "Create a new item in items/".to_string()),
-            ("d", "Delete selected TODO (with confirmation)".to_string()),
-            ("h", "Show / close this help window".to_string()),
-            ("q", "Quit the application".to_string()),
-        ],
+        crate::tui::parse_help_entries_md(TODO_KEYS_MD, page_size),
     )
 }
 

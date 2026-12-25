@@ -41,14 +41,4 @@
 
 ## 4. Navigation & Keybindings
 
-- `Up` / `k`, `Down` / `j`: Move focus between fields and meetups.
-- `PageUp` / `PageDown`: Jump `tui.page_size` items up/down.
-- `Home` / `End`: Jump to the first / last item.
-- `Tab` / `Shift+Tab`: Jump between Metadata fields and Meetups section.
-- `Enter` / `e`: Open the edit modal for the focused field or meetup (`Date*`, `Group*`, `Comments`).
-- `Ctrl+A`: Add a new meetup entry and immediately open the meetup editor modal.
-- `d`: Delete the focused meetup entry (with confirmation popup).
-- `Ctrl+S`: Validate and save the company YAML file, then return to `CompaniesListView`.
-- `Esc` / `<`: Return to `CompaniesListView` (or open **Unsaved Company** prompt if modified/new).
-- `h`: Open/close the Help popup.
-- `q`: Quit the application.
+See [spec/tui-company-keys.md](tui-company-keys.md).

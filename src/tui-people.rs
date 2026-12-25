@@ -99,35 +99,12 @@ pub fn normalize_people_selection(app: &mut App) {
     table_normalize(&mut app.people_table_state, len);
 }
 
+const PEOPLE_KEYS_MD: &str = include_str!("../spec/tui-people-keys.md");
+
 pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, String)>) {
     (
         "People Listing",
-        vec![
-            ("Up / k", "Move selection up one row".to_string()),
-            ("Down / j", "Move selection down one row".to_string()),
-            (
-                "PageUp / PageDown",
-                format!("Jump {page_size} rows up/down"),
-            ),
-            ("Home / End", "Jump to first / last row".to_string()),
-            ("Enter", "Open Person Detail & Edit view".to_string()),
-            ("Ctrl+A", "Add a new person".to_string()),
-            (
-                "d",
-                "Delete selected person (with confirmation)".to_string(),
-            ),
-            (
-                "/",
-                "Filter by country or status (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
-            ),
-            (
-                "Tab / Shift+Tab",
-                "Switch to next / previous list view".to_string(),
-            ),
-            ("Ctrl+G", "Open view switcher popup".to_string()),
-            ("h", "Show / close this help window".to_string()),
-            ("q", "Quit the application".to_string()),
-        ],
+        crate::tui::parse_help_entries_md(PEOPLE_KEYS_MD, page_size),
     )
 }
 

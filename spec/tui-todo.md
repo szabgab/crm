@@ -56,21 +56,4 @@
 
 ## 4. Keybindings (`TodoListView`)
 
-| Key | Action |
-| :--- | :--- |
-| `Up` / `k` | Move selection up one row. |
-| `Down` / `j` | Move selection down one row. |
-| `PageUp` | Move selection up `tui.page_size` rows (default `20`, clamped to the first row). |
-| `PageDown` | Move selection down `tui.page_size` rows (default `20`, clamped to the last row). |
-| `Home` | Jump selection to the first row. |
-| `End` | Jump selection to the last row. |
-| `Enter` | Open full-screen `PersonDetailView` for the selected row's `Person` (with focus on that `Todo` item), or open the **Edit Item** modal for a standalone item from `<cm>/items/`. When a recurring standalone item (`repeat` is `daily`, `weekly`, `monthly`, or `yearly`) transitions from `todo` to `done` or `skipped`, a new `todo` item file is automatically created for the next occurrence date (calculated from the scheduled `date`, clamping month-end dates). |
-| `/` | Focus the search input bar. Typing filters the list live; `Up`/`Down`, `PageUp`/`PageDown`, and `Home`/`End` navigate the filtered list while in search mode; `Enter` keeps the filter and returns focus to the table; `Esc` clears the filter while in search mode. |
-| `m` | Switch to `MeetupsListView` to view all company meetups. |
-| `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
-| `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
-| `Ctrl+A` | Open the **New Item** modal to create a new standalone item (`status`, `repeat`, `date`, `how`, `text`) saved as a YAML file in `<cm>/items/`. |
-| `d` | Open a **Confirm Delete TODO** popup for the selected TODO item or standalone item (no default action; requires pressing `y` to delete or `n` / `Esc` to cancel). |
-| `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
-| `q` | Exit the TUI and restore the terminal. |
-| `Esc` | If a search filter is active, clears the filter and restores the full list (does not quit the application). |
+See [spec/tui-todo-keys.md](tui-todo-keys.md).

@@ -37,15 +37,7 @@
   - `people.channels`: item count and preview
   - `people.statuses`: item count and preview
 - Navigation & Actions:
-  - `Up` / `k`, `Down` / `j`: Move selection up/down.
-  - `Home` / `End`: Jump to first/last field.
-  - `Enter` / `e`:
-    - On `tui.page_size`: opens a single-line text input modal; validates a positive integer (`>= 1`).
-    - On any of the 5 list fields: opens the **Config List Editor** for that field.
-  - `Ctrl+S`: Save `<cm>/config.toml` (and any renamed values in `people/*.yaml`) and return.
-  - `Esc`: Return to originating list (or prompt if unsaved changes exist).
-  - `h`: Open/close the Help popup.
-  - `q`: Quit the application.
+  - See [spec/tui-config-keys.md](tui-config-keys.md) and [spec/tui-config-list-keys.md](tui-config-list-keys.md).
 
 ---
 
@@ -53,11 +45,7 @@
 
 - Displays items sorted alphabetically (case-insensitively, with exact-string tiebreak).
 - Navigation & Filtering:
-  - `Up` / `k`, `Down` / `j`: Move selection up/down.
-  - `PageUp` / `PageDown`: Jump `tui.page_size` items up/down.
-  - `Home` / `End`: Jump to first/last item.
-  - `/`: Activate live case-insensitive filter (with `deunicode` matching and substring highlighting); `Enter` applies filter, `Esc` clears filter.
-  - `Esc`: Close the list editor (or clear active filter first) and return to `ConfigView`.
+  - See [spec/tui-config-list-keys.md](tui-config-list-keys.md).
 - Editing Actions:
   - `Ctrl+A`: Open a text input modal to add a new value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted.
   - `Enter` / `e`: Open a text input modal to rename the selected value. Trims whitespace; rejects empty strings and duplicate entries; keeps list sorted. Records the rename so saving `ConfigView` updates all `Person` records referencing the old value.

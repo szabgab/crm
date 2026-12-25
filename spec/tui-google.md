@@ -23,16 +23,7 @@ First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonet
 - Matching substrings in `First Name`, `Middle Name`, and `Last Name` are highlighted when a search query is present.
 
 ## Keybindings
-- `Up` / `k`, `Down` / `j`: Move selection up/down one row.
-- `PageUp` / `PageDown`: Jump `page_size` rows up/down.
-- `Home` / `End`: Jump to first/last row.
-- `Enter`: Open the read-only `GoogleContactDetailView` for the selected contact.
-- `/`: Enter search mode (matches across `First Name`, `Middle Name`, and `Last Name`, case-insensitive & deunicoded; `Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing, `Enter` applies, `Esc` clears).
-- `Esc`: When a search filter is applied, clears the filter and restores the full list.
-- `Tab` / `Shift+Tab`: Cycle to next/previous list view.
-- `Ctrl+G`: Open the view switcher popup (`[g] Google Contacts`).
-- `h`: Open/close help window.
-- `q`: Quit.
+See [spec/tui-google-keys.md](tui-google-keys.md).
 
 ---
 
@@ -46,9 +37,4 @@ Implemented in `src/tui-google.rs` as a read-only viewer for individual contacts
 - **Footer**: Shows scrolling and navigation shortcuts.
 
 ## Keybindings
-- `Up` / `k`, `Down` / `j`: Scroll up/down one line.
-- `PageUp` / `PageDown`: Scroll `page_size` lines up/down.
-- `Home` / `End`: Jump to top/bottom.
-- `Esc` / `<`: Return to `GoogleContactsListView`.
-- `h`: Open/close help window.
-- `q`: Quit.
+See [spec/tui-google-detail-keys.md](tui-google-detail-keys.md).

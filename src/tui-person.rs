@@ -208,48 +208,20 @@ impl DetailState {
 }
 
 const VIEW_MODE_KEYS_MD: &str = include_str!("../spec/tui-view-mode-keys.md");
-
-fn parse_view_mode_help_entries(page_size: usize) -> Vec<(&'static str, String)> {
-    let page_str = page_size.to_string();
-    VIEW_MODE_KEYS_MD
-        .lines()
-        .filter_map(|line| {
-            let rest = line.strip_prefix("- ")?;
-            let (raw_key, raw_desc) = rest.split_once(": ")?;
-            let key = raw_key.trim().trim_matches('`');
-            let desc = raw_desc.trim().replace("{page_size}", &page_str);
-            Some((key, desc))
-        })
-        .collect()
-}
+const NEW_PERSON_KEYS_MD: &str = include_str!("../spec/tui-new-person-keys.md");
 
 pub fn help_entries(
     screen: &Screen,
     page_size: usize,
 ) -> Option<(&'static str, Vec<(&'static str, String)>)> {
-    let page_desc = format!("Jump {page_size} items up/down");
     match screen {
         Screen::PersonDetail(_) => Some((
             "Person Detail & Edit View",
-            parse_view_mode_help_entries(page_size),
+            crate::tui::parse_help_entries_md(VIEW_MODE_KEYS_MD, page_size),
         )),
         Screen::NewPerson(_) => Some((
             "New Person Form",
-            vec![
-                ("Up / k, Down / j", "Move focus between fields".to_string()),
-                ("PageUp / PageDown", page_desc),
-                ("Home / End", "Jump to first / last item".to_string()),
-                ("Tab / Shift+Tab", "Jump between sections".to_string()),
-                ("Enter / e", "Edit focused field".to_string()),
-                ("Ctrl+A", "Add a TODO or Event item".to_string()),
-                ("d", "Delete focused TODO or Event".to_string()),
-                (
-                    "Ctrl+S",
-                    "Validate and save the new person YAML file".to_string(),
-                ),
-                ("Esc", "Cancel and return to listing".to_string()),
-                ("h", "Show / close this help window".to_string()),
-            ],
+            crate::tui::parse_help_entries_md(NEW_PERSON_KEYS_MD, page_size),
         )),
         _ => None,
     }

@@ -107,16 +107,7 @@ When `crm --validate` is run:
    - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | Ctrl+A: New | Tab: TODOs | h: Help | q: Quit`.
 
 #### Keybindings (`EventsView`)
-| Key | Action |
-| :--- | :--- |
-| `Up` / `Down` (`j` / `k`) | Move selection up / down. |
-| `PageUp` / `PageDown` | Move selection up / down `tui.page_size` rows. |
-| `Home` / `End` | Jump to first / last event. |
-| `Enter` | Open `EventDetailView` for the selected event. |
-| `Ctrl+A` | Open `NewEventView` to create a new event in `<cm>/events/`. |
-| `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
-| `h` | Open/close the Help popup. |
-| `q` | Quit the application. |
+See [spec/tui-events-keys.md](tui-events-keys.md).
 
 ---
 
@@ -151,17 +142,7 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
    - Pressing `Space` or `Enter` on a checklist item toggles whether that task is in `done_tasks` and immediately persists the updated YAML file.
 
 #### Keybindings (`EventDetailView`)
-| Key | Action |
-| :--- | :--- |
-| `Up` / `Down` (`j` / `k`) | Move focus between metadata fields and checklist tasks. |
-| `PageUp` / `PageDown` | Move focus up / down `tui.page_size` items. |
-| `Home` / `End` | Jump to first / last item. |
-| `Tab` / `Shift+Tab` | Jump between Metadata section and Task Checklist section. |
-| `Enter` / `e` | Edit focused metadata field, or toggle focused checklist task. |
-| `Space` | Toggle focused checklist task between done (`[x]`) and remaining (`[ ]`). |
-| `Ctrl+S` | Explicitly validate and save YAML file. |
-| `h` | Open/close the Help popup. |
-| `Esc` | Return to `EventsView`. |
+See [spec/tui-event-detail-keys.md](tui-event-detail-keys.md).
 
 ---
 

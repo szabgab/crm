@@ -51,17 +51,4 @@
 ## 4. Navigation & Keybindings (`PeopleListView`)
 
 - Reached via `Tab` / `Shift+Tab` in the list-view cycle (see `spec/tui.md`).
-
-| Key | Action |
-| :--- | :--- |
-| `Up` / `k` | Move selection up one row. |
-| `Down` / `j` | Move selection down one row. |
-| `PageUp` / `PageDown` | Jump `tui.page_size` rows up/down (clamped to bounds). |
-| `Home` / `End` | Jump to the first / last row. |
-| `Enter` | Open `PersonDetailView` for the selected person (leaving `PersonDetailView` returns to `PeopleListView`). |
-| `Ctrl+A` | Open `NewPersonView` to add a new person (leaving `NewPersonView` returns to `PeopleListView`). |
-| `d` | Open a **Confirm Delete Person** popup for the selected person (requires pressing `y` to permanently delete the `.yaml` file, or `n` / `Esc` to cancel). |
-| `/` | Activate country/status filter input (`Up`/`Down`/`PageUp`/`PageDown`/`Home`/`End` navigate while typing; `Enter` applies; `Esc` clears while typing). |
-| `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
-| `h` | Open/close the Help popup. |
-| `q` | Quit the application. |
+- See [spec/tui-people-keys.md](tui-people-keys.md).

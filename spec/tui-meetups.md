@@ -24,13 +24,4 @@
 ## 3. Navigation & Keybindings (`MeetupsListView`)
 
 - Reached via `m` from `TodoListView`, or via `Tab` / `Shift+Tab` in the list-view cycle (see `spec/tui.md`).
-- `Up` / `k`: Move selection up one row.
-- `Down` / `j`: Move selection down one row.
-- `PageUp`: Move selection up `tui.page_size` rows (clamped to the first row).
-- `PageDown`: Move selection down `tui.page_size` rows (clamped to the last row).
-- `Home`: Jump selection to the first row.
-- `End`: Jump selection to the last row.
-- `Tab` / `Shift+Tab`: Switch to the next / previous list view (see `spec/tui.md`).
-- `t` / `m`: Switch back to `TodoListView`.
-- `h`: Open/close the **Help** popup window.
-- `q`: Exit the TUI and restore the terminal.
+- See [spec/tui-meetups-keys.md](tui-meetups-keys.md).

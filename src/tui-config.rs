@@ -258,6 +258,9 @@ pub fn handle_config_paste(screen: &mut Screen, text: &str) {
     }
 }
 
+const CONFIG_KEYS_MD: &str = include_str!("../spec/tui-config-keys.md");
+const CONFIG_LIST_KEYS_MD: &str = include_str!("../spec/tui-config-list-keys.md");
+
 pub fn help_entries(
     screen: &Screen,
     page_size: usize,
@@ -268,46 +271,12 @@ pub fn help_entries(
     if st.list_editor.is_some() {
         return Some((
             "Config List Editor",
-            vec![
-                ("Up / k", "Move selection up one item".to_string()),
-                ("Down / j", "Move selection down one item".to_string()),
-                (
-                    "PageUp / PageDown",
-                    format!("Jump {page_size} items up/down"),
-                ),
-                ("Home / End", "Jump to first / last item".to_string()),
-                ("/", "Filter items (Enter applies, Esc clears)".to_string()),
-                ("Ctrl+A", "Add a new value".to_string()),
-                ("Enter / e", "Rename selected value".to_string()),
-                ("d", "Delete selected value (blocked if in use)".to_string()),
-                ("Esc", "Return to Config overview".to_string()),
-                ("h", "Show / close this help window".to_string()),
-            ],
+            crate::tui::parse_help_entries_md(CONFIG_LIST_KEYS_MD, page_size),
         ));
     }
     Some((
         "Config Editor (config.toml)",
-        vec![
-            (
-                "Up / k, Down / j",
-                "Move selection between fields".to_string(),
-            ),
-            ("Home / End", "Jump to first / last field".to_string()),
-            (
-                "Enter / e",
-                "Edit tui.page_size or open list editor".to_string(),
-            ),
-            (
-                "Ctrl+S",
-                "Validate and save config.toml (and renamed people)".to_string(),
-            ),
-            (
-                "Esc",
-                "Return to previous list (prompts if unsaved)".to_string(),
-            ),
-            ("h", "Show / close this help window".to_string()),
-            ("q", "Quit the application".to_string()),
-        ],
+        crate::tui::parse_help_entries_md(CONFIG_KEYS_MD, page_size),
     ))
 }
 
