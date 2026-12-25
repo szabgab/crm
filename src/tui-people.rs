@@ -7,8 +7,8 @@ use ratatui::Frame;
 
 use crate::tui::{
     highlight_matches, search_matches, table_normalize, table_page_down, table_page_up,
-    table_select_first, table_select_last, table_select_next, table_select_prev, App, DetailState,
-    PersonReturnTarget, Screen,
+    table_select_first, table_select_last, table_select_next, table_select_prev, App,
+    DeletePersonState, DetailState, PersonReturnTarget, Screen,
 };
 use crate::{company_display_name, is_company_mapped, Person};
 
@@ -112,6 +112,10 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ("Home / End", "Jump to first / last row".to_string()),
             ("Enter", "Open Person Detail & Edit view".to_string()),
             ("Ctrl+A", "Add a new person".to_string()),
+            (
+                "d",
+                "Delete selected person (with confirmation)".to_string(),
+            ),
             (
                 "/",
                 "Filter by country or status (Up/Down/PgUp/PgDn navigate while typing)".to_string(),
@@ -238,6 +242,19 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
         }
         KeyCode::End => {
             table_select_last(&mut app.people_table_state, len);
+        }
+        KeyCode::Char('d') => {
+            let rows = people_rows(app);
+            if let Some(selected) = app.people_table_state.selected() {
+                if let Some(row) = rows.get(selected) {
+                    if let Some(person) = app.people.get(row.person_idx) {
+                        app.delete_person_modal = Some(DeletePersonState {
+                            person_idx: row.person_idx,
+                            person_name: person.name.clone(),
+                        });
+                    }
+                }
+            }
         }
         KeyCode::Enter => {
             let rows = people_rows(app);
@@ -380,7 +397,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
     } else {
         let step = app.tui_config.effective_page_size();
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | d: Delete | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

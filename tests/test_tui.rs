@@ -7212,3 +7212,38 @@ fn test_tui_standalone_item_recurring_done_and_skipped() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_tui_people_list_delete_person_with_d() {
+    let dir = make_temp_cm_dir("people-delete");
+    copy_valid_people_to(&dir);
+    let people = read_people(dir.to_str().unwrap()).expect("read people");
+    let initial_len = people.len();
+    let today = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
+    let mut app = App::with_today(&dir, people, None, today);
+    app.screen = Screen::PeopleList;
+    crm::tui_people::normalize_people_selection(&mut app);
+
+    // Press 'd' to open Confirm Delete Person modal
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app.delete_person_modal.is_some());
+    let target_file = app.people[app.delete_person_modal.as_ref().unwrap().person_idx]
+        .filename
+        .clone();
+
+    // Cancel with 'n'
+    app.handle_key_event(key(KeyCode::Char('n')));
+    assert!(app.delete_person_modal.is_none());
+    assert_eq!(app.people.len(), initial_len);
+    assert!(std::path::Path::new(&target_file).exists());
+
+    // Press 'd' again and confirm with 'y'
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app.delete_person_modal.is_some());
+    app.handle_key_event(key(KeyCode::Char('y')));
+    assert!(app.delete_person_modal.is_none());
+    assert_eq!(app.people.len(), initial_len - 1);
+    assert!(!std::path::Path::new(&target_file).exists());
+
+    let _ = fs::remove_dir_all(&dir);
+}

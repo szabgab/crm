@@ -1512,6 +1512,7 @@ impl App {
                     Ok(()) => {
                         self.people.remove(state.person_idx);
                         self.normalize_table_selection();
+                        crate::tui_people::normalize_people_selection(self);
                         self.error_message = None;
                         self.status_message = Some(format!("Deleted {}.", state.person_name));
                     }
