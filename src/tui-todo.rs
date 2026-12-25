@@ -8,8 +8,7 @@ use ratatui::Frame;
 use crate::tui::{
     highlight_matches, search_matches, table_normalize, table_page_down, table_page_up,
     table_select_first, table_select_last, table_select_next, table_select_prev, todo_date_status,
-    todo_date_style_from_flags, App, DeletePersonState, DetailState, PostponeState, Screen,
-    TodoRow,
+    todo_date_style_from_flags, App, DeleteTodoState, DetailState, PostponeState, Screen, TodoRow,
 };
 use crate::tui_item::StandaloneItemModal;
 use crate::{
@@ -241,10 +240,7 @@ pub fn help_entries(page_size: usize) -> (&'static str, Vec<(&'static str, Strin
             ("Ctrl+G", "Open view switcher popup".to_string()),
             ("p", "Postpone selected TODO".to_string()),
             ("Ctrl+A", "Create a new item in items/".to_string()),
-            (
-                "d",
-                "Delete selected person (with confirmation)".to_string(),
-            ),
+            ("d", "Delete selected TODO (with confirmation)".to_string()),
             ("h", "Show / close this help window".to_string()),
             ("q", "Quit the application".to_string()),
         ],
@@ -336,13 +332,20 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
             let rows = due_todos(app);
             if let Some(selected) = app.table_state.selected() {
                 if let Some(row) = rows.get(selected) {
-                    if row.item_idx.is_none() {
-                        if let Some(person) = app.people.get(row.person_idx) {
-                            app.delete_person_modal = Some(DeletePersonState {
-                                person_idx: row.person_idx,
-                                person_name: person.name.clone(),
-                            });
-                        }
+                    if let Some(todo_idx) = row.todo_idx {
+                        app.delete_todo_modal = Some(DeleteTodoState {
+                            person_idx: Some(row.person_idx),
+                            todo_idx,
+                            item_idx: None,
+                            text: row.text.clone(),
+                        });
+                    } else if let Some(item_idx) = row.item_idx {
+                        app.delete_todo_modal = Some(DeleteTodoState {
+                            person_idx: None,
+                            todo_idx: 0,
+                            item_idx: Some(item_idx),
+                            text: row.text.clone(),
+                        });
                     }
                 }
             }

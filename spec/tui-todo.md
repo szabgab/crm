@@ -70,7 +70,7 @@
 | `Tab` / `Shift+Tab` | Switch to the next / previous list view (see `spec/tui.md`). |
 | `p` | Open the **Postpone TODO** popup for the selected `Todo` item: choose a preset (`a`: +1d, `b`: +3d, `c`: +7d, `d`: +14d, `e`: +30d, or `Up`/`Down` + `Enter`) or type custom digits + `Enter` to add days to `max(today, todo.date)` and save immediately. |
 | `Ctrl+A` | Open the **New Item** modal to create a new standalone item (`status`, `repeat`, `date`, `how`, `text`) saved as a YAML file in `<cm>/items/`. |
-| `d` | Open a **Confirm Delete Person** popup for the selected row's `Person` (no default action; requires pressing `y` to permanently delete the `.yaml` file or `n` / `Esc` to cancel). |
+| `d` | Open a **Confirm Delete TODO** popup for the selected TODO item or standalone item (no default action; requires pressing `y` to delete or `n` / `Esc` to cancel). |
 | `h` | Open/close a centered **Help** popup listing all keys and their actions for the current screen (available from any non-input screen; dismissed via `Esc`, `h`, `q`, `?`, or `Enter`). |
 | `q` | Exit the TUI and restore the terminal. |
 | `Esc` | If a search filter is active, clears the filter and restores the full list (does not quit the application). |

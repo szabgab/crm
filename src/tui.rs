@@ -439,6 +439,14 @@ pub struct DeletePersonState {
     pub person_name: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct DeleteTodoState {
+    pub person_idx: Option<usize>,
+    pub todo_idx: usize,
+    pub item_idx: Option<usize>,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ListScreen {
     Todo,
@@ -559,6 +567,7 @@ pub struct App {
     pub show_help: bool,
     pub postpone_modal: Option<PostponeState>,
     pub delete_person_modal: Option<DeletePersonState>,
+    pub delete_todo_modal: Option<DeleteTodoState>,
     pub view_jump_modal: Option<usize>,
     pub clipboard: String,
     pub should_quit: bool,
@@ -636,6 +645,7 @@ impl App {
             show_help: false,
             postpone_modal: None,
             delete_person_modal: None,
+            delete_todo_modal: None,
             view_jump_modal: None,
             clipboard: String::new(),
             should_quit: false,
@@ -738,6 +748,7 @@ impl App {
     fn is_input_active(&self) -> bool {
         if self.postpone_modal.is_some()
             || self.delete_person_modal.is_some()
+            || self.delete_todo_modal.is_some()
             || self.view_jump_modal.is_some()
             || self.item_modal.is_some()
         {
@@ -765,6 +776,7 @@ impl App {
             || self.error_message.is_some()
             || self.postpone_modal.is_some()
             || self.delete_person_modal.is_some()
+            || self.delete_todo_modal.is_some()
             || self.view_jump_modal.is_some()
         {
             return false;
@@ -796,6 +808,7 @@ impl App {
             || self.error_message.is_some()
             || self.postpone_modal.is_some()
             || self.delete_person_modal.is_some()
+            || self.delete_todo_modal.is_some()
             || self.view_jump_modal.is_some()
         {
             return false;
@@ -828,6 +841,7 @@ impl App {
             || self.error_message.is_some()
             || self.postpone_modal.is_some()
             || self.delete_person_modal.is_some()
+            || self.delete_todo_modal.is_some()
             || self.view_jump_modal.is_some()
         {
             return;
@@ -910,6 +924,10 @@ impl App {
         }
         if self.delete_person_modal.is_some() {
             self.handle_delete_person_key(key);
+            return;
+        }
+        if self.delete_todo_modal.is_some() {
+            self.handle_delete_todo_key(key);
             return;
         }
         if self.view_jump_modal.is_some() {
@@ -1231,6 +1249,9 @@ impl App {
         if let Some(del) = &self.delete_person_modal {
             self.draw_delete_person_popup(frame, del);
         }
+        if let Some(del) = &self.delete_todo_modal {
+            self.draw_delete_todo_popup(frame, del);
+        }
         if let Some(selected) = self.view_jump_modal {
             self.draw_view_jump_popup(frame, selected);
         }
@@ -1544,6 +1565,77 @@ impl App {
             Block::default()
                 .borders(Borders::ALL)
                 .title(" Confirm Delete Person ")
+                .border_style(Style::default().fg(Color::Red)),
+        )
+        .wrap(Wrap { trim: true });
+        frame.render_widget(p, popup);
+    }
+
+    fn handle_delete_todo_key(&mut self, key: KeyEvent) {
+        let Some(state) = self.delete_todo_modal.take() else {
+            return;
+        };
+
+        match key.code {
+            KeyCode::Char('y') | KeyCode::Char('Y') => {
+                if let Some(item_idx) = state.item_idx {
+                    let Some(item) = self.items.get(item_idx) else {
+                        return;
+                    };
+                    let filename = item.filename.clone();
+                    match std::fs::remove_file(&filename) {
+                        Ok(()) => {
+                            self.items.remove(item_idx);
+                            self.normalize_table_selection();
+                            self.error_message = None;
+                            self.status_message = Some("Deleted TODO item.".to_string());
+                        }
+                        Err(err) => {
+                            self.error_message = Some(format!("Failed to delete TODO: {err}"));
+                        }
+                    }
+                } else if let Some(person_idx) = state.person_idx {
+                    let Some(original) = self.people.get(person_idx).cloned() else {
+                        return;
+                    };
+                    let mut updated = original;
+                    if state.todo_idx >= updated.todo.len() {
+                        return;
+                    }
+                    updated.todo.remove(state.todo_idx);
+                    match save_person(&updated, self.today, &self.locations, &self.people_config) {
+                        Ok(()) => {
+                            self.people[person_idx] = updated;
+                            self.normalize_table_selection();
+                            self.error_message = None;
+                            self.status_message = Some("Deleted TODO item.".to_string());
+                        }
+                        Err(err) => {
+                            self.error_message = Some(format!("Failed to delete TODO: {err}"));
+                        }
+                    }
+                }
+            }
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {}
+            _ => {
+                self.delete_todo_modal = Some(state);
+            }
+        }
+    }
+
+    fn draw_delete_todo_popup(&self, frame: &mut Frame, state: &DeleteTodoState) {
+        let area = frame.area();
+        let popup = centered_rect(54, 30, area);
+        frame.render_widget(Clear, popup);
+
+        let p = Paragraph::new(format!(
+            "Delete TODO item?\n\n{}\n\nPress 'y' to confirm or 'n' / Esc to cancel.",
+            state.text
+        ))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Confirm Delete TODO ")
                 .border_style(Style::default().fg(Color::Red)),
         )
         .wrap(Wrap { trim: true });
@@ -3468,11 +3560,66 @@ mod tests {
             repeat: crate::Recurrence::None,
         });
         app.apply_postpone(None, 0, Some(0), 1);
-        assert!(app.error_message.is_some());
         assert!(app
             .error_message
             .as_deref()
             .is_some_and(|m| m.starts_with("Failed to postpone TODO:")));
+        app.error_message = None;
+
+        // handle_delete_todo_key edge branches
+        app.handle_delete_todo_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        app.delete_todo_modal = Some(DeleteTodoState {
+            person_idx: None,
+            todo_idx: 0,
+            item_idx: Some(99),
+            text: "missing".to_string(),
+        });
+        app.handle_delete_todo_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        app.delete_todo_modal = Some(DeleteTodoState {
+            person_idx: None,
+            todo_idx: 0,
+            item_idx: Some(0),
+            text: "bad file".to_string(),
+        });
+        app.handle_delete_todo_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        assert!(app.error_message.is_some());
+        app.error_message = None;
+
+        app.delete_todo_modal = Some(DeleteTodoState {
+            person_idx: Some(99),
+            todo_idx: 0,
+            item_idx: None,
+            text: "missing person".to_string(),
+        });
+        app.handle_delete_todo_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        app.delete_todo_modal = Some(DeleteTodoState {
+            person_idx: Some(0),
+            todo_idx: 99,
+            item_idx: None,
+            text: "missing todo".to_string(),
+        });
+        app.handle_delete_todo_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        app.delete_todo_modal = Some(DeleteTodoState {
+            person_idx: Some(0),
+            todo_idx: 0,
+            item_idx: None,
+            text: "save err".to_string(),
+        });
+        app.handle_delete_todo_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        assert!(app.error_message.is_some());
+        app.error_message = None;
+
+        // is_textarea_active / is_text_edit_active / handle_paste_event when delete_todo_modal is open
+        app.delete_todo_modal = Some(DeleteTodoState {
+            person_idx: Some(0),
+            todo_idx: 0,
+            item_idx: None,
+            text: "open".to_string(),
+        });
+        assert!(!app.is_textarea_active());
+        assert!(!app.is_text_edit_active());
+        app.handle_paste_event("ignored");
+        app.delete_todo_modal = None;
 
         // save_confirmed_close with invalid resumed ItemEditor & discard_confirmed_close with SingleEnum
         let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);

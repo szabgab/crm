@@ -3069,9 +3069,12 @@ fn test_tui_delete_person_requires_explicit_confirmation() {
     let mut app = App::with_today(&tmp, people, None, today)
         .with_locations(test_locations())
         .with_people_config(test_people_config());
+    app.screen = Screen::PeopleList;
+    crm::tui_people::normalize_people_selection(&mut app);
 
-    let first_row_name = app.due_todos()[0].person_name.clone();
-    let first_row_file = app.people[app.due_todos()[0].person_idx].filename.clone();
+    let people_rows = crm::tui_people::people_rows(&app);
+    let first_row_name = people_rows[0].name.clone();
+    let first_row_file = app.people[people_rows[0].person_idx].filename.clone();
 
     // Pressing 'd' opens Confirm Delete Person popup
     app.handle_key_event(key(KeyCode::Char('d')));
@@ -6163,8 +6166,11 @@ fn test_tui_coverage_gaps_round_five() {
         .contains("Invalid number of days"));
     app.handle_key_event(key(KeyCode::Esc)); // dismiss error
 
-    // 5. Delete person failure when file already removed (tui.rs:1392)
-    let target_file = app.people[0].filename.clone();
+    // 5. Delete person failure when file already removed (from PeopleList)
+    app.screen = Screen::PeopleList;
+    crm::tui_people::normalize_people_selection(&mut app);
+    let people_rows = crm::tui_people::people_rows(&app);
+    let target_file = app.people[people_rows[0].person_idx].filename.clone();
     let _ = fs::remove_file(&target_file);
     app.handle_key_event(key(KeyCode::Char('d')));
     app.handle_key_event(key(KeyCode::Char('y')));
@@ -6174,6 +6180,7 @@ fn test_tui_coverage_gaps_round_five() {
         .unwrap_or("")
         .contains("Failed to delete person"));
     app.handle_key_event(key(KeyCode::Esc)); // dismiss error
+    app.screen = Screen::TodoList;
 
     // 6. ItemEditor: Date field rendering + Status 'd'/'t' + How unknown key + Event->Todo (tui.rs:2206, 2222, 1899, 2858-2864)
     app.handle_key_event(key(KeyCode::Char('/')));
@@ -7120,9 +7127,12 @@ fn test_tui_standalone_item_edit_postpone_and_filter() {
         .with_items(vec![item]);
     assert_eq!(app.due_todos().len(), 1);
 
-    // Pressing 'd' on a standalone item does not open delete person modal
+    // Pressing 'd' on a standalone item opens Delete TODO modal (not Delete Person); Esc cancels
     app.handle_key_event(key(KeyCode::Char('d')));
     assert!(app.delete_person_modal.is_none());
+    assert!(app.delete_todo_modal.is_some());
+    app.handle_key_event(key(KeyCode::Esc));
+    assert!(app.delete_todo_modal.is_none());
 
     // Pressing 'p' on a standalone item postpones it
     app.handle_key_event(key(KeyCode::Char('p')));
@@ -7244,6 +7254,97 @@ fn test_tui_people_list_delete_person_with_d() {
     assert!(app.delete_person_modal.is_none());
     assert_eq!(app.people.len(), initial_len - 1);
     assert!(!std::path::Path::new(&target_file).exists());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_tui_todo_list_delete_todo_and_item_with_d() {
+    let dir = make_temp_cm_dir("todo-delete");
+    copy_valid_people_to(&dir);
+    let people = read_people(dir.to_str().unwrap()).expect("read people");
+    let today = NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
+
+    let item_path = dir
+        .join("items")
+        .join("2026-12-20-standalone.yaml")
+        .to_string_lossy()
+        .to_string();
+    let item = crm::Item {
+        filename: item_path.clone(),
+        date: "2026.12.20".to_string(),
+        how: "Email".to_string(),
+        text: "Standalone to delete".to_string(),
+        status: crm::ItemStatus::Todo,
+        repeat: crm::Recurrence::None,
+    };
+    crm::save_item(&item, &test_people_config()).unwrap();
+
+    let mut app = App::with_today(&dir, people, None, today)
+        .with_locations(test_locations())
+        .with_people_config(test_people_config())
+        .with_items(vec![item]);
+
+    // Select the standalone item (earliest date 2026.12.20? Let's find it)
+    let standalone_pos = app
+        .due_todos()
+        .iter()
+        .position(|r| r.item_idx.is_some())
+        .unwrap();
+    app.table_state.select(Some(standalone_pos));
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app.delete_todo_modal.is_some());
+    let popup = render_to_string(&mut app);
+    assert!(popup.contains("Confirm Delete TODO"));
+    assert!(popup.contains("Standalone to delete"));
+
+    // Enter / Space have no default action
+    app.handle_key_event(key(KeyCode::Enter));
+    assert!(app.delete_todo_modal.is_some());
+    app.handle_key_event(key(KeyCode::Char(' ')));
+    assert!(app.delete_todo_modal.is_some());
+
+    // Confirm with 'y' deletes the standalone item and its file
+    app.handle_key_event(key(KeyCode::Char('y')));
+    assert!(app.delete_todo_modal.is_none());
+    assert!(app.items.is_empty());
+    assert!(!std::path::Path::new(&item_path).exists());
+
+    // Now select a person's TODO item
+    let person_todo_pos = app
+        .due_todos()
+        .iter()
+        .position(|r| r.todo_idx.is_some())
+        .unwrap();
+    let row = app.due_todos()[person_todo_pos].clone();
+    let pidx = row.person_idx;
+    let initial_todos = app.people[pidx].todo.len();
+    app.table_state.select(Some(person_todo_pos));
+
+    // 'd' then 'n' cancels
+    app.handle_key_event(key(KeyCode::Char('d')));
+    assert!(app.delete_todo_modal.is_some());
+    app.handle_key_event(key(KeyCode::Char('n')));
+    assert!(app.delete_todo_modal.is_none());
+    assert_eq!(app.people[pidx].todo.len(), initial_todos);
+
+    // 'd' then 'y' deletes the TODO from the person and saves
+    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Char('y')));
+    assert!(app.delete_todo_modal.is_none());
+    assert!(app.error_message.is_none());
+    assert_eq!(app.people[pidx].todo.len(), initial_todos - 1);
+
+    // 'd' on a birthday or person-without-todos row does nothing
+    if let Some(non_todo_pos) = app
+        .due_todos()
+        .iter()
+        .position(|r| r.todo_idx.is_none() && r.item_idx.is_none())
+    {
+        app.table_state.select(Some(non_todo_pos));
+        app.handle_key_event(key(KeyCode::Char('d')));
+        assert!(app.delete_todo_modal.is_none());
+    }
 
     let _ = fs::remove_dir_all(&dir);
 }
