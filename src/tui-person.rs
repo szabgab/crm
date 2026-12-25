@@ -207,6 +207,22 @@ impl DetailState {
     }
 }
 
+const VIEW_MODE_KEYS_MD: &str = include_str!("../spec/tui-view-mode-keys.md");
+
+fn parse_view_mode_help_entries(page_size: usize) -> Vec<(&'static str, String)> {
+    let page_str = page_size.to_string();
+    VIEW_MODE_KEYS_MD
+        .lines()
+        .filter_map(|line| {
+            let rest = line.strip_prefix("- ")?;
+            let (raw_key, raw_desc) = rest.split_once(": ")?;
+            let key = raw_key.trim().trim_matches('`');
+            let desc = raw_desc.trim().replace("{page_size}", &page_str);
+            Some((key, desc))
+        })
+        .collect()
+}
+
 pub fn help_entries(
     screen: &Screen,
     page_size: usize,
@@ -215,38 +231,7 @@ pub fn help_entries(
     match screen {
         Screen::PersonDetail(_) => Some((
             "Person Detail & Edit View",
-            vec![
-                (
-                    "Up / k, Down / j",
-                    "Move focus between fields and items".to_string(),
-                ),
-                ("PageUp / PageDown", page_desc),
-                ("Home / End", "Jump to first / last item".to_string()),
-                (
-                    "Tab / Shift+Tab",
-                    "Jump between Metadata, TODOs, and Events sections".to_string(),
-                ),
-                (
-                    "Enter / e",
-                    "Edit focused field, TODO, or Event (auto-saves on exit)".to_string(),
-                ),
-                ("Ctrl+A", "Add a new TODO or Event item".to_string()),
-                (
-                    "d",
-                    "Delete focused TODO or Event (with confirmation)".to_string(),
-                ),
-                (
-                    "x",
-                    "Complete focused TODO (moves it to Events)".to_string(),
-                ),
-                ("p", "Postpone focused TODO".to_string()),
-                (
-                    "Ctrl+S",
-                    "Explicitly validate and save YAML file".to_string(),
-                ),
-                ("Esc / <", "Return to TODOs & People listing".to_string()),
-                ("h", "Show / close this help window".to_string()),
-            ],
+            parse_view_mode_help_entries(page_size),
         )),
         Screen::NewPerson(_) => Some((
             "New Person Form",
