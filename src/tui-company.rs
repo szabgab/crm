@@ -500,7 +500,7 @@ pub fn handle_company_detail_key(app: &mut App, key: KeyEvent) {
                 });
             }
         }
-        KeyCode::Char('d') => {
+        KeyCode::Delete => {
             if let Some(CompanyDetailItem::Meetup(index)) = focused {
                 if let Screen::CompanyDetail(st) | Screen::NewCompany(st) = &mut app.screen {
                     st.modal = Some(CompanyModal::ConfirmDeleteMeetup { index });
@@ -937,7 +937,7 @@ pub fn draw_company_detail(app: &App, frame: &mut Frame, st: &CompanyDetailState
         )
     } else {
         Line::from(
-            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add Meetup | d: Delete Meetup | Ctrl+S: Save | h: Help | Esc: Back",
+            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add Meetup | Del: Delete Meetup | Ctrl+S: Save | h: Help | Esc: Back",
         )
     };
     frame.render_widget(

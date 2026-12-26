@@ -50,7 +50,7 @@
      | `Task` | Remaining | `todo.text` |
    - The currently selected row is tracked using `TableState` and styled with a `DarkGray` background.
 3. **Bottom Bar (Footer)**:
-   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | Ctrl+A: New | d: Delete | h: Help | q: Quit`.
+   - Keybinding hints: `↑/↓: Navigate | PgUp/PgDn: ±<page_size> | Enter: Details | /: Search | m/Tab: Meetups | Ctrl+A: New | Del: Delete | h: Help | q: Quit`.
 
 ---
 

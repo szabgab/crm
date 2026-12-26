@@ -7,6 +7,6 @@
 - `/`: Filter items (Enter applies, Esc clears).
 - `Ctrl+A`: Add a new value.
 - `Enter / e`: Rename selected value.
-- `d`: Delete selected value (blocked if in use).
+- `Del`: Delete selected value (blocked if in use).
 - `Esc`: Return to Config overview.
 - `h`: Show / close this help window.

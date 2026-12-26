@@ -1451,8 +1451,8 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
         other => panic!("Expected PersonDetail after adding todo, got {other:?}"),
     }
 
-    // Press 'd' then 'n' to cancel delete
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Press 'Del' then 'n' to cancel delete
+    app.handle_key_event(key(KeyCode::Delete));
     let confirm_rendered = render_to_string(&mut app);
     assert!(confirm_rendered.contains("Confirm Delete") || confirm_rendered.contains("Delete"));
     app.handle_key_event(key(KeyCode::Char('n')));
@@ -1463,8 +1463,8 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
         other => panic!("Expected PersonDetail after cancelling delete, got {other:?}"),
     }
 
-    // Press 'd' then 'y' to confirm delete
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Press 'Del' then 'y' to confirm delete
+    app.handle_key_event(key(KeyCode::Delete));
     app.handle_key_event(key(KeyCode::Char('y')));
     match &app.screen {
         Screen::PersonDetail(st) => {
@@ -1689,7 +1689,7 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         if let Screen::PersonDetail(st) = &mut app.screen {
             st.focus_item(DetailItem::Event(0));
         }
-        app.handle_key_event(key(KeyCode::Char('d')));
+        app.handle_key_event(key(KeyCode::Delete));
         app.handle_key_event(key(KeyCode::Char('y')));
         if let Screen::PersonDetail(st) = &app.screen {
             assert_eq!(st.draft.events.len(), events_before - 1);
@@ -1892,8 +1892,8 @@ fn test_tui_edge_navigation_and_search_backspace() {
     app.handle_key_event(key(KeyCode::BackTab)); // Events -> Todos
     app.handle_key_event(key(KeyCode::BackTab)); // Todos -> Fields
 
-    // 'd' on non-item is a no-op; 'a' on Event(0) adds Event; ConfirmDelete for Event
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // 'Del' on non-item is a no-op; 'a' on Event(0) adds Event; ConfirmDelete for Event
+    app.handle_key_event(key(KeyCode::Delete));
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.focus_item(DetailItem::Event(0));
     }
@@ -1912,7 +1912,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
     if let Screen::PersonDetail(st) = &mut app.screen {
         st.focus_item(DetailItem::Event(0));
     }
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     let del_ev = render_to_string(&mut app);
     assert!(del_ev.contains("Event"));
     app.handle_key_event(key(KeyCode::Esc));
@@ -3076,8 +3076,8 @@ fn test_tui_delete_person_requires_explicit_confirmation() {
     let first_row_name = people_rows[0].name.clone();
     let first_row_file = app.people[people_rows[0].person_idx].filename.clone();
 
-    // Pressing 'd' opens Confirm Delete Person popup
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Pressing 'Del' opens Confirm Delete Person popup
+    app.handle_key_event(key(KeyCode::Delete));
     let popup = render_to_string(&mut app);
     assert!(popup.contains("Confirm Delete Person"));
     assert!(popup.contains(&first_row_name));
@@ -3096,8 +3096,8 @@ fn test_tui_delete_person_requires_explicit_confirmation() {
     assert_eq!(app.people.len(), initial_count);
     assert!(std::path::Path::new(&first_row_file).exists());
 
-    // Pressing 'd' then 'y' deletes the person from memory and removes the YAML file
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Pressing 'Del' then 'y' deletes the person from memory and removes the YAML file
+    app.handle_key_event(key(KeyCode::Delete));
     app.handle_key_event(key(KeyCode::Char('y')));
     assert!(app.delete_person_modal.is_none());
     assert!(app.error_message.is_none());
@@ -3577,13 +3577,13 @@ fn test_tui_config_editor_and_renames() {
     app.handle_key_event(key(KeyCode::Enter));
 
     // Delete "Brazil" (unused -> allowed)
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
 
     // Filter for "USA" (used by valid people fixtures) and try to delete -> blocked!
     app.handle_key_event(key(KeyCode::Char('/')));
     type_str(&mut app, "USA");
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app
         .error_message
         .as_deref()
@@ -3826,7 +3826,7 @@ fn test_tui_company_detail_create_and_edit() {
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::End)); // Meetup(0)
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     app.handle_key_event(key(KeyCode::Char('y')));
     app.handle_key_event(key(KeyCode::End)); // Comments
     app.handle_key_event(key(KeyCode::Enter));
@@ -4154,7 +4154,7 @@ fn test_tui_company_coverage_modals_and_validation() {
     app.handle_key_event(ctrl_key('a')); // open another new meetup and Esc to cancel
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     app.handle_key_event(key(KeyCode::Char('y')));
 
     // Esc on NewCompany -> ConfirmClose popup: render, navigate, Keep editing, then Forget
@@ -4185,7 +4185,7 @@ fn test_tui_company_coverage_modals_and_validation() {
     type_str(&mut app, " Updated");
     app.handle_key_event(ctrl_key('s'));
     // Delete meetup -> cancel with 'n'
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     let del_view = render_to_string(&mut app);
     assert!(del_view.contains("Delete Meetup"));
     app.handle_key_event(key(KeyCode::Char('n')));
@@ -4626,7 +4626,7 @@ statuses = ["Active", "Dormant"]
     app.handle_key_event(key(KeyCode::End));
     app.handle_key_event(key(KeyCode::Enter));
     app.handle_key_event(key(KeyCode::End));
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
 
     // Normal mode navigation inside ConfigListEditor
     app.handle_key_event(key(KeyCode::Down));
@@ -4639,7 +4639,7 @@ statuses = ["Active", "Dormant"]
 
     app.handle_key_event(key(KeyCode::Down)); // Cities
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d'))); // blocked: San Francisco in use
+    app.handle_key_event(key(KeyCode::Delete)); // blocked: San Francisco in use
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Enter)); // rename San Francisco
@@ -4649,7 +4649,7 @@ statuses = ["Active", "Dormant"]
 
     app.handle_key_event(key(KeyCode::Down)); // Languages
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d'))); // blocked: English in use
+    app.handle_key_event(key(KeyCode::Delete)); // blocked: English in use
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Enter));
@@ -4659,7 +4659,7 @@ statuses = ["Active", "Dormant"]
 
     app.handle_key_event(key(KeyCode::Down)); // Technologies
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d'))); // blocked: Rust in use
+    app.handle_key_event(key(KeyCode::Delete)); // blocked: Rust in use
     assert!(app.error_message.is_some());
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Enter));
@@ -5455,7 +5455,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
         app.handle_key_event(key(KeyCode::Down)); // Relationships
     }
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app
         .error_message
         .as_deref()
@@ -5466,7 +5466,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
 
     app.handle_key_event(key(KeyCode::Down)); // Channels
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d'))); // Email (in todo)
+    app.handle_key_event(key(KeyCode::Delete)); // Email (in todo)
     assert!(app
         .error_message
         .as_deref()
@@ -5474,7 +5474,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
         .contains("people.channels"));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Down)); // Phone (in events)
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app
         .error_message
         .as_deref()
@@ -5485,7 +5485,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
 
     app.handle_key_event(key(KeyCode::Down)); // Statuses
     app.handle_key_event(key(KeyCode::Enter));
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app
         .error_message
         .as_deref()
@@ -6172,7 +6172,7 @@ fn test_tui_coverage_gaps_round_five() {
     let people_rows = crm::tui_people::people_rows(&app);
     let target_file = app.people[people_rows[0].person_idx].filename.clone();
     let _ = fs::remove_file(&target_file);
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     app.handle_key_event(key(KeyCode::Char('y')));
     assert!(app
         .error_message
@@ -6243,7 +6243,7 @@ fn test_tui_coverage_gaps_round_five() {
     app.handle_key_event(ctrl_key('s')); // save meetup
     app.handle_key_event(key(KeyCode::Enter)); // reopen MeetupEditor with non-empty comments (line 262)
     app.handle_key_event(key(KeyCode::Esc));
-    app.handle_key_event(key(KeyCode::Char('d'))); // ConfirmDelete
+    app.handle_key_event(key(KeyCode::Delete)); // ConfirmDelete
     app.handle_key_event(key(KeyCode::F(1))); // unknown key in ConfirmDelete (line 790)
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Esc)); // ConfirmClose
@@ -7127,8 +7127,8 @@ fn test_tui_standalone_item_edit_postpone_and_filter() {
         .with_items(vec![item]);
     assert_eq!(app.due_todos().len(), 1);
 
-    // Pressing 'd' on a standalone item opens Delete TODO modal (not Delete Person); Esc cancels
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Pressing 'Del' on a standalone item opens Delete TODO modal (not Delete Person); Esc cancels
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app.delete_person_modal.is_none());
     assert!(app.delete_todo_modal.is_some());
     app.handle_key_event(key(KeyCode::Esc));
@@ -7224,7 +7224,7 @@ fn test_tui_standalone_item_recurring_done_and_skipped() {
 }
 
 #[test]
-fn test_tui_people_list_delete_person_with_d() {
+fn test_tui_people_list_delete_person_with_del() {
     let dir = make_temp_cm_dir("people-delete");
     copy_valid_people_to(&dir);
     let people = read_people(dir.to_str().unwrap()).expect("read people");
@@ -7234,8 +7234,8 @@ fn test_tui_people_list_delete_person_with_d() {
     app.screen = Screen::PeopleList;
     crm::tui_people::normalize_people_selection(&mut app);
 
-    // Press 'd' to open Confirm Delete Person modal
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Press 'Del' to open Confirm Delete Person modal
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app.delete_person_modal.is_some());
     let target_file = app.people[app.delete_person_modal.as_ref().unwrap().person_idx]
         .filename
@@ -7247,8 +7247,8 @@ fn test_tui_people_list_delete_person_with_d() {
     assert_eq!(app.people.len(), initial_len);
     assert!(std::path::Path::new(&target_file).exists());
 
-    // Press 'd' again and confirm with 'y'
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // Press 'Del' again and confirm with 'y'
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app.delete_person_modal.is_some());
     app.handle_key_event(key(KeyCode::Char('y')));
     assert!(app.delete_person_modal.is_none());
@@ -7259,7 +7259,7 @@ fn test_tui_people_list_delete_person_with_d() {
 }
 
 #[test]
-fn test_tui_todo_list_delete_todo_and_item_with_d() {
+fn test_tui_todo_list_delete_todo_and_item_with_del() {
     let dir = make_temp_cm_dir("todo-delete");
     copy_valid_people_to(&dir);
     let people = read_people(dir.to_str().unwrap()).expect("read people");
@@ -7292,7 +7292,7 @@ fn test_tui_todo_list_delete_todo_and_item_with_d() {
         .position(|r| r.item_idx.is_some())
         .unwrap();
     app.table_state.select(Some(standalone_pos));
-    app.handle_key_event(key(KeyCode::Char('d')));
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app.delete_todo_modal.is_some());
     let popup = render_to_string(&mut app);
     assert!(popup.contains("Confirm Delete TODO"));
@@ -7321,28 +7321,28 @@ fn test_tui_todo_list_delete_todo_and_item_with_d() {
     let initial_todos = app.people[pidx].todo.len();
     app.table_state.select(Some(person_todo_pos));
 
-    // 'd' then 'n' cancels
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // 'Del' then 'n' cancels
+    app.handle_key_event(key(KeyCode::Delete));
     assert!(app.delete_todo_modal.is_some());
     app.handle_key_event(key(KeyCode::Char('n')));
     assert!(app.delete_todo_modal.is_none());
     assert_eq!(app.people[pidx].todo.len(), initial_todos);
 
-    // 'd' then 'y' deletes the TODO from the person and saves
-    app.handle_key_event(key(KeyCode::Char('d')));
+    // 'Del' then 'y' deletes the TODO from the person and saves
+    app.handle_key_event(key(KeyCode::Delete));
     app.handle_key_event(key(KeyCode::Char('y')));
     assert!(app.delete_todo_modal.is_none());
     assert!(app.error_message.is_none());
     assert_eq!(app.people[pidx].todo.len(), initial_todos - 1);
 
-    // 'd' on a birthday or person-without-todos row does nothing
+    // 'Del' on a birthday or person-without-todos row does nothing
     if let Some(non_todo_pos) = app
         .due_todos()
         .iter()
         .position(|r| r.todo_idx.is_none() && r.item_idx.is_none())
     {
         app.table_state.select(Some(non_todo_pos));
-        app.handle_key_event(key(KeyCode::Char('d')));
+        app.handle_key_event(key(KeyCode::Delete));
         assert!(app.delete_todo_modal.is_none());
     }
 

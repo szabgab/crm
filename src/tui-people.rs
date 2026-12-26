@@ -217,7 +217,7 @@ pub fn handle_people_list_key(app: &mut App, key: KeyEvent) {
         KeyCode::End => {
             table_select_last(&mut app.people_table_state, len);
         }
-        KeyCode::Char('d') => {
+        KeyCode::Delete => {
             let rows = people_rows(app);
             if let Some(selected) = app.people_table_state.selected() {
                 if let Some(row) = rows.get(selected) {
@@ -371,7 +371,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
     } else {
         let step = app.tui_config.effective_page_size();
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | d: Delete | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | Del: Delete | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

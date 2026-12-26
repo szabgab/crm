@@ -328,7 +328,7 @@ pub fn handle_detail_key(app: &mut App, key: KeyEvent) {
             };
             add_and_edit_item(app, kind);
         }
-        KeyCode::Char('d') => {
+        KeyCode::Delete => {
             let target = match focused {
                 Some(DetailItem::Todo(idx)) => Some((ItemKind::Todo, idx)),
                 Some(DetailItem::Event(idx)) => Some((ItemKind::Event, idx)),
@@ -867,7 +867,7 @@ pub fn draw_detail_view(app: &App, frame: &mut Frame, st: &DetailState, is_new: 
         )
     } else {
         Line::from(
-            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add | d: Delete | x: Complete TODO | h: Help | Esc: Back",
+            "↑/↓: Navigate | Tab: Section | Enter/e: Edit | Ctrl+A: Add | Del: Delete | x: Complete TODO | h: Help | Esc: Back",
         )
     };
     frame.render_widget(

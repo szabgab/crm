@@ -306,7 +306,7 @@ pub fn handle_todo_list_key(app: &mut App, key: KeyEvent) {
             app.search_query.clear();
             app.normalize_table_selection();
         }
-        KeyCode::Char('d') => {
+        KeyCode::Delete => {
             let rows = due_todos(app);
             if let Some(selected) = app.table_state.selected() {
                 if let Some(row) = rows.get(selected) {
@@ -536,7 +536,7 @@ pub fn draw_todo_list(app: &mut App, frame: &mut Frame) {
     } else {
         let step = app.tui_config.effective_page_size();
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | Ctrl+A: New | d: Delete | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | /: Search | m/Tab: Meetups | Ctrl+A: New | Del: Delete | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });

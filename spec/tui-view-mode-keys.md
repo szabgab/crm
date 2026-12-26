@@ -6,7 +6,7 @@
 - `Tab / Shift+Tab`: Jump between sections (Metadata → TODOs → Events).
 - `Enter / e`: Enter Edit Mode for the currently focused field, Todo, or Event.
 - `Ctrl+A`: Add a new item to the currently focused list section (todo or events) and immediately enter Edit Mode for it.
-- `d`: Delete the currently focused Todo or Event item from the draft (with y/n confirmation).
+- `Del`: Delete the currently focused Todo or Event item from the draft (with y/n confirmation).
 - `x`: Complete TODO quick action (when focused on a Todo item): moves the focused Todo item into person.events keeping its date, how, and text (opening Edit Mode on the new event so the user can refine the note), removes the item from person.todo, and updates the draft when leaving Edit Mode.
 - `p`: Open the Postpone TODO popup for the focused Todo item, shifting its date to max(today, todo.date) + N days, re-sorting, and saving immediately.
 - `Ctrl+S`: Validate and save changes to the .yaml file, then return to TodoListView (stays on PersonDetailView with an error popup if validation/saving fails).

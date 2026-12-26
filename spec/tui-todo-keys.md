@@ -10,7 +10,7 @@
 - `Ctrl+G`: Open view switcher popup.
 - `p`: Postpone selected TODO.
 - `Ctrl+A`: Create a new item in items/.
-- `d`: Delete selected TODO (with confirmation).
+- `Del`: Delete selected TODO (with confirmation).
 - `h`: Show / close this help window.
 - `q`: Quit the application.
 - `Esc`: Clear active search filter (does not quit).

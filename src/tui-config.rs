@@ -745,7 +745,7 @@ fn handle_list_editor_key(app: &mut App, key: KeyEvent) {
                 });
             }
         }
-        KeyCode::Char('d') => {
+        KeyCode::Delete => {
             if let Some(&item_idx) = indices.get(ed.selected) {
                 let field = ed.field;
                 let value = field.list(&st.draft)[item_idx].clone();
@@ -969,7 +969,7 @@ pub fn draw_config_view(app: &App, frame: &mut Frame, st: &ConfigState) {
             )
         } else {
             Line::from(
-                "↑/↓: Navigate | /: Filter | Ctrl+A: Add | Enter/e: Rename | d: Delete | h: Help | Esc: Back",
+                "↑/↓: Navigate | /: Filter | Ctrl+A: Add | Enter/e: Rename | Del: Delete | h: Help | Esc: Back",
             )
         }
     } else {

@@ -6,7 +6,7 @@
 - `Tab / Shift+Tab`: Jump between Metadata and Meetups sections.
 - `Enter / e`: Edit focused field or meetup.
 - `Ctrl+A`: Add a new meetup.
-- `d`: Delete focused meetup (with confirmation).
+- `Del`: Delete focused meetup (with confirmation).
 - `Ctrl+S`: Validate and save company YAML file.
 - `Esc / <`: Return to Companies listing (or prompt if unsaved).
 - `h`: Show / close this help window.
