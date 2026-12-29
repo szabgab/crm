@@ -3381,12 +3381,12 @@ fn assert_people_list_filters_and_help(app: &mut App) {
     app.handle_key_event(key(KeyCode::Char('/')));
     type_str(app, "germ");
     let typing = render_to_string(app);
-    assert!(typing.contains("CRM People | Showing: 2 | Country/Status Search: germ_"));
+    assert!(typing.contains("CRM People | Showing: 2 | Name/Country/Status Search: germ_"));
     assert_eq!(people_rows(app).len(), 2);
 
     app.handle_key_event(key(KeyCode::Enter));
     let applied = render_to_string(app);
-    assert!(applied.contains("CRM People | Showing: 2 | Country/Status: 'germ'"));
+    assert!(applied.contains("CRM People | Showing: 2 | Name/Country/Status: 'germ'"));
 
     app.handle_key_event(key(KeyCode::Char('h')));
     let help = render_to_string(app);
@@ -3401,10 +3401,20 @@ fn assert_people_list_filters_and_help(app: &mut App) {
     app.handle_key_event(key(KeyCode::Char('/')));
     type_str(app, "dorm");
     let status_typing = render_to_string(app);
-    assert!(status_typing.contains("CRM People | Showing: 1 | Country/Status Search: dorm_"));
+    assert!(status_typing.contains("CRM People | Showing: 1 | Name/Country/Status Search: dorm_"));
     let status_rows = people_rows(app);
     assert_eq!(status_rows.len(), 1);
     assert_eq!(status_rows[0].name, "Bob");
+    app.handle_key_event(key(KeyCode::Esc));
+    assert_eq!(people_rows(app).len(), 3);
+
+    app.handle_key_event(key(KeyCode::Char('/')));
+    type_str(app, "alic");
+    let name_typing = render_to_string(app);
+    assert!(name_typing.contains("CRM People | Showing: 1 | Name/Country/Status Search: alic_"));
+    let name_rows = people_rows(app);
+    assert_eq!(name_rows.len(), 1);
+    assert_eq!(name_rows[0].name, "Alice");
     app.handle_key_event(key(KeyCode::Esc));
     assert_eq!(people_rows(app).len(), 3);
 }

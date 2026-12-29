@@ -7,7 +7,7 @@
 - `Enter`: Open Person Detail & Edit view.
 - `Ctrl+A`: Add a new person.
 - `Del`: Delete selected person (with confirmation).
-- `/`: Filter by country or status (Up/Down/PgUp/PgDn navigate while typing).
+- `/`: Filter by name, country, or status (Up/Down/PgUp/PgDn navigate while typing).
 - `Tab / Shift+Tab`: Switch to next / previous list view.
 - `Ctrl+G`: Open view switcher popup.
 - `h`: Show / close this help window.

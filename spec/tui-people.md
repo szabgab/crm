@@ -21,17 +21,17 @@
     - The `how` field of the person's next `Todo` item (earliest `date`),
     - Or, if the person has no `Todo` items, the `how` field of the person's last `Event` item (latest `date`),
     - Or empty (`""`) if the person has neither `Todo` nor `Event` items.
-- **Country & Status filtering**:
-  - Pressing `/` activates live filter mode (`Country/Status Search: <query>_`).
-  - Matches case-insensitively (including ASCII transliteration via `deunicode`) against `person.country` or `person.status`.
-  - Matching substrings inside the `Country` and `Status` columns are highlighted (black bold text on yellow background).
+- **Name, Country & Status filtering**:
+  - Pressing `/` activates live filter mode (`Name/Country/Status Search: <query>_`).
+  - Matches case-insensitively (including ASCII transliteration via `deunicode`) against `person.name`, `person.country`, or `person.status`.
+  - Matching substrings inside the `Name`, `Country`, and `Status` columns are highlighted (black bold text on yellow background).
 
 ---
 
 ## 3. Layout
 
 1. **Top Bar (Header)**:
-   - Displays `CRM People | Showing: <N>` along with the active/applied country/status filter when present.
+   - Displays `CRM People | Showing: <N>` along with the active/applied name/country/status filter when present.
 2. **Center Area (Table)**:
    - Full-width selectable table titled `People` with columns:
      - `🎂` (2 chars)

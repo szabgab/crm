@@ -48,10 +48,11 @@ pub fn people_rows(app: &App) -> Vec<PeopleRow> {
             if filter.is_empty() {
                 true
             } else {
-                person
-                    .country
-                    .as_deref()
-                    .is_some_and(|c| search_matches(c, filter))
+                search_matches(person.name.as_str(), filter)
+                    || person
+                        .country
+                        .as_deref()
+                        .is_some_and(|c| search_matches(c, filter))
                     || search_matches(person.status.as_str(), filter)
             }
         })
@@ -262,9 +263,12 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
     let rows_data = people_rows(app);
 
     let filter_display = if app.people_filter_active {
-        format!(" | Country/Status Search: {}_", app.people_country_filter)
+        format!(
+            " | Name/Country/Status Search: {}_",
+            app.people_country_filter
+        )
     } else if !app.people_country_filter.is_empty() {
-        format!(" | Country/Status: '{}'", app.people_country_filter)
+        format!(" | Name/Country/Status: '{}'", app.people_country_filter)
     } else {
         String::new()
     };
@@ -307,6 +311,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
             } else {
                 Cell::from("")
             };
+            let name_cell = Cell::from(highlight_matches(&r.name, &app.people_country_filter));
             let status_cell = Cell::from(highlight_matches(&r.status, &app.people_country_filter));
             let company_cell = if r.company_mapped {
                 Cell::from(format!("🏢 {}", r.company))
@@ -317,7 +322,7 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
                 bday_cell,
                 fb_cell,
                 li_cell,
-                Cell::from(r.name.clone()),
+                name_cell,
                 company_cell,
                 country_cell,
                 status_cell,
@@ -366,12 +371,12 @@ pub fn draw_people_list(app: &mut App, frame: &mut Frame) {
         Line::from(Span::styled(msg.clone(), Style::default().fg(Color::Green)))
     } else if app.people_filter_active {
         Line::from(
-            "Filter (country/status): type to filter | ↑/↓/PgUp/PgDn: Navigate | Enter: Apply | Esc: Clear",
+            "Filter (name/country/status): type to filter | ↑/↓/PgUp/PgDn: Navigate | Enter: Apply | Esc: Clear",
         )
     } else {
         let step = app.tui_config.effective_page_size();
         Line::from(format!(
-            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | Del: Delete | /: Filter Country/Status | Tab: TODOs | h: Help | q: Quit"
+            "↑/↓: Navigate | PgUp/PgDn: ±{step} | Enter: Details | Ctrl+A: Add | Del: Delete | /: Filter Name/Country/Status | Tab: TODOs | h: Help | q: Quit"
         ))
     };
     let footer = Paragraph::new(footer_line).wrap(Wrap { trim: true });
