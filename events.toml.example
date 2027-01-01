@@ -3,12 +3,18 @@
 # and customize the ordered list of tasks and their steps tracked for each event.
 
 [[tasks]]
-title = "Event Organization"
+title = "Before the Event"
 steps = [
   "Agree upon the date",
   "Get the title of the talk from the speaker",
   "Create a registration page",
   "Announce the event",
   "Send speaker reminder",
+]
+
+[[tasks]]
+title = "After the Event"
+steps = [
   "Upload the video recording",
+  "Send thank-you note to the speaker",
 ]
