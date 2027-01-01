@@ -10,9 +10,7 @@ use crate::tui::{
     apply_text_edit_key_with_clipboard, centered_rect, highlight_matches, insert_cursor_marker,
     paste_text_at_cursor, search_matches, App, ListScreen, Screen,
 };
-use crate::{
-    save_app_config, save_person, validate_person, Config, LocationsConfig, PeopleConfig, Person,
-};
+use crate::{save_app_config, save_person, validate_person, Config, Person, ValuesConfig};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigField {
@@ -56,40 +54,40 @@ pub enum ConfigListField {
 impl ConfigListField {
     fn title(self) -> &'static str {
         match self {
-            Self::Countries => "locations.countries",
-            Self::States => "locations.states",
-            Self::Cities => "locations.cities",
-            Self::Languages => "people.languages",
-            Self::Technologies => "people.technologies",
-            Self::Relationships => "people.relationships",
-            Self::Channels => "people.channels",
-            Self::Statuses => "people.statuses",
+            Self::Countries => "values.countries",
+            Self::States => "values.states",
+            Self::Cities => "values.cities",
+            Self::Languages => "values.languages",
+            Self::Technologies => "values.technologies",
+            Self::Relationships => "values.relationships",
+            Self::Channels => "values.channels",
+            Self::Statuses => "values.statuses",
         }
     }
 
     fn list(self, cfg: &Config) -> &Vec<String> {
         match self {
-            Self::Countries => &cfg.locations.countries,
-            Self::States => &cfg.locations.states,
-            Self::Cities => &cfg.locations.cities,
-            Self::Languages => &cfg.people.languages,
-            Self::Technologies => &cfg.people.technologies,
-            Self::Relationships => &cfg.people.relationships,
-            Self::Channels => &cfg.people.channels,
-            Self::Statuses => &cfg.people.statuses,
+            Self::Countries => &cfg.values.countries,
+            Self::States => &cfg.values.states,
+            Self::Cities => &cfg.values.cities,
+            Self::Languages => &cfg.values.languages,
+            Self::Technologies => &cfg.values.technologies,
+            Self::Relationships => &cfg.values.relationships,
+            Self::Channels => &cfg.values.channels,
+            Self::Statuses => &cfg.values.statuses,
         }
     }
 
     fn list_mut(self, cfg: &mut Config) -> &mut Vec<String> {
         match self {
-            Self::Countries => &mut cfg.locations.countries,
-            Self::States => &mut cfg.locations.states,
-            Self::Cities => &mut cfg.locations.cities,
-            Self::Languages => &mut cfg.people.languages,
-            Self::Technologies => &mut cfg.people.technologies,
-            Self::Relationships => &mut cfg.people.relationships,
-            Self::Channels => &mut cfg.people.channels,
-            Self::Statuses => &mut cfg.people.statuses,
+            Self::Countries => &mut cfg.values.countries,
+            Self::States => &mut cfg.values.states,
+            Self::Cities => &mut cfg.values.cities,
+            Self::Languages => &mut cfg.values.languages,
+            Self::Technologies => &mut cfg.values.technologies,
+            Self::Relationships => &mut cfg.values.relationships,
+            Self::Channels => &mut cfg.values.channels,
+            Self::Statuses => &mut cfg.values.statuses,
         }
     }
 }
@@ -214,8 +212,7 @@ pub fn open_config_screen(app: &mut App) {
     };
     let config = Config {
         tui: app.tui_config.clone(),
-        locations: app.locations.clone(),
-        people: app.people_config.clone(),
+        values: app.values_config.clone(),
     };
     app.status_message = None;
     app.error_message = None;
@@ -442,7 +439,7 @@ fn save_config_screen_with<FConfig, FPerson>(
     mut write_person: FPerson,
 ) where
     FConfig: FnMut(&std::path::Path, &Config) -> anyhow::Result<()>,
-    FPerson: FnMut(&Person, NaiveDate, &LocationsConfig, &PeopleConfig) -> anyhow::Result<()>,
+    FPerson: FnMut(&Person, NaiveDate, &ValuesConfig) -> anyhow::Result<()>,
 {
     if draft.tui.page_size < 1 {
         app.error_message = Some("tui.page_size must be at least 1.".to_string());
@@ -454,9 +451,7 @@ fn save_config_screen_with<FConfig, FPerson>(
         for (idx, p) in app.people.iter().enumerate() {
             let mut candidate = p.clone();
             if apply_renames_to_person(&mut candidate, &renames) {
-                if let Err(err) =
-                    validate_person(&candidate, app.today, &draft.locations, &draft.people)
-                {
+                if let Err(err) = validate_person(&candidate, app.today, &draft.values) {
                     app.error_message = Some(format!(
                         "Cannot save: '{}' failed validation: {err}",
                         p.name
@@ -474,7 +469,7 @@ fn save_config_screen_with<FConfig, FPerson>(
     }
 
     for (idx, person) in &updated_people {
-        if let Err(err) = write_person(person, app.today, &draft.locations, &draft.people) {
+        if let Err(err) = write_person(person, app.today, &draft.values) {
             app.error_message = Some(format!(
                 "Saved config.toml, but failed to update '{}': {err}",
                 person.name
@@ -485,8 +480,7 @@ fn save_config_screen_with<FConfig, FPerson>(
     }
 
     app.tui_config = draft.tui;
-    app.locations = draft.locations;
-    app.people_config = draft.people;
+    app.values_config = draft.values;
     leave_config(app, return_to);
     app.status_message = if updated_people.is_empty() {
         Some("Saved config.toml.".to_string())
@@ -1003,36 +997,36 @@ fn draw_main_config_list(frame: &mut Frame, area: Rect, st: &ConfigState) {
                     format!("tui.page_size         : {}", st.draft.tui.page_size)
                 }
                 ConfigField::Countries => format!(
-                    "locations.countries   : {}",
-                    format_list_preview(&st.draft.locations.countries)
+                    "values.countries      : {}",
+                    format_list_preview(&st.draft.values.countries)
                 ),
                 ConfigField::States => format!(
-                    "locations.states      : {}",
-                    format_list_preview(&st.draft.locations.states)
+                    "values.states         : {}",
+                    format_list_preview(&st.draft.values.states)
                 ),
                 ConfigField::Cities => format!(
-                    "locations.cities      : {}",
-                    format_list_preview(&st.draft.locations.cities)
+                    "values.cities         : {}",
+                    format_list_preview(&st.draft.values.cities)
                 ),
                 ConfigField::Languages => format!(
-                    "people.languages      : {}",
-                    format_list_preview(&st.draft.people.languages)
+                    "values.languages      : {}",
+                    format_list_preview(&st.draft.values.languages)
                 ),
                 ConfigField::Technologies => format!(
-                    "people.technologies   : {}",
-                    format_list_preview(&st.draft.people.technologies)
+                    "values.technologies   : {}",
+                    format_list_preview(&st.draft.values.technologies)
                 ),
                 ConfigField::Relationships => format!(
-                    "people.relationships  : {}",
-                    format_list_preview(&st.draft.people.relationships)
+                    "values.relationships  : {}",
+                    format_list_preview(&st.draft.values.relationships)
                 ),
                 ConfigField::Channels => format!(
-                    "people.channels       : {}",
-                    format_list_preview(&st.draft.people.channels)
+                    "values.channels       : {}",
+                    format_list_preview(&st.draft.values.channels)
                 ),
                 ConfigField::Statuses => format!(
-                    "people.statuses       : {}",
-                    format_list_preview(&st.draft.people.statuses)
+                    "values.statuses       : {}",
+                    format_list_preview(&st.draft.values.statuses)
                 ),
             };
             ListItem::new(line)
@@ -1175,12 +1169,10 @@ mod tests {
     fn sample_config() -> Config {
         Config {
             tui: TuiConfig { page_size: 10 },
-            locations: LocationsConfig {
+            values: ValuesConfig {
                 countries: vec!["USA".to_string(), "Canada".to_string()],
                 states: vec![],
                 cities: vec![],
-            },
-            people: PeopleConfig {
                 languages: vec!["English".to_string()],
                 technologies: vec![],
                 relationships: vec![],
@@ -1220,8 +1212,7 @@ mod tests {
             vec![],
             None,
             config.tui.clone(),
-            config.locations.clone(),
-            config.people.clone(),
+            config.values.clone(),
         )
     }
 
@@ -1239,7 +1230,7 @@ mod tests {
             vec![],
             ListScreen::Todo,
             |_, _| Ok(()),
-            |_, _, _, _| Ok(()),
+            |_, _, _| Ok(()),
         );
         assert_eq!(
             app.error_message.as_deref(),
@@ -1254,7 +1245,7 @@ mod tests {
             vec![],
             ListScreen::Todo,
             |_, _| Err(anyhow::anyhow!("disk full")),
-            |_, _, _, _| Ok(()),
+            |_, _, _| Ok(()),
         );
         assert_eq!(
             app.error_message.as_deref(),
@@ -1264,7 +1255,7 @@ mod tests {
         // 3. write_person fails after rename
         app.error_message = None;
         let mut renamed_cfg = cfg;
-        renamed_cfg.locations.countries = vec!["USA".to_string(), "CA".to_string()];
+        renamed_cfg.values.countries = vec!["USA".to_string(), "CA".to_string()];
         save_config_screen_with(
             &mut app,
             renamed_cfg,
@@ -1275,7 +1266,7 @@ mod tests {
             )],
             ListScreen::Todo,
             |_, _| Ok(()),
-            |_, _, _, _| Err(anyhow::anyhow!("permission denied")),
+            |_, _, _| Err(anyhow::anyhow!("permission denied")),
         );
         assert_eq!(
             app.error_message.as_deref(),

@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-`ConfigView` (`Screen::Config`, implemented in `src/tui-config.rs`) is a dedicated TUI screen for viewing and editing `<cm>/config.toml` (`tui`, `locations`, and `people` sections).
+`ConfigView` (`Screen::Config`, implemented in `src/tui-config.rs`) is a dedicated TUI screen for viewing and editing `<cm>/config.toml` (`tui` and `values` sections).
 
 ---
 
@@ -14,7 +14,7 @@
   - Validates `tui.page_size` (`>= 1`) and all list fields.
   - Applies any pending renames to affected `Person` records, validates them, and saves their `<cm>/people/*.yaml` files.
   - Serializes the updated `Config` with `toml::to_string_pretty` and writes `<cm>/config.toml` atomically (creating it if missing; TOML comments are not preserved).
-  - Updates `App::tui_config`, `App::locations`, `App::people_config`, and `App::people`, then returns to the originating list view with a status message.
+  - Updates `App::tui_config`, `App::values_config`, and `App::people`, then returns to the originating list view with a status message.
 - **Closing (`Esc`)**:
   - If there are no unsaved changes (and no pending renames), returns immediately to the originating list view.
   - If there are unsaved changes, opens an **Unsaved Config** confirmation popup with three choices:
@@ -28,14 +28,14 @@
 
 - Displays the 9 configurable fields as a selectable list:
   - `tui.page_size`: integer `usize >= 1`
-  - `locations.countries`: item count and preview
-  - `locations.states`: item count and preview
-  - `locations.cities`: item count and preview
-  - `people.languages`: item count and preview
-  - `people.technologies`: item count and preview
-  - `people.relationships`: item count and preview
-  - `people.channels`: item count and preview
-  - `people.statuses`: item count and preview
+  - `values.countries`: item count and preview
+  - `values.states`: item count and preview
+  - `values.cities`: item count and preview
+  - `values.languages`: item count and preview
+  - `values.technologies`: item count and preview
+  - `values.relationships`: item count and preview
+  - `values.channels`: item count and preview
+  - `values.statuses`: item count and preview
 - Navigation & Actions:
   - See [spec/tui-config-keys.md](tui-config-keys.md) and [spec/tui-config-list-keys.md](tui-config-list-keys.md).
 

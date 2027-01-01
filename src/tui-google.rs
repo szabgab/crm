@@ -441,7 +441,7 @@ pub fn draw_google_contact_detail(app: &App, frame: &mut Frame, st: &GoogleConta
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{LocationsConfig, PeopleConfig, TuiConfig};
+    use crate::{TuiConfig, ValuesConfig};
     use crossterm::event::KeyModifiers;
 
     #[test]
@@ -452,8 +452,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
         );
         app.screen = Screen::TodoList;
         handle_google_contact_detail_key(

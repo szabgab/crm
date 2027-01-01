@@ -11,13 +11,13 @@
 # Default: 20 (values < 1 are clamped to 1).
 page_size = 20
 
-# Allowed location values used to validate `country`, `state`, and `city`
-# fields in `<cm>/people/*.yaml` and to populate the TUI picker popups.
+# Allowed values used to validate `<cm>/people/*.yaml` and `<cm>/items/*.yaml`
+# and to populate the TUI picker popups.
 #
 # - `country` is required on every person file and must appear in `countries`.
 # - `state` and `city` are optional, but if set they must appear in `states`
 #   and `cities` respectively.
-[locations]
+[values]
 countries = [
     "Argentina",
     "Armenia",
@@ -144,9 +144,6 @@ cities = [
     "Zagreb",
 ]
 
-# People-related allowed values used to validate `<cm>/people/*.yaml`
-# and populate the TUI picker popups.
-[people]
 # Allowed language names for `Person::languages`.
 languages = [
     "Arabic",

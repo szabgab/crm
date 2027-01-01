@@ -54,8 +54,7 @@ where
         Vec<crate::GoogleContact>,
         Option<u8>,
         crate::TuiConfig,
-        crate::LocationsConfig,
-        crate::PeopleConfig,
+        crate::ValuesConfig,
     ) -> anyhow::Result<()>,
 {
     let cm_path = args.path.as_str();
@@ -85,16 +84,16 @@ where
     }
     let items = read_items(cm_path)?;
     for item in &items {
-        validate_item(item, &config.people)?;
+        validate_item(item, &config.values)?;
     }
 
     for person in &people {
-        validate_person_locations(person, &config.locations)?;
-        validate_person_languages(person, &config.people)?;
-        validate_person_technologies(person, &config.people)?;
-        validate_person_relationships(person, &config.people)?;
-        validate_person_channels(person, &config.people)?;
-        validate_person_statuses(person, &config.people)?;
+        validate_person_locations(person, &config.values)?;
+        validate_person_languages(person, &config.values)?;
+        validate_person_technologies(person, &config.values)?;
+        validate_person_relationships(person, &config.values)?;
+        validate_person_channels(person, &config.values)?;
+        validate_person_statuses(person, &config.values)?;
         validate_person_dates_and_order(person, now.date_naive())?;
     }
 
@@ -116,8 +115,7 @@ where
             google_contacts,
             None,
             config.tui,
-            config.locations,
-            config.people,
+            config.values,
         )?;
         return Ok(());
     }

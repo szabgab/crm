@@ -1,16 +1,14 @@
 use crm::{
     read_people, validate_person_birthday, validate_person_channels, validate_person_languages,
     validate_person_locations, validate_person_relationships, validate_person_statuses,
-    validate_person_technologies, LocationsConfig, PeopleConfig, Person,
+    validate_person_technologies, Person, ValuesConfig,
 };
 
 const TEST_LOCATIONS_TOML: &str = r#"
-[locations]
+[values]
 countries = ["Canada", "Israel", "The Netherlands", "USA"]
 states = ["California", "New York"]
 cities = ["New York", "San Francisco", "Tel Aviv"]
-
-[people]
 languages = ["English", "Hebrew", "Hungarian", "Spanish"]
 technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
 relationships = ["Client", "Family", "Friend", "Hosting", "Organizer", "Speaker", "Sponsor", "Student"]
@@ -256,7 +254,7 @@ todo: []
 #[test]
 fn test_validate_person_locations_against_config() {
     let people = read_people("tests/data/valid").expect("read valid people");
-    let locations = LocationsConfig {
+    let values = ValuesConfig {
         countries: vec![
             "Israel".to_string(),
             "The Netherlands".to_string(),
@@ -264,10 +262,11 @@ fn test_validate_person_locations_against_config() {
         ],
         states: vec!["New York".to_string()],
         cities: vec!["New York".to_string(), "Tel Aviv".to_string()],
+        ..Default::default()
     };
 
     for person in &people {
-        validate_person_locations(person, &locations).expect("valid locations");
+        validate_person_locations(person, &values).expect("valid locations");
     }
 
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
@@ -275,54 +274,50 @@ fn test_validate_person_locations_against_config() {
     // Unknown country fails
     let mut bad_country = alice.clone();
     bad_country.country = Some("Atlantis".to_string());
-    let err = validate_person_locations(&bad_country, &locations).unwrap_err();
+    let err = validate_person_locations(&bad_country, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid country 'Atlantis'"));
 
     // Unknown state fails
     let mut bad_state = alice.clone();
     bad_state.state = Some("UnknownState".to_string());
-    let err = validate_person_locations(&bad_state, &locations).unwrap_err();
+    let err = validate_person_locations(&bad_state, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid state 'UnknownState'"));
 
     // Unknown city fails
     let mut bad_city = alice.clone();
     bad_city.city = Some("UnknownCity".to_string());
-    let err = validate_person_locations(&bad_city, &locations).unwrap_err();
+    let err = validate_person_locations(&bad_city, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid city 'UnknownCity'"));
 }
 
 #[test]
 fn test_validate_person_languages_against_config() {
     let people = read_people("tests/data/valid").expect("read valid people");
-    let people_config = PeopleConfig {
+    let values = ValuesConfig {
         languages: vec![
             "English".to_string(),
             "Hebrew".to_string(),
             "Hungarian".to_string(),
             "Spanish".to_string(),
         ],
-        technologies: vec![],
-        relationships: vec![],
-        channels: vec![],
-        statuses: vec![],
+        ..Default::default()
     };
 
     for person in &people {
-        validate_person_languages(person, &people_config).expect("valid languages");
+        validate_person_languages(person, &values).expect("valid languages");
     }
 
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let mut bad_lang = alice.clone();
     bad_lang.languages.push("Klingon".to_string());
-    let err = validate_person_languages(&bad_lang, &people_config).unwrap_err();
+    let err = validate_person_languages(&bad_lang, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid language 'Klingon'"));
 }
 
 #[test]
 fn test_validate_person_technologies_against_config() {
     let people = read_people("tests/data/valid").expect("read valid people");
-    let people_config = PeopleConfig {
-        languages: vec![],
+    let values = ValuesConfig {
         technologies: vec![
             "AI".to_string(),
             "Cpp".to_string(),
@@ -333,28 +328,24 @@ fn test_validate_person_technologies_against_config() {
             "Rust".to_string(),
             "TypeScript".to_string(),
         ],
-        relationships: vec![],
-        channels: vec![],
-        statuses: vec![],
+        ..Default::default()
     };
 
     for person in &people {
-        validate_person_technologies(person, &people_config).expect("valid technologies");
+        validate_person_technologies(person, &values).expect("valid technologies");
     }
 
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let mut bad_tech = alice.clone();
     bad_tech.technologies.push("COBOL".to_string());
-    let err = validate_person_technologies(&bad_tech, &people_config).unwrap_err();
+    let err = validate_person_technologies(&bad_tech, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid technology 'COBOL'"));
 }
 
 #[test]
 fn test_validate_person_relationships_against_config() {
     let people = read_people("tests/data/valid").expect("read valid people");
-    let people_config = PeopleConfig {
-        languages: vec![],
-        technologies: vec![],
+    let values = ValuesConfig {
         relationships: vec![
             "Client".to_string(),
             "Family".to_string(),
@@ -365,28 +356,24 @@ fn test_validate_person_relationships_against_config() {
             "Sponsor".to_string(),
             "Student".to_string(),
         ],
-        channels: vec![],
-        statuses: vec![],
+        ..Default::default()
     };
 
     for person in &people {
-        validate_person_relationships(person, &people_config).expect("valid relationships");
+        validate_person_relationships(person, &values).expect("valid relationships");
     }
 
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let mut bad_rel = alice.clone();
     bad_rel.relationships = Some(vec!["Mentor".to_string()]);
-    let err = validate_person_relationships(&bad_rel, &people_config).unwrap_err();
+    let err = validate_person_relationships(&bad_rel, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid relationship 'Mentor'"));
 }
 
 #[test]
 fn test_validate_person_channels_against_config() {
     let people = read_people("tests/data/valid").expect("read valid people");
-    let people_config = PeopleConfig {
-        languages: vec![],
-        technologies: vec![],
-        relationships: vec![],
+    let values = ValuesConfig {
         channels: vec![
             "Conference".to_string(),
             "Email".to_string(),
@@ -394,28 +381,24 @@ fn test_validate_person_channels_against_config() {
             "Meetup".to_string(),
             "Zoom".to_string(),
         ],
-        statuses: vec![],
+        ..Default::default()
     };
 
     for person in &people {
-        validate_person_channels(person, &people_config).expect("valid channels");
+        validate_person_channels(person, &values).expect("valid channels");
     }
 
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let mut bad_chan = alice.clone();
     bad_chan.todo[0].how = "CarrierPigeon".to_string();
-    let err = validate_person_channels(&bad_chan, &people_config).unwrap_err();
+    let err = validate_person_channels(&bad_chan, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid channel 'CarrierPigeon'"));
 }
 
 #[test]
 fn test_validate_person_statuses_against_config() {
     let people = read_people("tests/data/valid").expect("read valid people");
-    let people_config = PeopleConfig {
-        languages: vec![],
-        technologies: vec![],
-        relationships: vec![],
-        channels: vec![],
+    let values = ValuesConfig {
         statuses: vec![
             "Active".to_string(),
             "Bad".to_string(),
@@ -423,16 +406,17 @@ fn test_validate_person_statuses_against_config() {
             "Scheduled".to_string(),
             "Waiting".to_string(),
         ],
+        ..Default::default()
     };
 
     for person in &people {
-        validate_person_statuses(person, &people_config).expect("valid statuses");
+        validate_person_statuses(person, &values).expect("valid statuses");
     }
 
     let alice = people.iter().find(|p| p.name == "Alice Smith").unwrap();
     let mut bad_status = alice.clone();
     bad_status.status = "Retired".to_string();
-    let err = validate_person_statuses(&bad_status, &people_config).unwrap_err();
+    let err = validate_person_statuses(&bad_status, &values).unwrap_err();
     assert!(err.to_string().contains("Invalid status 'Retired'"));
 }
 
@@ -441,25 +425,25 @@ fn test_skeleton_config_file_parses_and_validates_fixtures() {
     let content = std::fs::read_to_string("config.toml.example").expect("read config.toml.example");
     let config: crm::Config = toml::from_str(&content).expect("parse config.toml.example");
     assert_eq!(config.tui.page_size, 20);
-    assert!(!config.locations.countries.is_empty());
-    assert!(!config.locations.states.is_empty());
-    assert!(!config.locations.cities.is_empty());
-    assert!(!config.people.languages.is_empty());
-    assert!(!config.people.technologies.is_empty());
+    assert!(!config.values.countries.is_empty());
+    assert!(!config.values.states.is_empty());
+    assert!(!config.values.cities.is_empty());
+    assert!(!config.values.languages.is_empty());
+    assert!(!config.values.technologies.is_empty());
 
     let people = read_people("tests/data/valid").expect("read valid people");
     for person in &people {
-        validate_person_locations(person, &config.locations)
+        validate_person_locations(person, &config.values)
             .expect("valid fixture should pass skeleton config locations");
-        validate_person_languages(person, &config.people)
+        validate_person_languages(person, &config.values)
             .expect("valid fixture should pass skeleton config languages");
-        validate_person_technologies(person, &config.people)
+        validate_person_technologies(person, &config.values)
             .expect("valid fixture should pass skeleton config technologies");
-        validate_person_relationships(person, &config.people)
+        validate_person_relationships(person, &config.values)
             .expect("valid fixture should pass skeleton config relationships");
-        validate_person_channels(person, &config.people)
+        validate_person_channels(person, &config.values)
             .expect("valid fixture should pass skeleton config channels");
-        validate_person_statuses(person, &config.people)
+        validate_person_statuses(person, &config.values)
             .expect("valid fixture should pass skeleton config statuses");
     }
 }
@@ -474,25 +458,21 @@ fn test_enum_as_str_and_validation_errors() {
 
     let mut empty_name = alice.clone();
     empty_name.name = "   ".to_string();
-    let err =
-        crm::validate_person(&empty_name, today, &config.locations, &config.people).unwrap_err();
+    let err = crm::validate_person(&empty_name, today, &config.values).unwrap_err();
     assert!(err.to_string().contains("Person name cannot be empty"));
 
     let mut no_country = alice.clone();
     no_country.country = None;
-    let err =
-        crm::validate_person(&no_country, today, &config.locations, &config.people).unwrap_err();
+    let err = crm::validate_person(&no_country, today, &config.values).unwrap_err();
     assert!(err.to_string().contains("Country is required"));
 
     let mut no_linkedin = alice.clone();
     no_linkedin.linkedin = None;
-    crm::validate_person(&no_linkedin, today, &config.locations, &config.people)
-        .expect("linkedin is optional");
+    crm::validate_person(&no_linkedin, today, &config.values).expect("linkedin is optional");
 
     let mut bad_filename = alice.clone();
     bad_filename.filename = String::new();
-    let err =
-        crm::save_person(&bad_filename, today, &config.locations, &config.people).unwrap_err();
+    let err = crm::save_person(&bad_filename, today, &config.values).unwrap_err();
     assert!(err.to_string().contains("Invalid file path"));
 }
 
@@ -867,9 +847,7 @@ fn test_coverage_gaps_cli_lib_events() {
 
     // validate_person_locations with country: None (lib.rs:309)
     let no_country = make_person("no-country.yaml", "No Country", None, None);
-    let locs = crm::read_app_config(dir.to_str().unwrap())
-        .unwrap()
-        .locations;
+    let locs = crm::read_app_config(dir.to_str().unwrap()).unwrap().values;
     assert!(validate_person_locations(&no_country, &locs)
         .unwrap_err()
         .to_string()
@@ -957,7 +935,7 @@ fn test_cli_run_with_tui_default_path() {
     let mut called = false;
     crm::cli::run_with_tui(
         args,
-        |cm_path, people, companies, _google, todo_days, _tui, _loc, _people_cfg| {
+        |cm_path, people, companies, _google, todo_days, _tui, _values| {
             called = true;
             assert_eq!(cm_path, "tests/data/valid");
             assert!(!people.is_empty());
@@ -976,7 +954,7 @@ fn test_cli_run_with_tui_default_path() {
         validate: false,
         warn: false,
     };
-    let err = crm::cli::run_with_tui(err_args, |_, _, _, _, _, _, _, _| {
+    let err = crm::cli::run_with_tui(err_args, |_, _, _, _, _, _, _| {
         Err(anyhow::anyhow!("tui launch failed"))
     });
     assert!(err.is_err());
@@ -1030,7 +1008,7 @@ speakers:
         validate: false,
         warn: true,
     };
-    crm::cli::run_with_tui(args, |_, _, _, _, _, _, _, _| Ok(()))
+    crm::cli::run_with_tui(args, |_, _, _, _, _, _, _| Ok(()))
         .expect("run_with_tui with --warn and events should succeed");
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -1147,7 +1125,7 @@ fn test_cli_nonexistent_or_non_directory_path_errors() {
             validate: false,
             warn: false,
         },
-        |_, _, _, _, _, _, _, _| Ok(()),
+        |_, _, _, _, _, _, _| Ok(()),
     )
     .expect_err("missing path should return error");
     assert!(
@@ -1163,7 +1141,7 @@ fn test_cli_nonexistent_or_non_directory_path_errors() {
             validate: false,
             warn: false,
         },
-        |_, _, _, _, _, _, _, _| Ok(()),
+        |_, _, _, _, _, _, _| Ok(()),
     )
     .expect_err("file path should return error");
     assert!(
@@ -1206,7 +1184,7 @@ fn test_cli_validate_and_show_todo_with_items() {
     std::fs::create_dir_all(dir.join("items")).unwrap();
     std::fs::write(
         dir.join("config.toml"),
-        "[people]\nchannels = [\"email\", \"phone\"]\n",
+        "[values]\nchannels = [\"email\", \"phone\"]\n",
     )
     .unwrap();
 
@@ -1233,8 +1211,8 @@ fn test_cli_validate_and_show_todo_with_items() {
         status: crm::ItemStatus::Done,
         repeat: crm::Recurrence::None,
     };
-    crm::save_item(&item_todo, &cfg.people).unwrap();
-    crm::save_item(&item_done, &cfg.people).unwrap();
+    crm::save_item(&item_todo, &cfg.values).unwrap();
+    crm::save_item(&item_done, &cfg.values).unwrap();
 
     crm::cli::run_with_tui(
         crm::cli::Cli {
@@ -1244,7 +1222,7 @@ fn test_cli_validate_and_show_todo_with_items() {
             validate: true,
             warn: false,
         },
-        |_, _, _, _, _, _, _, _| Ok(()),
+        |_, _, _, _, _, _, _| Ok(()),
     )
     .expect("--validate with valid items should succeed");
 
@@ -1274,7 +1252,7 @@ fn test_cli_validate_and_show_todo_with_items() {
             validate: true,
             warn: false,
         },
-        |_, _, _, _, _, _, _, _| Ok(()),
+        |_, _, _, _, _, _, _| Ok(()),
     )
     .expect_err("invalid item channel should fail validation");
     assert!(err.to_string().contains("Invalid channel"));

@@ -105,10 +105,10 @@ The full-screen view is divided into navigable sections:
      - `birthday` (`YYYY-MM-DD` or `MM-DD`)
      - `title`
      - `company` (when mapped to a company file, prefixes the value with `🏢 `, and if the company has a non-empty `url`, displays `🏢 <name> (<url>)`)
-     - `status` (required, from `[people].statuses`)
-     - `city` (from `[locations].cities`)
-     - `state` (from `[locations].states`)
-     - `country` (required, from `[locations].countries`)
+     - `status` (required, from `[values].statuses`)
+     - `city` (from `[values].cities`)
+     - `state` (from `[values].states`)
+     - `country` (required, from `[values].countries`)
    - **Links**:
      - `home`
      - `linkedin`
@@ -117,9 +117,9 @@ The full-screen view is divided into navigable sections:
      - `crates`
      - `facebook`
    - **Tags (Multi-select Lists)**:
-     - `technologies` (from `[people].technologies`)
+     - `technologies` (from `[values].technologies`)
      - `relationships`
-     - `languages` (from `[people].languages`)
+     - `languages` (from `[values].languages`)
    - **Comment**: `comment` (free-form text; multi-line or wrapped lines indent to align with the start of the comment text on the first line).
 3. **TODOs & Events Section (`person.todo` and `person.events`)**:
    - Combined chronological list of all `Todo` and `Event` entries (`date`, `how`, `text`), sorted together **oldest first** by `date`.
@@ -152,16 +152,16 @@ Depending on the type of the focused field, entering **Edit Mode** presents an a
   - Powered by `tui-textarea::TextArea`: `Enter` inserts a newline, `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines, `Ctrl+S` saves & closes, and `Esc` closes immediately if unchanged (or opens the confirmation popup if modified).
   - Text copied (`Ctrl+C`) or cut (`Ctrl+X`) in any `TextArea` is stored in the shared app-level clipboard so it can be pasted (`Ctrl+V` or `Ctrl+Y`) into any `TextArea` or single-line text input, and terminal bracketed paste (`Event::Paste`) inserts text at the cursor.
 - **Single-Value Picker Fields** (`status`, `city`, `state`, `country`, `todo.how`, `event.how`):
-  - Filterable popup picker listing all valid configured entries (`[people].statuses` for `status`, `[locations]` for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`).
+  - Filterable popup picker listing all valid configured entries (`[values].statuses` for `status`, `[values]` for `city`, `state`, and `country`), plus `<None>` for optional fields (`city`, `state`).
   - Typing filters options; `Up`/`Down`/`PageUp`/`PageDown` selects; `Enter` confirms selection and exits Edit Mode.
 - **Multi-Value Lists** (`technologies`, `relationships`, `languages`):
-  - Multi-select checklist popup of all configured entries (`[people].technologies`, `[people].relationships`, `[people].languages`).
+  - Multi-select checklist popup of all configured entries (`[values].technologies`, `[values].relationships`, `[values].languages`).
   - `Up`/`Down`/`j`/`k`/`PageUp`/`PageDown` moves selection; `Space` toggles an entry on/off; `Enter` or `Esc` exits Edit Mode and updates the draft.
 - **Unified Item Editor (`Edit Item`)** (`Todo` and `Event` items):
   - Displays:
     - `Status` (`TODO` or `DONE`, defaulting to `TODO` for new TODOs)
     - `Date` (`YYYY.MM.DD`)
-    - `How` (`[people].channels`)
+    - `How` (`[values].channels`)
     - `Text` (powered by `tui-textarea::TextArea`)
   - Keybindings & editing:
     - In `Text`, `Enter` inserts a newline and `Up`/`Down`/`Left`/`Right`/`Home`/`End` navigate across lines
@@ -176,10 +176,10 @@ When the user leaves **Edit Mode** (by pressing `Enter` or `Esc` after editing a
 1. **Validation**:
    - Required strings (`name`) must be non-empty.
    - Optional `birthday`, when set, must be a valid calendar date in `YYYY-MM-DD` or `MM-DD` format.
-   - `country` must be `Some(...)` and present in `[locations].countries`; optional `state` and `city`, when set, must be present in `[locations].states` and `[locations].cities`.
+   - `country` must be `Some(...)` and present in `[values].countries`; optional `state` and `city`, when set, must be present in `[values].states` and `[values].cities`.
    - `todo.date` must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`, and `person.todo` is kept sorted in ascending chronological order by date.
    - `event.date` must parse as a valid `%Y.%m.%d` date, must **not** be in the future (`<= Local::now().date_naive()`), and `person.events` is kept sorted in ascending chronological order by date.
-   - When committing a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid channel selected (`Some(...)` from `[people].channels`); otherwise it is not committed (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
+   - When committing a `Todo` or `Event` in `ItemEditor`, `text` must contain at least 5 visible (non-whitespace) characters, and `how` must have a valid channel selected (`Some(...)` from `[values].channels`); otherwise it is not committed (`Ctrl+S` shows an error popup dismissed via `Esc`, and `Esc` in `ItemEditor` cancels/reverts the item).
 2. **Error Handling**:
    - If validation or saving fails, the TUI displays a centered **Error** popup window in the middle of the screen; pressing `Esc` dismisses the error popup (and pressing `Esc` again in Edit Mode reverts the invalid edit).
 3. **Persistence**:

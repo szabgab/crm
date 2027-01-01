@@ -1,5 +1,5 @@
 use crm::db_yaml::{read_companies, read_organized_events, read_people, save_company};
-use crm::{validate_person_technologies, PeopleConfig, Person};
+use crm::{validate_person_technologies, Person, ValuesConfig};
 
 fn assert_alice_smith(alice: &Person) {
     assert!(alice
@@ -231,15 +231,12 @@ fn test_error_person_missing_required_field() {
 fn test_error_person_invalid_enum_variant() {
     let people = read_people("tests/data/errors/person-invalid-enum")
         .expect("YAML parses as strings; config validation catches unknown technology");
-    let people_config = PeopleConfig {
-        languages: vec![],
+    let values = ValuesConfig {
         technologies: vec!["Rust".to_string(), "Python".to_string()],
-        relationships: vec![],
-        channels: vec![],
-        statuses: vec![],
+        ..Default::default()
     };
-    let err = validate_person_technologies(&people[0], &people_config)
-        .expect_err("Should fail on technology not listed in [people].technologies");
+    let err = validate_person_technologies(&people[0], &values)
+        .expect_err("Should fail on technology not listed in [values].technologies");
     assert!(
         err.to_string().contains("Invalid technology 'Haskell'"),
         "Unexpected error: {err}"
@@ -423,7 +420,7 @@ fn test_items_read_save_slugify_and_validate() {
     assert!(long_slug.starts_with("2026-12-24-"));
     assert!(long_slug.len() <= "2026-12-24-".len() + 50 + ".yaml".len());
 
-    let people_cfg = PeopleConfig {
+    let values = ValuesConfig {
         channels: vec!["email".to_string(), "phone".to_string()],
         ..Default::default()
     };
@@ -438,7 +435,7 @@ fn test_items_read_save_slugify_and_validate() {
         status: crm::ItemStatus::Todo,
         repeat: crm::Recurrence::None,
     };
-    crm::save_item(&item1, &people_cfg).unwrap();
+    crm::save_item(&item1, &values).unwrap();
 
     // Collision appends -2 and -3
     let item2_path = crm::next_available_item_filename(&dir, "2026.12.24", "Follow up");
@@ -451,7 +448,7 @@ fn test_items_read_save_slugify_and_validate() {
         status: crm::ItemStatus::Done,
         repeat: crm::Recurrence::None,
     };
-    crm::save_item(&item2, &people_cfg).unwrap();
+    crm::save_item(&item2, &values).unwrap();
 
     let item2_dup_path = crm::next_available_item_filename(&dir, "2026.12.24", "Follow up");
     assert!(item2_dup_path.ends_with("2026-12-24-follow-up-3.yaml"));
@@ -465,7 +462,7 @@ fn test_items_read_save_slugify_and_validate() {
         status: crm::ItemStatus::Skipped,
         repeat: crm::Recurrence::None,
     };
-    crm::save_item(&item3, &people_cfg).unwrap();
+    crm::save_item(&item3, &values).unwrap();
 
     let loaded = crm::read_items(&dir.to_string_lossy()).unwrap();
     assert_eq!(loaded.len(), 3);
@@ -483,19 +480,19 @@ fn test_items_read_save_slugify_and_validate() {
         date: "bad".to_string(),
         ..item1.clone()
     };
-    assert!(crm::validate_item(&bad_date, &people_cfg).is_err());
+    assert!(crm::validate_item(&bad_date, &values).is_err());
 
     let bad_channel = crm::Item {
         how: "carrier-pigeon".to_string(),
         ..item1.clone()
     };
-    assert!(crm::validate_item(&bad_channel, &people_cfg).is_err());
+    assert!(crm::validate_item(&bad_channel, &values).is_err());
 
     let empty_text = crm::Item {
         text: "   ".to_string(),
         ..item1
     };
-    assert!(crm::validate_item(&empty_text, &people_cfg).is_err());
+    assert!(crm::validate_item(&empty_text, &values).is_err());
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -534,7 +531,7 @@ fn test_item_recurrence_next_date_and_yaml_roundtrip() {
     let dir = std::env::temp_dir().join(format!("crm_test_repeat_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let cfg = PeopleConfig {
+    let cfg = ValuesConfig {
         channels: vec!["email".to_string()],
         ..Default::default()
     };

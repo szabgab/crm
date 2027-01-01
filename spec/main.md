@@ -12,17 +12,14 @@
 ## Configuration
 
 The CRM data directory (`<cm>`) is passed as a required positional argument on the command line (`crm <path>`). Inside `<cm>`, the application reads:
-- `<cm>/config.toml`: specifies `[tui]`, `[locations]`, and `[people]` (`Config`; skeleton in [config.toml.example](config.toml.example)).
+- `<cm>/config.toml`: specifies `[tui]` and `[values]` (`Config`; skeleton in [config.toml.example](config.toml.example)).
 - `<cm>/events.toml`: specifies event checklist tasks (`EventTasksConfig`; skeleton in [events.toml.example](events.toml.example)).
 - `<cm>/google/contacts.csv`: optional read-only Google Contacts CSV export file used to populate the TUI Google Contacts listing view.
 
 ### Data Directory Configuration (`<cm>/config.toml` / `Config`)
 
-| Field | Type | Required | Default | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `tui` | `TuiConfig` (`[tui]` table) | No | `TuiConfig::default()` | Optional table for TUI customization settings (see [spec/tui.md](tui.md)). |
-| `locations` | `LocationsConfig` (`[locations]` table) | No | Empty lists | Allowed `countries`, `states`, and `cities` used to validate `Person` records and populate TUI location pickers. |
-| `people` | `PeopleConfig` (`[people]` table) | No | Empty lists | Allowed `languages` and `technologies` used to validate `Person` records and populate the corresponding TUI pickers. |
+- `tui` (`TuiConfig` / `[tui]` table, optional, default `TuiConfig::default()`): Optional table for TUI customization settings (see [spec/tui.md](tui.md)).
+- `values` (`ValuesConfig` / `[values]` table, optional, default empty lists): Allowed `countries`, `states`, `cities`, `languages`, `technologies`, `relationships`, `channels`, and `statuses` used to validate `Person` and `Item` records and populate TUI pickers.
 
 #### `[tui]` Table (`TuiConfig`)
 
@@ -30,20 +27,15 @@ The CRM data directory (`<cm>`) is passed as a required positional argument on t
 | :--- | :--- | :--- | :--- | :--- |
 | `page_size` | `usize` | No | `20` | Number of rows moved by `PageUp`/`PageDown` in the TUI main listing (values `< 1` are clamped to `1`). |
 
-#### `[locations]` Table (`LocationsConfig`)
+#### `[values]` Table (`ValuesConfig`)
 
-| Field | Type | Required | Default | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `countries` | `Vec<String>` | No | `[]` | Allowed country names for `Person::country`. |
-| `states` | `Vec<String>` | No | `[]` | Allowed state/province names for `Person::state`. |
-| `cities` | `Vec<String>` | No | `[]` | Allowed city names for `Person::city`. |
-
-#### `[people]` Table (`PeopleConfig`)
-
+- `countries` (`Vec<String>`, optional, default `[]`): Allowed country names for `Person::country`.
+- `states` (`Vec<String>`, optional, default `[]`): Allowed state/province names for `Person::state`.
+- `cities` (`Vec<String>`, optional, default `[]`): Allowed city names for `Person::city`.
 - `languages` (`Vec<String>`, optional, default `[]`): Allowed language names for `Person::languages`.
 - `technologies` (`Vec<String>`, optional, default `[]`): Allowed technology names for `Person::technologies`.
 - `relationships` (`Vec<String>`, optional, default `[]`): Allowed relationship names for `Person::relationships`.
-- `channels` (`Vec<String>`, optional, default `[]`): Allowed channel names for `Todo::how` and `Event::how`.
+- `channels` (`Vec<String>`, optional, default `[]`): Allowed channel names for `Todo::how`, `Event::how`, and `Item::how`.
 - `statuses` (`Vec<String>`, optional, default `[]`): Allowed status names for `Person::status`.
 
 Example `<cm>/config.toml`:
@@ -51,12 +43,10 @@ Example `<cm>/config.toml`:
 [tui]
 page_size = 20
 
-[locations]
+[values]
 countries = ["Canada", "Israel", "The Netherlands", "USA"]
 states = ["California", "New York"]
 cities = ["New York", "San Francisco", "Tel Aviv"]
-
-[people]
 languages = ["English", "Hebrew", "Hungarian", "Spanish"]
 technologies = ["AI", "Cpp", "Git", "Golang", "Postgres", "Python", "Rust", "TypeScript"]
 ```
@@ -93,9 +83,9 @@ Represents an individual contact in the CRM.
 | `name` | `String` | Yes | — | Full name of the person. |
 | `birthday` | `String` | No | `None` | Optional birthday in `YYYY-MM-DD` or `MM-DD` format. |
 | `title` | `String` | No | `None` | Job title or role. |
-| `city` | `String` | No | `None` | City of residence/work (validated against `[locations].cities`). |
-| `state` | `String` | No | `None` | State/province of residence/work (validated against `[locations].states`). |
-| `country` | `String` | **Yes*** | `None` | Country of residence/work (validated against `[locations].countries`). (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.) |
+- `city` (`String`, optional, default `None`): City of residence/work (validated against `[values].cities`).
+- `state` (`String`, optional, default `None`): State/province of residence/work (validated against `[values].states`).
+- `country` (`String`, required*, default `None`): Country of residence/work (validated against `[values].countries`). (*Optional in serde, but `read_people` explicitly returns an error `"Missing country for file name ..."` if `country` is `None`.)
 | `company` | `String` | No | `None` | Associated company filename (e.g. `acme-corp.yaml` from `<cm>/companies/`) or free-text company name (displayed in the TUI by `Company::name` when matching a loaded company). |
 | `home` | `String` | No | `None` | Personal website or homepage URL. |
 | `linkedin` | `Option<String>` | No | — | LinkedIn profile URL or identifier. |
@@ -103,10 +93,10 @@ Represents an individual contact in the CRM.
 | `gitlab` | `String` | No | `None` | GitLab username or URL. |
 | `crates` | `String` | No | `None` | crates.io profile/username. |
 | `facebook` | `String` | No | `None` | Optional Facebook URL matching `^https://www.facebook.com/[a-zA-Z0-9.]+$`. Omitted from YAML when `None`. |
-| `technologies` | `Vec<String>` | Yes | — | List of technologies associated with the person (validated against `[people].technologies`). |
-| `relationships` | `Vec<String>` | No | `None` | List of relationship types with the user (validated against `[people].relationships`). |
-| `status` | `String` | Yes | — | Current contact status (validated against `[people].statuses`). |
-| `languages` | `Vec<String>` | No | `[]` | Spoken/written languages (validated against `[people].languages`). |
+- `technologies` (`Vec<String>`, required): List of technologies associated with the person (validated against `[values].technologies`).
+- `relationships` (`Vec<String>`, optional, default `None`): List of relationship types with the user (validated against `[values].relationships`).
+- `status` (`String`, required): Current contact status (validated against `[values].statuses`).
+- `languages` (`Vec<String>`, optional, default `[]`): Spoken/written languages (validated against `[values].languages`).
 | `todo` | `Vec<Todo>` | No | `[]` | Scheduled follow-ups or tasks for this person. |
 | `events` | `Vec<Event>` | Yes | — | Log of past interactions/events with this person. |
 | `comment` | `String` | No | `None` | Free-form notes or comments. |
@@ -114,13 +104,13 @@ Represents an individual contact in the CRM.
 #### `Event` Structure
 Represents a past interaction with a person.
 - `date` (`String`, required): Date of the event in `YYYY.MM.DD` format (`%Y.%m.%d`). Must not be in the future relative to the current local date.
-- `how` (`String`, required): Communication channel used (validated against `[people].channels`).
+- `how` (`String`, required): Communication channel used (validated against `[values].channels`).
 - `text` (`String`, required): Description of the interaction.
 
 #### `Todo` Structure
 Represents an action item or follow-up associated with a person.
 - `date` (`String`, required): Due date in `YYYY.MM.DD` format (`%Y.%m.%d`). Overdue dates (in the past) are permitted.
-- `how` (`String`, required): Planned communication channel (validated against `[people].channels`).
+- `how` (`String`, required): Planned communication channel (validated against `[values].channels`).
 - `text` (`String`, required): Description of the task.
 
 ---
@@ -151,7 +141,7 @@ Represents a standalone action item not tied to a specific person.
 
 - `filename` (`String`, optional, skipped when serializing): Overwritten at runtime with the full path to the YAML file. New items are auto-named `YYYY-MM-DD-<slug-of-text>.yaml` (with `-2`, `-3`, ... on collision).
 - `date` (`String`, required): Due date in `YYYY.MM.DD` format (`%Y.%m.%d`).
-- `how` (`String`, required): Planned communication channel (validated against `[people].channels`).
+- `how` (`String`, required): Planned communication channel (validated against `[values].channels`).
 - `text` (`String`, required): Description of the item (non-empty).
 - `status` (`ItemStatus`, required): Status of the item (`todo`, `done`, or `skipped`).
 - `repeat` (`Recurrence`, optional, default `none`, omitted when `none`): Recurrence schedule (`none`, `daily`, `weekly`, `monthly`, or `yearly`).
@@ -160,7 +150,7 @@ Represents a standalone action item not tied to a specific person.
 
 ## Configured Value Lists
 
-Valid `city`, `state`, and `country` values are configured under `[locations]`, and valid `languages`, `technologies`, `relationships`, `channels`, and `statuses` values are configured under `[people]` in `<cm>/config.toml`.
+Valid `city`, `state`, `country`, `languages`, `technologies`, `relationships`, `channels`, and `statuses` values are configured under `[values]` in `<cm>/config.toml`.
 
 ---
 
@@ -168,13 +158,13 @@ Valid `city`, `state`, and `country` values are configured under `[locations]`, 
 
 On every invocation, after loading companies and people from the `cm` path, the application validates all `Person` records via `validate_person_locations`, `validate_person_languages`, `validate_person_technologies`, and `validate_person_dates_and_order`:
 
-1. **Locations (`[locations]`)**:
-   - `person.country` must be present and listed in `[locations].countries`.
-   - If `person.state` is set, it must be listed in `[locations].states`.
-   - If `person.city` is set, it must be listed in `[locations].cities`.
-2. **Languages & Technologies (`[people]`)**:
-   - Every entry in `person.languages` must be listed in `[people].languages`.
-   - Every entry in `person.technologies` must be listed in `[people].technologies`.
+1. **Locations (`[values]`)**:
+   - `person.country` must be present and listed in `[values].countries`.
+   - If `person.state` is set, it must be listed in `[values].states`.
+   - If `person.city` is set, it must be listed in `[values].cities`.
+2. **Languages & Technologies (`[values]`)**:
+   - Every entry in `person.languages` must be listed in `[values].languages`.
+   - Every entry in `person.technologies` must be listed in `[values].technologies`.
 3. **Event Dates & Order**: Every `event.date` in `person.events` is parsed using the format `%Y.%m.%d`.
    - If parsing fails, the application returns an error with the date string and `person.filename`.
    - If the parsed date is strictly greater than the current local date (`now.date_naive()`), the application returns an error indicating that an event date is in the future.

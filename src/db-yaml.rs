@@ -8,8 +8,8 @@ use crate::events::{
 };
 use crate::{
     validate_company, validate_company_filename, validate_item, validate_item_filename,
-    validate_person, validate_person_filename, Company, Item, LocationsConfig, PeopleConfig,
-    Person, COMPANY_FILENAME_PATTERN, YAML_FILENAME_PATTERN,
+    validate_person, validate_person_filename, Company, Item, Person, ValuesConfig,
+    COMPANY_FILENAME_PATTERN, YAML_FILENAME_PATTERN,
 };
 
 const NULLABLE_PERSON_KEYS: &[&str] = &[
@@ -73,13 +73,8 @@ pub fn serialize_person_yaml(person: &Person) -> anyhow::Result<String> {
     Ok(out)
 }
 
-pub fn save_person(
-    person: &Person,
-    today: NaiveDate,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
-    validate_person(person, today, locations, people_config)?;
+pub fn save_person(person: &Person, today: NaiveDate, values: &ValuesConfig) -> anyhow::Result<()> {
+    validate_person(person, today, values)?;
     let path = Path::new(&person.filename);
     let file_name = path
         .file_name()
@@ -110,8 +105,8 @@ pub fn save_company(company: &Company) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn save_item(item: &Item, people_config: &PeopleConfig) -> anyhow::Result<()> {
-    validate_item(item, people_config)?;
+pub fn save_item(item: &Item, values: &ValuesConfig) -> anyhow::Result<()> {
+    validate_item(item, values)?;
     let path = Path::new(&item.filename);
     let file_name = path
         .file_name()

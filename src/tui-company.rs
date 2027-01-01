@@ -1199,7 +1199,7 @@ fn draw_company_modal(frame: &mut Frame, modal: &CompanyModal, area: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{LocationsConfig, PeopleConfig, TuiConfig};
+    use crate::{TuiConfig, ValuesConfig};
 
     fn sample_company_app() -> App {
         let company = Company {
@@ -1216,8 +1216,7 @@ mod tests {
             vec![company],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
         )
     }
 

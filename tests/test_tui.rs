@@ -11,12 +11,12 @@ use ratatui::Terminal;
 use crm::tui::{App, DetailItem, Screen};
 use crm::{
     read_companies, read_people, save_person, slugify_company_filename, slugify_person_filename,
-    validate_company_filename, validate_person, validate_person_filename, Config, Event,
-    LocationsConfig, PeopleConfig, Person, Todo, TuiConfig,
+    validate_company_filename, validate_person, validate_person_filename, Config, Event, Person,
+    Todo, TuiConfig, ValuesConfig,
 };
 
-fn test_locations() -> LocationsConfig {
-    LocationsConfig {
+fn test_values() -> ValuesConfig {
+    ValuesConfig {
         countries: vec![
             "Canada".to_string(),
             "Israel".to_string(),
@@ -29,11 +29,6 @@ fn test_locations() -> LocationsConfig {
             "San Francisco".to_string(),
             "Tel Aviv".to_string(),
         ],
-    }
-}
-
-fn test_people_config() -> PeopleConfig {
-    PeopleConfig {
         languages: vec![
             "English".to_string(),
             "Hebrew".to_string(),
@@ -204,9 +199,8 @@ fn test_save_and_reload_person_roundtrip() {
         comment: Some("Great conversation".to_string()),
     };
 
-    let locations = test_locations();
-    let people_config = test_people_config();
-    save_person(&person, today, &locations, &people_config).expect("save valid person");
+    let values = test_values();
+    save_person(&person, today, &values).expect("save valid person");
     let saved_yaml = fs::read_to_string(&filepath).expect("read saved yaml");
     let top_level_keys: Vec<&str> = saved_yaml
         .lines()
@@ -260,7 +254,7 @@ fn test_save_and_reload_person_roundtrip() {
     // Validation errors
     let mut bad = person.clone();
     bad.country = None;
-    assert!(validate_person(&bad, today, &locations, &people_config).is_err());
+    assert!(validate_person(&bad, today, &values).is_err());
 
     let mut future_ev = person.clone();
     future_ev.events.push(Event {
@@ -268,11 +262,11 @@ fn test_save_and_reload_person_roundtrip() {
         how: "Email".to_string(),
         text: "Future event".to_string(),
     });
-    assert!(validate_person(&future_ev, today, &locations, &people_config).is_err());
+    assert!(validate_person(&future_ev, today, &values).is_err());
 
     let mut bad_todo_date = person.clone();
     bad_todo_date.todo[0].date = "2026-11-20".to_string();
-    assert!(validate_person(&bad_todo_date, today, &locations, &people_config).is_err());
+    assert!(validate_person(&bad_todo_date, today, &values).is_err());
 
     // Unsorted events fail validation; equal dates pass
     let mut unsorted_ev = person.clone();
@@ -281,7 +275,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: "Email".to_string(),
         text: "Earlier event after later event".to_string(),
     });
-    assert!(validate_person(&unsorted_ev, today, &locations, &people_config).is_err());
+    assert!(validate_person(&unsorted_ev, today, &values).is_err());
 
     let mut equal_ev = person.clone();
     equal_ev.events.push(Event {
@@ -289,7 +283,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: "Email".to_string(),
         text: "Same day second event".to_string(),
     });
-    assert!(validate_person(&equal_ev, today, &locations, &people_config).is_ok());
+    assert!(validate_person(&equal_ev, today, &values).is_ok());
 
     // Unsorted todos fail validation; equal dates pass
     let mut unsorted_todo = person.clone();
@@ -298,7 +292,7 @@ fn test_save_and_reload_person_roundtrip() {
         how: "Email".to_string(),
         text: "Earlier todo after later todo".to_string(),
     });
-    assert!(validate_person(&unsorted_todo, today, &locations, &people_config).is_err());
+    assert!(validate_person(&unsorted_todo, today, &values).is_err());
 
     let mut equal_todo = person.clone();
     equal_todo.todo.push(Todo {
@@ -306,17 +300,17 @@ fn test_save_and_reload_person_roundtrip() {
         how: "Email".to_string(),
         text: "Same day second todo".to_string(),
     });
-    assert!(validate_person(&equal_todo, today, &locations, &people_config).is_ok());
+    assert!(validate_person(&equal_todo, today, &values).is_ok());
 
     // Unknown language fails validation
     let mut bad_lang = person.clone();
     bad_lang.languages = vec!["Klingon".to_string()];
-    assert!(validate_person(&bad_lang, today, &locations, &people_config).is_err());
+    assert!(validate_person(&bad_lang, today, &values).is_err());
 
     // Unknown technology fails validation
     let mut bad_tech = person.clone();
     bad_tech.technologies = vec!["COBOL".to_string()];
-    assert!(validate_person(&bad_tech, today, &locations, &people_config).is_err());
+    assert!(validate_person(&bad_tech, today, &values).is_err());
 
     let _ = fs::remove_dir_all(&tmp);
 }
@@ -408,9 +402,7 @@ fn test_tui_enter_opens_detail_edit_and_saves_on_leave() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
     // todo_days = Some(5) shows Alice's 2026.11.10 (todo_idx 1), 2026.11.20 (todo_idx 0), and Bob Jones (no TODO)
-    let mut app = App::with_today(&tmp, people, Some(5), today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, Some(5), today).with_values(test_values());
     let rows = app.due_todos();
     assert_eq!(rows.len(), 3);
     let first_todo_idx = rows[0].todo_idx.expect("first row is a todo");
@@ -493,9 +485,7 @@ fn test_tui_complete_todo_moves_to_events_and_saves() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, Some(1), today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, Some(1), today).with_values(test_values());
     assert_eq!(
         app.due_todos()
             .iter()
@@ -550,9 +540,7 @@ fn test_tui_create_new_person_file() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
     app.screen = Screen::PeopleList;
     // Press Ctrl+A to open NewPersonView
     app.handle_key_event(ctrl_key('a'));
@@ -820,8 +808,7 @@ fn test_save_person_stores_empty_fields() {
         todo: vec![],
     };
 
-    save_person(&person, today, &test_locations(), &test_people_config())
-        .expect("save minimal person");
+    save_person(&person, today, &test_values()).expect("save minimal person");
     let saved_yaml = fs::read_to_string(&filepath).expect("read saved yaml");
     let top_level_keys: Vec<&str> = saved_yaml
         .lines()
@@ -1417,8 +1404,7 @@ fn test_tui_detail_tab_add_edit_and_delete_todo() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     // Open Alice Smith's detail view
@@ -1492,8 +1478,7 @@ fn test_tui_detail_modals_text_enums_and_event_editor() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     // Open Alice Smith's detail view
@@ -1630,8 +1615,7 @@ fn test_tui_detail_all_fields_save_and_error_paths() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     // Open Meetups view with no companies to cover empty-meetups rendering
@@ -1769,8 +1753,7 @@ fn test_tui_new_person_help_filename_and_validation_revert() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     // Open NewPerson form and press 'h' for help popup
@@ -1858,8 +1841,7 @@ fn test_tui_edge_navigation_and_search_backspace() {
         companies,
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     // Search Backspace and ignored key
@@ -1993,8 +1975,7 @@ fn test_tui_item_editor_requires_min_visible_chars() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     // Open Alice Smith's detail view
@@ -2148,9 +2129,7 @@ fn test_tui_item_editor_status_todo_and_done_saves_to_events() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Open Alice Smith's detail view
     app.handle_key_event(key(KeyCode::Enter));
@@ -2366,9 +2345,7 @@ fn test_tui_postpone_todo_preset_and_custom_days() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // First row in TodoList is Alice Smith's overdue TODO: 2026.11.10 "Send invoice"
     assert_eq!(app.due_todos()[0].date, "2026.11.10");
@@ -2474,9 +2451,7 @@ fn test_tui_new_person_esc_confirm_popup() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // 1. Open NewPerson -> Esc opens "Unsaved New Person" popup -> "Keep editing" (Down + Enter)
     app.screen = Screen::PeopleList;
@@ -2531,9 +2506,7 @@ fn test_tui_item_editor_multiline_text_and_roundtrip() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Open Alice Smith -> add a new TODO with multi-line text using Enter
     app.handle_key_event(key(KeyCode::Enter));
@@ -2585,9 +2558,7 @@ fn test_tui_item_editor_esc_confirm_popup() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Open Alice Smith -> edit Todo(0)
     app.handle_key_event(key(KeyCode::Enter));
@@ -2651,9 +2622,7 @@ fn test_person_birthday_edit_and_validation() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Open Alice Smith and move focus to DetailItem::Birthday (index 1: Name -> Birthday)
     app.handle_key_event(key(KeyCode::Enter));
@@ -2772,9 +2741,7 @@ fn test_tui_search_deunicode_ascii_letters() {
         comment: None,
     }];
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Search by ASCII name
     app.handle_key_event(key(KeyCode::Char('/')));
@@ -2865,9 +2832,7 @@ fn test_tui_shows_birthdays_among_todo_items() {
         },
     ];
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     let rows = app.due_todos();
     assert_eq!(rows.len(), 3);
@@ -2971,9 +2936,7 @@ fn test_tui_comment_multiline_textarea() {
     let people = read_people(tmp.to_str().unwrap()).expect("read people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Open Alice Smith and focus Comment
     app.handle_key_event(key(KeyCode::Enter));
@@ -3066,9 +3029,7 @@ fn test_tui_delete_person_requires_explicit_confirmation() {
     let initial_count = people.len();
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
     app.screen = Screen::PeopleList;
     crm::tui_people::normalize_people_selection(&mut app);
 
@@ -3474,9 +3435,7 @@ fn test_tui_new_person_checks_existing_filename_and_allows_viewing() {
     let people = read_people(tmp.to_str().unwrap()).expect("read temp people");
     let today = NaiveDate::from_ymd_opt(2026, 11, 29).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Open NewPerson form and enter an existing person's name ("Alice Smith" -> alice-smith.yaml)
     app.screen = Screen::PeopleList;
@@ -3526,9 +3485,7 @@ fn test_tui_config_editor_and_renames() {
     let people = read_people(tmp.to_str().unwrap()).expect("read temp people");
     let today = NaiveDate::from_ymd_opt(2026, 12, 3).unwrap();
 
-    let mut app = App::with_today(&tmp, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, people, None, today).with_values(test_values());
 
     // Switch to PeopleList, then open Config with Alt+c
     app.handle_key_event(key(KeyCode::BackTab));
@@ -3541,7 +3498,7 @@ fn test_tui_config_editor_and_renames() {
 
     let rendered = render_to_string(&mut app);
     assert!(rendered.contains("tui.page_size"));
-    assert!(rendered.contains("locations.countries"));
+    assert!(rendered.contains("values.countries"));
 
     // Unchanged Esc returns immediately to PeopleList
     app.handle_key_event(key(KeyCode::Esc));
@@ -3568,7 +3525,7 @@ fn test_tui_config_editor_and_renames() {
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Enter));
     let list_view = render_to_string(&mut app);
-    assert!(list_view.contains("Editing locations.countries"));
+    assert!(list_view.contains("Editing values.countries"));
 
     // Adding duplicate "Canada" is rejected
     app.handle_key_event(ctrl_key('a'));
@@ -3623,15 +3580,15 @@ fn test_tui_config_editor_and_renames() {
     assert!(matches!(app.screen, Screen::PeopleList));
     assert_eq!(app.tui_config.page_size, 15);
     assert!(app
-        .locations
+        .values_config
         .countries
         .contains(&"United States".to_string()));
-    assert!(!app.locations.countries.contains(&"USA".to_string()));
+    assert!(!app.values_config.countries.contains(&"USA".to_string()));
 
     let saved_cfg = crm::read_app_config(tmp.to_str().unwrap()).expect("reload config.toml");
     assert_eq!(saved_cfg.tui.page_size, 15);
     assert!(saved_cfg
-        .locations
+        .values
         .countries
         .contains(&"United States".to_string()));
 
@@ -3985,8 +3942,7 @@ fn test_tui_person_company_picker_filename_and_free_text() {
 
     let mut app = App::with_today(&tmp, people, None, today)
         .with_companies(companies)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+        .with_values(test_values());
 
     assert_company_picker_selects_acme(&mut app);
     assert_company_picker_free_text(&mut app);
@@ -4058,7 +4014,7 @@ fn test_tui_company_coverage_modals_and_validation() {
     let companies = read_companies(tmp.to_str().unwrap());
 
     let mut app = App::with_today(&tmp, vec![], Some(2), today)
-        .with_locations(test_locations())
+        .with_values(test_values())
         .with_companies(companies);
 
     // Switch to CompaniesList (Tab -> MeetupsList -> CompaniesList) -> NewCompany
@@ -4348,17 +4304,14 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
     save_person(
         &alice,
         NaiveDate::from_ymd_opt(2026, 11, 21).unwrap(),
-        &test_locations(),
-        &test_people_config(),
+        &test_values(),
     )
     .unwrap();
     let existing = alice.clone();
     alice.filename = tmp.join("people/alice.yaml").to_string_lossy().to_string();
 
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
-    let mut app = App::with_today(&tmp, vec![existing], None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app = App::with_today(&tmp, vec![existing], None, today).with_values(test_values());
 
     // Postpone modal: Up/Down, digit + Backspace, '0' error, then 'w' preset
     app.handle_key_event(key(KeyCode::Char('p')));
@@ -4477,13 +4430,7 @@ fn test_tui_postpone_and_confirm_close_edge_branches() {
         vec![],
     );
     disk_person.facebook = Some("https://www.facebook.com/diskonly".to_string());
-    save_person(
-        &disk_person,
-        today,
-        &test_locations(),
-        &test_people_config(),
-    )
-    .unwrap();
+    save_person(&disk_person, today, &test_values()).unwrap();
     fs::write(tmp.join("people/corrupt-file.yaml"), "name: [unclosed").unwrap();
 
     // Load disk-only.yaml via PersonAlreadyExists ('v')
@@ -4530,12 +4477,10 @@ fn test_tui_config_coverage_lists_filter_and_help() {
     let config_toml = r#"[tui]
 page_size = 5
 
-[locations]
+[values]
 countries = ["USA", "Canada"]
 states = ["California", "New York"]
 cities = ["San Francisco", "Berlin"]
-
-[people]
 languages = ["English", "German"]
 technologies = ["Rust", "Python"]
 statuses = ["Active", "Dormant"]
@@ -4548,7 +4493,7 @@ statuses = ["Active", "Dormant"]
     alice.city = Some("San Francisco".to_string());
     alice.languages = vec!["English".to_string()];
     alice.technologies = vec!["Rust".to_string()];
-    save_person(&alice, today, &cfg.locations, &cfg.people).unwrap();
+    save_person(&alice, today, &cfg.values).unwrap();
 
     let mut app = App::with_today(
         &tmp,
@@ -4556,8 +4501,7 @@ statuses = ["Active", "Dormant"]
         Some(cfg.tui.effective_page_size() as u8),
         today,
     )
-    .with_locations(cfg.locations)
-    .with_people_config(cfg.people);
+    .with_values(cfg.values);
 
     // Open ConfigScreen with Alt+c
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -4995,12 +4939,10 @@ fn test_coverage_config_relationships_channels_statuses_and_confirm_close() {
 
     let cfg = crm::Config {
         tui: crm::TuiConfig::default(),
-        locations: crm::LocationsConfig {
+        values: crm::ValuesConfig {
             countries: vec!["USA".to_string()],
             states: vec![],
             cities: vec![],
-        },
-        people: crm::PeopleConfig {
             languages: vec![],
             technologies: vec![],
             relationships: vec!["Colleague".to_string()],
@@ -5043,11 +4985,10 @@ fn test_coverage_config_relationships_channels_statuses_and_confirm_close() {
         }],
     };
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
-    crm::save_person(&person, today, &cfg.locations, &cfg.people).unwrap();
+    crm::save_person(&person, today, &cfg.values).unwrap();
 
     let mut app = App::with_today(dir.to_str().unwrap(), vec![person], None, today)
-        .with_locations(cfg.locations.clone())
-        .with_people_config(cfg.people.clone());
+        .with_values(cfg.values.clone());
 
     // Open Config screen via Alt+c
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -5201,9 +5142,8 @@ fn test_coverage_company_detail_confirm_close_and_keys() {
 #[test]
 fn test_coverage_config_and_person_edge_branches() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
-    let mut app = App::with_today("tests/data/valid", vec![], None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+    let mut app =
+        App::with_today("tests/data/valid", vec![], None, today).with_values(test_values());
 
     // Open Config, press 'k' at top, press 'q' to quit
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -5237,8 +5177,7 @@ fn test_coverage_company_meetup_editor_and_config_list_edges() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
     let mut app = App::with_today(dir.to_str().unwrap(), vec![], None, today)
         .with_companies(vec![company])
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+        .with_values(test_values());
 
     // Open CompaniesList -> Acme -> Ctrl+A to add meetup -> test Up/Down & empty date/group validation
     app.handle_key_event(ctrl_key('g'));
@@ -5309,12 +5248,10 @@ fn test_coverage_config_save_no_people_and_validation_fail() {
 
     let cfg = crm::Config {
         tui: crm::TuiConfig::default(),
-        locations: crm::LocationsConfig {
+        values: crm::ValuesConfig {
             countries: vec!["USA".to_string()],
             states: vec![],
             cities: vec![],
-        },
-        people: crm::PeopleConfig {
             languages: vec![],
             technologies: vec!["Rust".to_string()],
             relationships: vec![],
@@ -5350,8 +5287,7 @@ fn test_coverage_config_save_no_people_and_validation_fail() {
     };
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
     let mut app = App::with_today(dir.to_str().unwrap(), vec![bad_person], None, today)
-        .with_locations(cfg.locations.clone())
-        .with_people_config(cfg.people.clone());
+        .with_values(cfg.values.clone());
 
     // 1. Edit page_size to 25 (no renames) -> Ctrl+S saves with "Saved config.toml."
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -5396,12 +5332,10 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
 
     let cfg = crm::Config {
         tui: crm::TuiConfig::default(),
-        locations: crm::LocationsConfig {
+        values: crm::ValuesConfig {
             countries: vec!["USA".to_string()],
             states: vec![],
             cities: vec![],
-        },
-        people: crm::PeopleConfig {
             languages: vec![],
             technologies: vec![],
             relationships: vec!["Mentor".to_string()],
@@ -5456,8 +5390,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
     let mut app = App::with_today(dir.to_str().unwrap(), vec![person], None, today)
         .with_companies(vec![company])
-        .with_locations(cfg.locations.clone())
-        .with_people_config(cfg.people.clone());
+        .with_values(cfg.values.clone());
 
     // 1. Config: try deleting in-use Relationships, Channels (todo & event), Statuses
     app.handle_key_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT));
@@ -5470,7 +5403,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
         .error_message
         .as_deref()
         .unwrap_or("")
-        .contains("people.relationships"));
+        .contains("values.relationships"));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Esc));
 
@@ -5481,7 +5414,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
         .error_message
         .as_deref()
         .unwrap_or("")
-        .contains("people.channels"));
+        .contains("values.channels"));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Down)); // Phone (in events)
     app.handle_key_event(key(KeyCode::Delete));
@@ -5489,7 +5422,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
         .error_message
         .as_deref()
         .unwrap_or("")
-        .contains("people.channels"));
+        .contains("values.channels"));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Esc));
 
@@ -5500,7 +5433,7 @@ fn test_coverage_config_delete_in_use_and_company_text_edges() {
         .error_message
         .as_deref()
         .unwrap_or("")
-        .contains("people.statuses"));
+        .contains("values.statuses"));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Esc));
     app.handle_key_event(key(KeyCode::Esc)); // Exit Config
@@ -5618,8 +5551,7 @@ fn test_tui_coverage_gaps_lists_and_events() {
     )
     .with_companies(vec![c1, c2])
     .with_google_contacts(vec![g1, g2, g3])
-    .with_locations(test_locations())
-    .with_people_config(test_people_config());
+    .with_values(test_values());
 
     // TodoList: status_message render & sorting tie-breaker
     app.status_message = Some("Todo status".to_string());
@@ -5797,8 +5729,7 @@ fn test_tui_coverage_gaps_round_two() {
                 }],
             },
         )
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+        .with_values(test_values());
 
     // 1. PersonDetail with company that has empty URL (tui-person.rs:1065)
     app.handle_key_event(ctrl_key('g'));
@@ -5927,11 +5858,10 @@ fn test_tui_coverage_gaps_round_three() {
             text: "Ping Alice".to_string(),
         }],
     };
-    save_person(&person, today, &test_locations(), &test_people_config()).unwrap();
+    save_person(&person, today, &test_values()).unwrap();
 
     let mut app = App::with_config(dir.clone(), vec![person], None, today, TuiConfig::default())
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+        .with_values(test_values());
 
     // 1. ItemEditor: handle_item_status_key 't' and 'd' (tui.rs:1873-1876)
     app.handle_key_event(key(KeyCode::Enter)); // PersonDetail
@@ -6043,11 +5973,10 @@ fn test_tui_coverage_gaps_round_four() {
             text: "Ping Alice".to_string(),
         }],
     };
-    save_person(&person, today, &test_locations(), &test_people_config()).unwrap();
+    save_person(&person, today, &test_values()).unwrap();
 
     let mut app = App::with_config(dir.clone(), vec![person], None, today, TuiConfig::default())
-        .with_locations(test_locations())
-        .with_people_config(test_people_config());
+        .with_values(test_values());
 
     // 1. format_key_code: CapsLock on TodoList (tui.rs:2573), Enter on MeetupsList (tui.rs:2557)
     app.handle_key_event(key(KeyCode::CapsLock));
@@ -6138,8 +6067,7 @@ fn test_tui_coverage_gaps_round_five() {
         companies,
         Some(10),
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     )
     .with_events(events, event_tasks);
     app.today = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
@@ -6333,8 +6261,7 @@ fn test_tui_run_event_loop_with_test_backend() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
     app.today = NaiveDate::from_ymd_opt(2026, 3, 10).unwrap();
 
@@ -6363,8 +6290,7 @@ fn test_tui_run_event_loop_with_test_backend() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
     let mut terminal_err = Terminal::new(TestBackend::new(80, 24)).unwrap();
     let err = crm::tui::run_event_loop(&mut terminal_err, &mut app_err, |_| {
@@ -6396,8 +6322,7 @@ fn test_tui_build_app_loads_events_and_errors() {
         vec![],
         Some(7),
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     )
     .unwrap();
 
@@ -6414,8 +6339,7 @@ fn test_tui_build_app_loads_events_and_errors() {
         vec![],
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
     assert!(err.is_err());
 
@@ -6477,8 +6401,7 @@ fn test_mutation_fixes_meetups_and_todo() {
         companies,
         Some(5),
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     );
 
     let rows = crm::tui_todo::due_todos(&app);
@@ -6632,8 +6555,7 @@ fn make_list_mutation_app() -> App {
         companies,
         None,
         TuiConfig::default(),
-        test_locations(),
-        test_people_config(),
+        test_values(),
     )
     .with_google_contacts(contacts)
 }
@@ -6874,8 +6796,7 @@ fn test_copy_cut_paste_and_bracketed_paste_across_edit_boxes() {
         today,
         TuiConfig::default(),
     )
-    .with_locations(test_locations())
-    .with_people_config(test_people_config());
+    .with_values(test_values());
 
     let ctrl = |c: char| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
     let alt = |c: char| KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT);
@@ -7031,8 +6952,7 @@ fn test_copy_cut_paste_and_bracketed_paste_across_edit_boxes() {
 fn test_tui_standalone_item_create_and_validation() {
     let dir = make_temp_cm_dir("standalone-items-create");
     let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
-    let mut app =
-        App::with_today(&dir, vec![], None, today).with_people_config(test_people_config());
+    let mut app = App::with_today(&dir, vec![], None, today).with_values(test_values());
 
     // Ctrl+A on TodoList opens the New Item modal
     app.handle_key_event(ctrl_key('a'));
@@ -7136,10 +7056,10 @@ fn test_tui_standalone_item_edit_postpone_and_filter() {
         status: crm::ItemStatus::Todo,
         repeat: crm::Recurrence::None,
     };
-    crm::save_item(&item, &test_people_config()).unwrap();
+    crm::save_item(&item, &test_values()).unwrap();
 
     let mut app = App::with_today(&dir, vec![], None, today)
-        .with_people_config(test_people_config())
+        .with_values(test_values())
         .with_items(vec![item]);
     assert_eq!(app.due_todos().len(), 1);
 
@@ -7189,8 +7109,7 @@ fn test_tui_standalone_item_edit_postpone_and_filter() {
 fn test_tui_standalone_item_recurring_done_and_skipped() {
     let dir = make_temp_cm_dir("standalone-items-recurring");
     let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
-    let mut app =
-        App::with_today(&dir, vec![], None, today).with_people_config(test_people_config());
+    let mut app = App::with_today(&dir, vec![], None, today).with_values(test_values());
 
     // Create a recurring monthly item via Ctrl+A
     app.handle_key_event(ctrl_key('a'));
@@ -7294,11 +7213,10 @@ fn test_tui_todo_list_delete_todo_and_item_with_del() {
         status: crm::ItemStatus::Todo,
         repeat: crm::Recurrence::None,
     };
-    crm::save_item(&item, &test_people_config()).unwrap();
+    crm::save_item(&item, &test_values()).unwrap();
 
     let mut app = App::with_today(&dir, people, None, today)
-        .with_locations(test_locations())
-        .with_people_config(test_people_config())
+        .with_values(test_values())
         .with_items(vec![item]);
 
     // Select the standalone item (earliest date 2026.12.20? Let's find it)

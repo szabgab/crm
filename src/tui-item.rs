@@ -225,7 +225,7 @@ fn save_standalone_item(app: &mut App, modal: &StandaloneItemModal) -> Result<()
         status: modal.status,
         repeat: modal.repeat,
     };
-    save_item(&item, &app.people_config).map_err(|e| e.to_string())?;
+    save_item(&item, &app.values_config).map_err(|e| e.to_string())?;
     if let Some(idx) = modal.item_idx {
         app.items[idx] = item;
     } else {
@@ -248,7 +248,7 @@ fn save_standalone_item(app: &mut App, modal: &StandaloneItemModal) -> Result<()
                 status: ItemStatus::Todo,
                 repeat: modal.repeat,
             };
-            save_item(&next_item, &app.people_config).map_err(|e| e.to_string())?;
+            save_item(&next_item, &app.values_config).map_err(|e| e.to_string())?;
             app.items.push(next_item);
             spawned_msg = format!(" Scheduled next occurrence for {next_date}.");
         }
@@ -354,7 +354,7 @@ pub(crate) fn handle_standalone_item_modal_key(app: &mut App, key: KeyEvent) {
             StandaloneField::Status => handle_status_key(&mut modal.status, key.code),
             StandaloneField::Repeat => handle_repeat_key(&mut modal.repeat, key.code),
             StandaloneField::How => {
-                handle_how_key(&mut modal.how, &app.people_config.channels, key.code)
+                handle_how_key(&mut modal.how, &app.values_config.channels, key.code)
             }
             StandaloneField::Date => apply_text_edit_key_with_clipboard(
                 &mut modal.date,

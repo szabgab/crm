@@ -22,8 +22,8 @@ use ratatui::{Frame, Terminal};
 use tui_textarea::{CursorMove, TextArea};
 
 use crate::{
-    save_item, save_person, slugify_person_filename, Company, Event, GoogleContact, Item,
-    LocationsConfig, PeopleConfig, Person, Todo, TuiConfig,
+    save_item, save_person, slugify_person_filename, Company, Event, GoogleContact, Item, Person,
+    Todo, TuiConfig, ValuesConfig,
 };
 
 pub use crate::tui_meetups::MeetupRow;
@@ -540,8 +540,7 @@ pub struct App {
     pub todo_days: Option<u8>,
     pub today: NaiveDate,
     pub tui_config: TuiConfig,
-    pub locations: LocationsConfig,
-    pub people_config: PeopleConfig,
+    pub values_config: ValuesConfig,
     pub search_query: String,
     pub search_active: bool,
     pub table_state: TableState,
@@ -580,8 +579,7 @@ impl App {
         companies: Vec<Company>,
         todo_days: Option<u8>,
         tui_config: TuiConfig,
-        locations: LocationsConfig,
-        people_config: PeopleConfig,
+        values_config: ValuesConfig,
     ) -> Self {
         Self::with_config(
             cm_path,
@@ -591,8 +589,7 @@ impl App {
             tui_config,
         )
         .with_companies(companies)
-        .with_locations(locations)
-        .with_people_config(people_config)
+        .with_values(values_config)
     }
 
     pub fn with_today(
@@ -618,8 +615,7 @@ impl App {
             todo_days,
             today,
             tui_config,
-            locations: LocationsConfig::default(),
-            people_config: PeopleConfig::default(),
+            values_config: ValuesConfig::default(),
             search_query: String::new(),
             search_active: false,
             table_state: TableState::default(),
@@ -660,13 +656,8 @@ impl App {
         self
     }
 
-    pub fn with_locations(mut self, locations: LocationsConfig) -> Self {
-        self.locations = locations;
-        self
-    }
-
-    pub fn with_people_config(mut self, people_config: PeopleConfig) -> Self {
-        self.people_config = people_config;
+    pub fn with_values(mut self, values_config: ValuesConfig) -> Self {
+        self.values_config = values_config;
         self
     }
 
@@ -1013,16 +1004,16 @@ impl App {
                 handle_multiline_modal_key(st, key, &mut self.clipboard)
             }
             EditModal::SingleEnum { .. } => {
-                handle_single_enum_modal_key(st, key, step, &self.locations, &self.people_config)
+                handle_single_enum_modal_key(st, key, step, &self.values_config)
             }
             EditModal::CompanyPicker { .. } => handle_company_picker_modal_key(st, key, step),
             EditModal::MultiEnum { .. } => {
-                handle_multi_enum_modal_key(st, key, step, &self.people_config)
+                handle_multi_enum_modal_key(st, key, step, &self.values_config)
             }
             EditModal::ItemEditor { .. } => handle_item_editor_modal_key(
                 st,
                 key,
-                &self.people_config.channels,
+                &self.values_config.channels,
                 &mut self.clipboard,
             ),
             EditModal::ConfirmDelete { kind, index } => match parse_yes_no_key(key.code) {
@@ -1407,7 +1398,7 @@ impl App {
             };
             let new_date = new_date_for(&updated.date, self.today);
             updated.date = new_date.clone();
-            match save_item(&updated, &self.people_config) {
+            match save_item(&updated, &self.values_config) {
                 Ok(()) => {
                     self.items[iidx] = updated;
                     self.normalize_table_selection();
@@ -1433,7 +1424,7 @@ impl App {
             updated.todo[todo_idx].date = new_date.clone();
             sort_person_items_if_valid(&mut updated);
 
-            match save_person(&updated, self.today, &self.locations, &self.people_config) {
+            match save_person(&updated, self.today, &self.values_config) {
                 Ok(()) => {
                     self.people[pidx] = updated.clone();
                     if let Screen::PersonDetail(st) = &mut self.screen {
@@ -1597,7 +1588,7 @@ impl App {
                 return;
             }
             updated.todo.remove(state.todo_idx);
-            match save_person(&updated, self.today, &self.locations, &self.people_config) {
+            match save_person(&updated, self.today, &self.values_config) {
                 Ok(()) => {
                     self.people[person_idx] = updated;
                     self.normalize_table_selection();
@@ -1847,8 +1838,7 @@ fn handle_single_enum_modal_key(
     st: &mut DetailState,
     key: KeyEvent,
     step: usize,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) -> ModalAction {
     let Some(EditModal::SingleEnum {
         target,
@@ -1861,8 +1851,7 @@ fn handle_single_enum_modal_key(
     else {
         return ModalAction::None;
     };
-    let options =
-        filtered_single_enum_options(*target, *allow_none, filter, locations, people_config);
+    let options = filtered_single_enum_options(*target, *allow_none, filter, values);
     if step_list_selection(selected, options.len(), step, key.code) {
         return ModalAction::None;
     }
@@ -1877,13 +1866,7 @@ fn handle_single_enum_modal_key(
         }
         KeyCode::Enter => {
             if let Some((opt_idx, _)) = options.get(*selected) {
-                apply_single_enum_target(
-                    &mut st.draft,
-                    *target,
-                    *opt_idx,
-                    locations,
-                    people_config,
-                );
+                apply_single_enum_target(&mut st.draft, *target, *opt_idx, values);
                 return ModalAction::Commit;
             }
         }
@@ -1939,7 +1922,7 @@ fn handle_multi_enum_modal_key(
     st: &mut DetailState,
     key: KeyEvent,
     step: usize,
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) -> ModalAction {
     let Some(EditModal::MultiEnum {
         target,
@@ -1950,7 +1933,7 @@ fn handle_multi_enum_modal_key(
     else {
         return ModalAction::None;
     };
-    let total = multi_enum_len(*target, people_config);
+    let total = multi_enum_len(*target, values);
     match key.code {
         KeyCode::Up | KeyCode::Char('k') => *selected = selected.saturating_sub(1),
         KeyCode::Down | KeyCode::Char('j') if *selected + 1 < total => *selected += 1,
@@ -1965,7 +1948,7 @@ fn handle_multi_enum_modal_key(
             }
         }
         KeyCode::Enter | KeyCode::Esc => {
-            apply_multi_enum_target(&mut st.draft, *target, chosen, people_config);
+            apply_multi_enum_target(&mut st.draft, *target, chosen, values);
             return ModalAction::Commit;
         }
         _ => {}
@@ -2221,8 +2204,7 @@ pub(crate) fn draw_edit_modal(
     frame: &mut Frame,
     modal: &EditModal,
     area: Rect,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) {
     let popup = centered_rect(70, 60, area);
     frame.render_widget(Clear, popup);
@@ -2274,13 +2256,7 @@ pub(crate) fn draw_edit_modal(
             allow_none,
             ..
         } => {
-            let options = filtered_single_enum_options(
-                *target,
-                *allow_none,
-                filter,
-                locations,
-                people_config,
-            );
+            let options = filtered_single_enum_options(*target, *allow_none, filter, values);
             let chunks = Layout::default()
                 .direction(Direction::Vertical)
                 .constraints([Constraint::Length(3), Constraint::Min(3)])
@@ -2357,7 +2333,7 @@ pub(crate) fn draw_edit_modal(
             chosen,
             ..
         } => {
-            let names = multi_enum_names(*target, people_config);
+            let names = multi_enum_names(*target, values);
             let list_items: Vec<ListItem> = names
                 .iter()
                 .enumerate()
@@ -2970,18 +2946,17 @@ fn filtered_single_enum_options(
     target: SingleEnumTarget,
     allow_none: bool,
     filter: &str,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) -> Vec<(Option<usize>, String)> {
     let mut out = Vec::new();
     if allow_none && (filter.is_empty() || search_matches("<none>", filter)) {
         out.push((None, "<None>".to_string()));
     }
     let items: Vec<&str> = match target {
-        SingleEnumTarget::Status => people_config.statuses.iter().map(String::as_str).collect(),
-        SingleEnumTarget::City => locations.cities.iter().map(String::as_str).collect(),
-        SingleEnumTarget::State => locations.states.iter().map(String::as_str).collect(),
-        SingleEnumTarget::Country => locations.countries.iter().map(String::as_str).collect(),
+        SingleEnumTarget::Status => values.statuses.iter().map(String::as_str).collect(),
+        SingleEnumTarget::City => values.cities.iter().map(String::as_str).collect(),
+        SingleEnumTarget::State => values.states.iter().map(String::as_str).collect(),
+        SingleEnumTarget::Country => values.countries.iter().map(String::as_str).collect(),
     };
     for (idx, name) in items.into_iter().enumerate() {
         if filter.is_empty() || search_matches(name, filter) {
@@ -2995,48 +2970,39 @@ fn apply_single_enum_target(
     person: &mut Person,
     target: SingleEnumTarget,
     selected_idx: Option<usize>,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) {
     match target {
         SingleEnumTarget::Status => {
-            if let Some(s) = selected_idx.and_then(|i| people_config.statuses.get(i).cloned()) {
+            if let Some(s) = selected_idx.and_then(|i| values.statuses.get(i).cloned()) {
                 person.status = s;
             }
         }
         SingleEnumTarget::City => {
-            person.city = selected_idx.and_then(|i| locations.cities.get(i).cloned());
+            person.city = selected_idx.and_then(|i| values.cities.get(i).cloned());
         }
         SingleEnumTarget::State => {
-            person.state = selected_idx.and_then(|i| locations.states.get(i).cloned());
+            person.state = selected_idx.and_then(|i| values.states.get(i).cloned());
         }
         SingleEnumTarget::Country => {
-            person.country = selected_idx.and_then(|i| locations.countries.get(i).cloned());
+            person.country = selected_idx.and_then(|i| values.countries.get(i).cloned());
         }
     }
 }
 
-fn multi_enum_len(target: MultiEnumTarget, people_config: &PeopleConfig) -> usize {
+fn multi_enum_len(target: MultiEnumTarget, values: &ValuesConfig) -> usize {
     match target {
-        MultiEnumTarget::Technologies => people_config.technologies.len(),
-        MultiEnumTarget::Relationships => people_config.relationships.len(),
-        MultiEnumTarget::Languages => people_config.languages.len(),
+        MultiEnumTarget::Technologies => values.technologies.len(),
+        MultiEnumTarget::Relationships => values.relationships.len(),
+        MultiEnumTarget::Languages => values.languages.len(),
     }
 }
 
-fn multi_enum_names(target: MultiEnumTarget, people_config: &PeopleConfig) -> Vec<&str> {
+fn multi_enum_names(target: MultiEnumTarget, values: &ValuesConfig) -> Vec<&str> {
     match target {
-        MultiEnumTarget::Technologies => people_config
-            .technologies
-            .iter()
-            .map(String::as_str)
-            .collect(),
-        MultiEnumTarget::Relationships => people_config
-            .relationships
-            .iter()
-            .map(String::as_str)
-            .collect(),
-        MultiEnumTarget::Languages => people_config.languages.iter().map(String::as_str).collect(),
+        MultiEnumTarget::Technologies => values.technologies.iter().map(String::as_str).collect(),
+        MultiEnumTarget::Relationships => values.relationships.iter().map(String::as_str).collect(),
+        MultiEnumTarget::Languages => values.languages.iter().map(String::as_str).collect(),
     }
 }
 
@@ -3044,26 +3010,26 @@ fn apply_multi_enum_target(
     person: &mut Person,
     target: MultiEnumTarget,
     chosen: &[usize],
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) {
     match target {
         MultiEnumTarget::Technologies => {
             person.technologies = chosen
                 .iter()
-                .filter_map(|&i| people_config.technologies.get(i).cloned())
+                .filter_map(|&i| values.technologies.get(i).cloned())
                 .collect();
         }
         MultiEnumTarget::Relationships => {
             let rels: Vec<String> = chosen
                 .iter()
-                .filter_map(|&i| people_config.relationships.get(i).cloned())
+                .filter_map(|&i| values.relationships.get(i).cloned())
                 .collect();
             person.relationships = if rels.is_empty() { None } else { Some(rels) };
         }
         MultiEnumTarget::Languages => {
             person.languages = chosen
                 .iter()
-                .filter_map(|&i| people_config.languages.get(i).cloned())
+                .filter_map(|&i| values.languages.get(i).cloned())
                 .collect();
         }
     }
@@ -3226,8 +3192,7 @@ pub fn build_app(
     google_contacts: Vec<GoogleContact>,
     todo_days: Option<u8>,
     tui_config: TuiConfig,
-    locations: LocationsConfig,
-    people_config: PeopleConfig,
+    values_config: ValuesConfig,
 ) -> anyhow::Result<App> {
     let events = crate::events::read_organized_events(cm_path)?;
     let event_tasks = crate::events::read_event_tasks_config(cm_path)?;
@@ -3238,8 +3203,7 @@ pub fn build_app(
         companies,
         todo_days,
         tui_config,
-        locations,
-        people_config,
+        values_config,
     )
     .with_events(events, event_tasks)
     .with_items(items)
@@ -3254,8 +3218,7 @@ pub fn run_tui_with<B, Setup, Teardown, Poll>(
     google_contacts: Vec<GoogleContact>,
     todo_days: Option<u8>,
     tui_config: TuiConfig,
-    locations: LocationsConfig,
-    people_config: PeopleConfig,
+    values_config: ValuesConfig,
     setup_terminal: Setup,
     teardown_terminal: Teardown,
     next_event: Poll,
@@ -3273,8 +3236,7 @@ where
         google_contacts,
         todo_days,
         tui_config,
-        locations,
-        people_config,
+        values_config,
     )?;
 
     let mut terminal = setup_terminal()?;
@@ -3291,8 +3253,7 @@ pub fn run_tui(
     google_contacts: Vec<GoogleContact>,
     todo_days: Option<u8>,
     tui_config: TuiConfig,
-    locations: LocationsConfig,
-    people_config: PeopleConfig,
+    values_config: ValuesConfig,
 ) -> anyhow::Result<()> {
     run_tui_with(
         cm_path,
@@ -3301,8 +3262,7 @@ pub fn run_tui(
         google_contacts,
         todo_days,
         tui_config,
-        locations,
-        people_config,
+        values_config,
         || {
             enable_raw_mode()?;
             let mut stdout = io::stdout();
@@ -3464,8 +3424,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
         );
         app.view_jump_modal = Some(0);
         assert!(app.is_input_active());
@@ -3541,8 +3500,10 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig {
+            ValuesConfig {
+                countries: vec![],
+                states: vec![],
+                cities: vec![],
                 languages: vec!["English".to_string()],
                 technologies: vec![],
                 relationships: vec![],
@@ -3713,8 +3674,10 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig {
+            ValuesConfig {
+                countries: vec![],
+                states: vec![],
+                cities: vec![],
                 languages: vec!["English".to_string()],
                 technologies: vec![],
                 relationships: vec![],
@@ -3727,7 +3690,7 @@ mod tests {
         let mut st = crate::tui_person::DetailState::for_new(&app.cm_path);
         let noop = KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE);
         assert!(matches!(
-            handle_single_enum_modal_key(&mut st, noop, 5, &app.locations, &app.people_config),
+            handle_single_enum_modal_key(&mut st, noop, 5, &app.values_config),
             ModalAction::None
         ));
         assert!(matches!(
@@ -3735,7 +3698,7 @@ mod tests {
             ModalAction::None
         ));
         assert!(matches!(
-            handle_multi_enum_modal_key(&mut st, noop, 5, &app.people_config),
+            handle_multi_enum_modal_key(&mut st, noop, 5, &app.values_config),
             ModalAction::None
         ));
         let mut confirm_other = EditModal::ConfirmDelete {
@@ -3757,7 +3720,7 @@ mod tests {
             had_validation_error: false,
         });
         assert!(matches!(
-            handle_single_enum_modal_key(&mut st, noop, 5, &app.locations, &app.people_config),
+            handle_single_enum_modal_key(&mut st, noop, 5, &app.values_config),
             ModalAction::None
         ));
 
@@ -3776,7 +3739,7 @@ mod tests {
             had_validation_error: false,
         });
         assert!(matches!(
-            handle_multi_enum_modal_key(&mut st, noop, 5, &app.people_config),
+            handle_multi_enum_modal_key(&mut st, noop, 5, &app.values_config),
             ModalAction::None
         ));
 
@@ -3824,8 +3787,10 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig {
+            ValuesConfig {
+                countries: vec![],
+                states: vec![],
+                cities: vec![],
                 languages: vec![],
                 technologies: vec![],
                 relationships: vec![],
@@ -3848,7 +3813,7 @@ mod tests {
             ModalAction::None
         ));
         assert!(matches!(
-            handle_item_editor_modal_key(&mut st, noop, &app.people_config.channels, &mut clip),
+            handle_item_editor_modal_key(&mut st, noop, &app.values_config.channels, &mut clip),
             ModalAction::None
         ));
 
@@ -3886,8 +3851,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
             || {
                 setup_called = true;
                 let backend = ratatui::backend::TestBackend::new(80, 24);
@@ -3915,8 +3879,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
             || -> anyhow::Result<Terminal<ratatui::backend::TestBackend>> {
                 Err(anyhow::anyhow!("setup failed"))
             },
@@ -3941,8 +3904,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
         );
         assert!(tui_err.is_err());
         let _ = std::fs::remove_dir_all(&dir);

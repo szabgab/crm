@@ -14,8 +14,8 @@ use crate::tui::{
     ItemKind, MultiEnumTarget, PostponeState, Screen, SingleEnumTarget, TextTarget,
 };
 use crate::{
-    find_company, save_person, validate_person, validate_person_filename, Company, Event,
-    LocationsConfig, PeopleConfig, Person, Todo,
+    find_company, save_person, validate_person, validate_person_filename, Company, Event, Person,
+    Todo, ValuesConfig,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -535,7 +535,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
             ),
             DetailItem::Status => {
                 let selected = app
-                    .people_config
+                    .values_config
                     .statuses
                     .iter()
                     .position(|s| s == &st.draft.status)
@@ -550,18 +550,18 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
             }
             DetailItem::City => {
                 let selected =
-                    optional_list_index(st.draft.city.as_deref(), &app.locations.cities, true);
+                    optional_list_index(st.draft.city.as_deref(), &app.values_config.cities, true);
                 EditModal::single_enum("City", SingleEnumTarget::City, selected, true, snapshot)
             }
             DetailItem::State => {
                 let selected =
-                    optional_list_index(st.draft.state.as_deref(), &app.locations.states, true);
+                    optional_list_index(st.draft.state.as_deref(), &app.values_config.states, true);
                 EditModal::single_enum("State", SingleEnumTarget::State, selected, true, snapshot)
             }
             DetailItem::Country => {
                 let selected = optional_list_index(
                     st.draft.country.as_deref(),
-                    &app.locations.countries,
+                    &app.values_config.countries,
                     false,
                 );
                 EditModal::single_enum(
@@ -573,7 +573,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                 )
             }
             DetailItem::Technologies => {
-                let chosen = selected_indices(&app.people_config.technologies, |t| {
+                let chosen = selected_indices(&app.values_config.technologies, |t| {
                     st.draft.technologies.contains(t)
                 });
                 EditModal::multi_enum(
@@ -584,7 +584,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                 )
             }
             DetailItem::Relationships => {
-                let chosen = selected_indices(&app.people_config.relationships, |r| {
+                let chosen = selected_indices(&app.values_config.relationships, |r| {
                     st.draft
                         .relationships
                         .as_ref()
@@ -598,7 +598,7 @@ fn open_edit_modal(app: &mut App, item: DetailItem) {
                 )
             }
             DetailItem::Languages => {
-                let chosen = selected_indices(&app.people_config.languages, |l| {
+                let chosen = selected_indices(&app.values_config.languages, |l| {
                     st.draft.languages.contains(l)
                 });
                 EditModal::multi_enum(
@@ -683,7 +683,7 @@ pub(crate) fn finish_edit_modal(app: &mut App) {
     // Existing person: keep events/todo sorted ascending by valid date, then validate (save happens when leaving the person page)
     if let Screen::PersonDetail(st) = &mut app.screen {
         sort_person_items_if_valid(&mut st.draft);
-        match validate_person(&st.draft, app.today, &app.locations, &app.people_config) {
+        match validate_person(&st.draft, app.today, &app.values_config) {
             Ok(()) => {
                 st.edit_modal = None;
                 st.clamp_focus();
@@ -746,12 +746,12 @@ pub(crate) fn save_current_screen(app: &mut App) {
 
 fn save_current_screen_with<F>(app: &mut App, mut write_person: F)
 where
-    F: FnMut(&Person, NaiveDate, &LocationsConfig, &PeopleConfig) -> anyhow::Result<()>,
+    F: FnMut(&Person, NaiveDate, &ValuesConfig) -> anyhow::Result<()>,
 {
     match &mut app.screen {
         Screen::PersonDetail(st) => {
             sort_person_items_if_valid(&mut st.draft);
-            match write_person(&st.draft, app.today, &app.locations, &app.people_config) {
+            match write_person(&st.draft, app.today, &app.values_config) {
                 Ok(()) => {
                     if let Some(idx) = st.person_idx {
                         app.people[idx] = st.draft.clone();
@@ -779,14 +779,11 @@ where
             }
             st.draft.filename = full_path.to_string_lossy().to_string();
             sort_person_items_if_valid(&mut st.draft);
-            if let Err(err) =
-                validate_person(&st.draft, app.today, &app.locations, &app.people_config)
-            {
+            if let Err(err) = validate_person(&st.draft, app.today, &app.values_config) {
                 app.error_message = Some(format!("{err}"));
                 return;
             }
-            if let Err(err) = write_person(&st.draft, app.today, &app.locations, &app.people_config)
-            {
+            if let Err(err) = write_person(&st.draft, app.today, &app.values_config) {
                 app.error_message = Some(format!("Failed to write file: {err}"));
                 return;
             }
@@ -876,7 +873,7 @@ pub fn draw_detail_view(app: &App, frame: &mut Frame, st: &DetailState, is_new: 
     );
 
     if let Some(modal) = &st.edit_modal {
-        draw_edit_modal(frame, modal, area, &app.locations, &app.people_config);
+        draw_edit_modal(frame, modal, area, &app.values_config);
     }
 }
 
@@ -1051,12 +1048,10 @@ mod tests {
     use crate::TuiConfig;
 
     fn sample_app_with_person() -> App {
-        let locations = LocationsConfig {
+        let values = ValuesConfig {
             countries: vec!["USA".to_string()],
             states: vec![],
             cities: vec![],
-        };
-        let people_config = PeopleConfig {
             languages: vec!["English".to_string()],
             technologies: vec![],
             relationships: vec![],
@@ -1092,8 +1087,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            locations,
-            people_config,
+            values,
         )
     }
 
@@ -1102,7 +1096,7 @@ mod tests {
         let mut app = sample_app_with_person();
         let existing = app.people[0].clone();
         app.screen = Screen::PersonDetail(Box::new(DetailState::for_existing(0, existing, None)));
-        save_current_screen_with(&mut app, |_, _, _, _| Err(anyhow::anyhow!("disk full")));
+        save_current_screen_with(&mut app, |_, _, _| Err(anyhow::anyhow!("disk full")));
         assert_eq!(app.error_message.as_deref(), Some("Cannot save: disk full"));
 
         let mut new_state = DetailState::for_new(&app.cm_path);
@@ -1112,7 +1106,7 @@ mod tests {
         new_state.draft_filename = "bob.yaml".to_string();
         app.error_message = None;
         app.screen = Screen::NewPerson(Box::new(new_state));
-        save_current_screen_with(&mut app, |_, _, _, _| Err(anyhow::anyhow!("read-only fs")));
+        save_current_screen_with(&mut app, |_, _, _| Err(anyhow::anyhow!("read-only fs")));
         assert_eq!(
             app.error_message.as_deref(),
             Some("Failed to write file: read-only fs")
@@ -1164,7 +1158,7 @@ mod tests {
         // Wrong-screen guards
         app.screen = Screen::TodoList;
         handle_detail_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-        save_current_screen_with(&mut app, |_, _, _, _| Ok(()));
+        save_current_screen_with(&mut app, |_, _, _| Ok(()));
 
         // Out-of-bounds todo / event
         let st = DetailState::for_new(&app.cm_path);
@@ -1189,7 +1183,7 @@ mod tests {
     #[test]
     fn test_person_mutation_fixes() {
         let mut app = sample_app_with_person();
-        app.people_config.statuses = vec!["Active".to_string(), "Dormant".to_string()];
+        app.values_config.statuses = vec!["Active".to_string(), "Dormant".to_string()];
 
         // clamp_focus bounds
         let mut p = app.people[0].clone();

@@ -1389,7 +1389,7 @@ fn insert_cursor_marker(s: &str, char_idx: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{LocationsConfig, PeopleConfig, TuiConfig};
+    use crate::{TuiConfig, ValuesConfig};
 
     #[test]
     fn test_event_save_write_errors() {
@@ -1409,8 +1409,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
         )
         .with_events(vec![event.clone()], EventTasksConfig::default());
 
@@ -1454,8 +1453,7 @@ mod tests {
             vec![],
             None,
             TuiConfig::default(),
-            LocationsConfig::default(),
-            PeopleConfig::default(),
+            ValuesConfig::default(),
         )
         .with_events(vec![event.clone()], EventTasksConfig::default());
 

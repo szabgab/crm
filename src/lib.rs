@@ -63,17 +63,14 @@ impl TuiConfig {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
-pub struct LocationsConfig {
+#[serde(deny_unknown_fields)]
+pub struct ValuesConfig {
     #[serde(default)]
     pub countries: Vec<String>,
     #[serde(default)]
     pub states: Vec<String>,
     #[serde(default)]
     pub cities: Vec<String>,
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
-pub struct PeopleConfig {
     #[serde(default)]
     pub languages: Vec<String>,
     #[serde(default)]
@@ -92,9 +89,7 @@ pub struct Config {
     #[serde(default)]
     pub tui: TuiConfig,
     #[serde(default)]
-    pub locations: LocationsConfig,
-    #[serde(default)]
-    pub people: PeopleConfig,
+    pub values: ValuesConfig,
 }
 
 /// Loads `<cm>/config.toml`. Returns `Config::default()` if the file does not exist.
@@ -389,7 +384,7 @@ pub fn next_available_item_filename(cm_path: &Path, date: &str, text: &str) -> S
     }
 }
 
-pub fn validate_item(item: &Item, people_config: &PeopleConfig) -> anyhow::Result<()> {
+pub fn validate_item(item: &Item, values: &ValuesConfig) -> anyhow::Result<()> {
     NaiveDate::parse_from_str(&item.date, "%Y.%m.%d").map_err(|err| {
         anyhow::anyhow!(
             "Invalid item date '{}' in '{}' (expected YYYY.MM.DD): {err}",
@@ -399,9 +394,9 @@ pub fn validate_item(item: &Item, people_config: &PeopleConfig) -> anyhow::Resul
     })?;
     validate_in_list(
         &item.how,
-        &people_config.channels,
+        &values.channels,
         "channel",
-        "[people].channels",
+        "[values].channels",
         &item.filename,
     )?;
     if item.text.trim().is_empty() {
@@ -458,85 +453,70 @@ fn validate_all_in_list(
     Ok(())
 }
 
-pub fn validate_person_locations(
-    person: &Person,
-    locations: &LocationsConfig,
-) -> anyhow::Result<()> {
+pub fn validate_person_locations(person: &Person, values: &ValuesConfig) -> anyhow::Result<()> {
     let country = person
         .country
         .as_deref()
         .ok_or_else(|| anyhow::anyhow!("Country is required in '{}'", person.filename))?;
     validate_in_list(
         country,
-        &locations.countries,
+        &values.countries,
         "country",
-        "[locations].countries",
+        "[values].countries",
         &person.filename,
     )?;
     if let Some(state) = person.state.as_deref() {
         validate_in_list(
             state,
-            &locations.states,
+            &values.states,
             "state",
-            "[locations].states",
+            "[values].states",
             &person.filename,
         )?;
     }
     if let Some(city) = person.city.as_deref() {
         validate_in_list(
             city,
-            &locations.cities,
+            &values.cities,
             "city",
-            "[locations].cities",
+            "[values].cities",
             &person.filename,
         )?;
     }
     Ok(())
 }
 
-pub fn validate_person_languages(
-    person: &Person,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
+pub fn validate_person_languages(person: &Person, values: &ValuesConfig) -> anyhow::Result<()> {
     validate_all_in_list(
         &person.languages,
-        &people_config.languages,
+        &values.languages,
         "language",
-        "[people].languages",
+        "[values].languages",
         &person.filename,
     )
 }
 
-pub fn validate_person_technologies(
-    person: &Person,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
+pub fn validate_person_technologies(person: &Person, values: &ValuesConfig) -> anyhow::Result<()> {
     validate_all_in_list(
         &person.technologies,
-        &people_config.technologies,
+        &values.technologies,
         "technology",
-        "[people].technologies",
+        "[values].technologies",
         &person.filename,
     )
 }
 
-pub fn validate_person_relationships(
-    person: &Person,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
+pub fn validate_person_relationships(person: &Person, values: &ValuesConfig) -> anyhow::Result<()> {
     validate_all_in_list(
         person.relationships.as_deref().unwrap_or(&[]),
-        &people_config.relationships,
+        &values.relationships,
         "relationship",
-        "[people].relationships",
+        "[values].relationships",
         &person.filename,
     )
 }
 
-pub fn validate_person_channels(
-    person: &Person,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
+pub fn validate_person_channels(person: &Person, values: &ValuesConfig) -> anyhow::Result<()> {
     let all_how: Vec<String> = person
         .todo
         .iter()
@@ -545,22 +525,19 @@ pub fn validate_person_channels(
         .collect();
     validate_all_in_list(
         &all_how,
-        &people_config.channels,
+        &values.channels,
         "channel",
-        "[people].channels",
+        "[values].channels",
         &person.filename,
     )
 }
 
-pub fn validate_person_statuses(
-    person: &Person,
-    people_config: &PeopleConfig,
-) -> anyhow::Result<()> {
+pub fn validate_person_statuses(person: &Person, values: &ValuesConfig) -> anyhow::Result<()> {
     validate_all_in_list(
         std::slice::from_ref(&person.status),
-        &people_config.statuses,
+        &values.statuses,
         "status",
-        "[people].statuses",
+        "[values].statuses",
         &person.filename,
     )
 }
@@ -706,8 +683,7 @@ pub fn next_birthday_date(birthday: &str, today: NaiveDate) -> Option<String> {
 pub fn validate_person(
     person: &Person,
     today: NaiveDate,
-    locations: &LocationsConfig,
-    people_config: &PeopleConfig,
+    values: &ValuesConfig,
 ) -> anyhow::Result<()> {
     if person.name.trim().is_empty() {
         return Err(anyhow::anyhow!("Person name cannot be empty"));
@@ -717,12 +693,12 @@ pub fn validate_person(
     }
     validate_person_birthday(person)?;
     validate_person_facebook(person)?;
-    validate_person_locations(person, locations)?;
-    validate_person_languages(person, people_config)?;
-    validate_person_technologies(person, people_config)?;
-    validate_person_relationships(person, people_config)?;
-    validate_person_channels(person, people_config)?;
-    validate_person_statuses(person, people_config)?;
+    validate_person_locations(person, values)?;
+    validate_person_languages(person, values)?;
+    validate_person_technologies(person, values)?;
+    validate_person_relationships(person, values)?;
+    validate_person_channels(person, values)?;
+    validate_person_statuses(person, values)?;
     validate_person_dates_and_order(person, today)?;
     Ok(())
 }
