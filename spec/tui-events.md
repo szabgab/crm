@@ -15,7 +15,9 @@ Located in the CRM data directory `<cm>` passed on the command line (see `events
 
 ### Format
 ```toml
-tasks = [
+[[tasks]]
+title = "Event Organization"
+steps = [
   "Agree upon the date",
   "Get the title of the talk from the speaker",
   "Create a registration page",
@@ -24,10 +26,11 @@ tasks = [
 ```
 
 ### Rules
-- Uses `#[serde(deny_unknown_fields)]` (`EventTasksConfig { pub tasks: Vec<String> }`).
+- Uses `#[serde(deny_unknown_fields)]` (`EventTasksConfig { pub tasks: Vec<EventTask> }`, where `EventTask { pub title: String, pub steps: Vec<String> }`).
 - If `<cm>/events.toml` does not exist, it defaults to `tasks = []`.
-- Every entry in `tasks` must be non-empty (after trimming) and unique; empty or duplicate task names fail loading/validation.
-- Adding new tasks to `<cm>/events.toml` automatically makes them appear as remaining (unchecked) tasks on all existing events.
+- Every task `title` must be non-empty (after trimming) and unique across tasks; empty or duplicate task titles fail loading/validation.
+- Every step in `steps` must be non-empty (after trimming) and unique across all tasks; empty or duplicate step names fail loading/validation.
+- Adding new steps to `<cm>/events.toml` automatically makes them appear as remaining (unchecked) steps on all existing events.
 
 ---
 
@@ -47,7 +50,7 @@ Uses `#[serde(deny_unknown_fields)]`.
 | `url` | `Option<String>` | No | `None` | Registration page or event URL. |
 | `permalink` | `Option<String>` | No | `None` | Canonical / recording / event permalink URL. |
 | `notes` | `Option<String>` | No | `None` | Free-form multi-line notes. |
-| `done_tasks` | `Vec<String>` | No | `[]` | Names of completed tasks from `<cm>/events.toml`. |
+   - `done_tasks` (`Vec<String>`, optional, default `[]`): Names of completed steps from `<cm>/events.toml`.
 
 ### Filename Rules
 - Stored in `<cm>/events/<slug>.yaml`.
@@ -70,7 +73,7 @@ Uses `#[serde(deny_unknown_fields)]`.
 - `title` must be non-empty (after trimming).
 - `date`, when `Some(...)`, must parse as a valid `%Y.%m.%d` date via `chrono::NaiveDate::parse_from_str`. Both past and future dates are permitted.
 - Every filename in `speakers` must match an existing person file in `<cm>/people/*.yaml`.
-- Every entry in `done_tasks` should match a task defined in `<cm>/events.toml` (checked during `--validate` and when saving).
+- Every entry in `done_tasks` should match a step defined in `<cm>/events.toml` (checked during `--validate` and when saving).
 
 ---
 
@@ -136,10 +139,10 @@ Displays and edits all fields and the task checklist for an `OrganizedEvent`.
      - Terminal bracketed paste (`Event::Paste`)
      - Newlines are preserved in `Notes` and normalized to spaces in single-line fields.
 3. **Task Checklist Section**:
-   - Lists each task from `<cm>/events.toml` in configured order:
-     - Completed (`task` in `done_tasks`): `[x] <task>` (styled green/dim).
-     - Remaining (`task` not in `done_tasks`): `[ ] <task>` (highlighted as pending).
-   - Pressing `Space` or `Enter` on a checklist item toggles whether that task is in `done_tasks` and immediately persists the updated YAML file.
+   - Lists each task `title` from `<cm>/events.toml` as a section header followed by its `steps` in configured order:
+     - Completed (`step` in `done_tasks`): `[x] <step>` (styled green).
+     - Remaining (`step` not in `done_tasks`): `[ ] <step>` (highlighted as pending).
+   - Pressing `Space` or `Enter` on a checklist step toggles whether that step is in `done_tasks` and immediately persists the updated YAML file.
 
 #### Keybindings (`EventDetailView`)
 See [spec/tui-event-detail-keys.md](tui-event-detail-keys.md).

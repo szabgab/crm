@@ -5657,7 +5657,10 @@ fn test_tui_coverage_gaps_lists_and_events() {
 
     // Events: NewEvent, text modal keys, ConfirmClose modal, Speakers modal (no matching people), persist error
     app.event_tasks_config = crm::events::EventTasksConfig {
-        tasks: vec!["Book venue".to_string()],
+        tasks: vec![crm::events::EventTask {
+            title: "Prep".to_string(),
+            steps: vec!["Book venue".to_string()],
+        }],
     };
     app.handle_key_event(ctrl_key('g'));
     app.handle_key_event(key(KeyCode::Char('e')));
@@ -5788,7 +5791,10 @@ fn test_tui_coverage_gaps_round_two() {
         .with_events(
             vec![event],
             crm::events::EventTasksConfig {
-                tasks: vec!["Book venue".to_string()],
+                tasks: vec![crm::events::EventTask {
+                    title: "Prep".to_string(),
+                    steps: vec!["Book venue".to_string()],
+                }],
             },
         )
         .with_locations(test_locations())

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use chrono::NaiveDate;
 use crm::events::{
     read_event_tasks_config, read_organized_events, save_organized_event, slugify_event_filename,
-    validate_event_filename, validate_organized_event, EventTasksConfig, OrganizedEvent,
+    validate_event_filename, validate_organized_event, EventTask, EventTasksConfig, OrganizedEvent,
 };
 use crm::tui::{App, Screen};
 use crm::Person;
@@ -82,13 +82,32 @@ fn test_event_tasks_config_and_slugify() {
 
     fs::write(
         tmp.join("events.toml"),
-        "tasks = [\"Agree upon the date\", \"Get talk title\", \"Upload video\"]\n",
+        "[[tasks]]\ntitle = \"Prep\"\nsteps = [\"Agree upon the date\", \"Get talk title\"]\n\n[[tasks]]\ntitle = \"Post\"\nsteps = [\"Upload video\"]\n",
     )
     .expect("write events.toml");
     let cfg = read_event_tasks_config(tmp.to_str().unwrap()).expect("read events.toml");
-    assert_eq!(cfg.tasks.len(), 3);
+    assert_eq!(cfg.tasks.len(), 2);
+    assert_eq!(cfg.total_steps(), 3);
 
-    fs::write(tmp.join("events.toml"), "tasks = [\"Dup\", \"Dup\"]\n").expect("write dup");
+    fs::write(
+        tmp.join("events.toml"),
+        "[[tasks]]\ntitle = \"Prep\"\nsteps = [\"Dup\", \"Dup\"]\n",
+    )
+    .expect("write dup");
+    assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
+
+    fs::write(
+        tmp.join("events.toml"),
+        "[[tasks]]\ntitle = \"Prep\"\nsteps = [\"A\"]\n\n[[tasks]]\ntitle = \"Prep\"\nsteps = [\"B\"]\n",
+    )
+    .expect("write dup title");
+    assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
+
+    fs::write(
+        tmp.join("events.toml"),
+        "[[tasks]]\ntitle = \"   \"\nsteps = [\"A\"]\n",
+    )
+    .expect("write empty title");
     assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
 
     assert_eq!(
@@ -111,10 +130,13 @@ fn test_organized_event_validation_and_roundtrip() {
     let tmp = make_temp_dir("roundtrip");
     let people = vec![sample_person("Alice Smith")];
     let cfg = EventTasksConfig {
-        tasks: vec![
-            "Agree upon the date".to_string(),
-            "Create registration page".to_string(),
-        ],
+        tasks: vec![EventTask {
+            title: "Prep".to_string(),
+            steps: vec![
+                "Agree upon the date".to_string(),
+                "Create registration page".to_string(),
+            ],
+        }],
     };
 
     let filepath = tmp.join("events/rust-meetup.yaml");
@@ -232,11 +254,15 @@ fn assert_checklist_toggle_and_persistence(app: &mut App, tmp: &std::path::Path)
     assert!(detail_view.contains("[x] Agree upon the date"));
     assert!(detail_view.contains("[ ] Get the title of the talk"));
 
-    // Toggle second task in EventDetail and verify immediate persistence
+    // Toggle second task step in EventDetail and verify immediate persistence
     app.handle_key_event(key(KeyCode::Tab));
     app.handle_key_event(key(KeyCode::Down));
     app.handle_key_event(key(KeyCode::Char(' ')));
     assert!(app.error_message.is_none());
+    // Navigate across TaskHeader(1) to After's step and back up
+    app.handle_key_event(key(KeyCode::Down));
+    app.handle_key_event(key(KeyCode::Up));
+    app.handle_key_event(key(KeyCode::End));
 
     let loaded = read_organized_events(tmp.to_str().unwrap()).expect("reload events");
     assert_eq!(loaded.len(), 1);
@@ -266,9 +292,17 @@ fn test_tui_events_tab_create_and_checklist_toggle() {
     let people = vec![sample_person("Alice Smith"), sample_person("Bob Jones")];
     let cfg = EventTasksConfig {
         tasks: vec![
-            "Agree upon the date".to_string(),
-            "Get the title of the talk".to_string(),
-            "Upload video recording".to_string(),
+            EventTask {
+                title: "Before".to_string(),
+                steps: vec![
+                    "Agree upon the date".to_string(),
+                    "Get the title of the talk".to_string(),
+                ],
+            },
+            EventTask {
+                title: "After".to_string(),
+                steps: vec!["Upload video recording".to_string()],
+            },
         ],
     };
     let today = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
@@ -348,11 +382,19 @@ fn test_events_skeleton_config_parses_and_validates() {
 fn test_events_validation_and_error_paths() {
     let tmp = make_temp_dir("err-paths");
 
-    // Empty and duplicate task names in events.toml
-    fs::write(tmp.join("events.toml"), "tasks = [\"\"]\n").unwrap();
+    // Empty and duplicate step names in events.toml
+    fs::write(
+        tmp.join("events.toml"),
+        "[[tasks]]\ntitle = \"Prep\"\nsteps = [\"\"]\n",
+    )
+    .unwrap();
     assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
 
-    fs::write(tmp.join("events.toml"), "tasks = [\"Venue\", \"Venue\"]\n").unwrap();
+    fs::write(
+        tmp.join("events.toml"),
+        "[[tasks]]\ntitle = \"Prep\"\nsteps = [\"Venue\"]\n\n[[tasks]]\ntitle = \"Other\"\nsteps = [\"Venue\"]\n",
+    )
+    .unwrap();
     assert!(read_event_tasks_config(tmp.to_str().unwrap()).is_err());
 
     // read_organized_events ignores skeleton.yaml, .swp, and subdirs, errors on bad ext / name / yaml
@@ -432,7 +474,10 @@ fn test_events_validation_and_error_paths() {
 
     // validate_organized_event error paths: empty title, bad date, unknown speaker, unknown task
     let cfg = EventTasksConfig {
-        tasks: vec!["Venue".to_string()],
+        tasks: vec![EventTask {
+            title: "Prep".to_string(),
+            steps: vec!["Venue".to_string()],
+        }],
     };
     let mut ev = OrganizedEvent {
         filename: ev_dir.join("ev.yaml").to_string_lossy().to_string(),
@@ -467,7 +512,10 @@ fn send_keys(app: &mut App, codes: &[KeyCode]) {
 fn setup_events_modals_test_app(tmp: &std::path::Path) -> App {
     let people = vec![sample_person("Alice Smith"), sample_person("Bob Jones")];
     let cfg = EventTasksConfig {
-        tasks: vec!["Venue".to_string(), "Speakers".to_string()],
+        tasks: vec![EventTask {
+            title: "Prep".to_string(),
+            steps: vec!["Venue".to_string(), "Speakers".to_string()],
+        }],
     };
     let ev1 = OrganizedEvent {
         filename: tmp
@@ -707,7 +755,11 @@ fn test_tui_events_coverage_edge_branches() {
     fs::create_dir_all(tmp.join("people")).unwrap();
     fs::create_dir_all(tmp.join("companies")).unwrap();
     fs::create_dir_all(tmp.join("events")).unwrap();
-    fs::write(tmp.join("events.toml"), "tasks = [\"Task A\"]\n").unwrap();
+    fs::write(
+        tmp.join("events.toml"),
+        "[[tasks]]\ntitle = \"Prep\"\nsteps = [\"Task A\"]\n",
+    )
+    .unwrap();
 
     let ev1 = OrganizedEvent {
         filename: tmp.join("events/alpha.yaml").to_string_lossy().to_string(),
@@ -730,7 +782,10 @@ fn test_tui_events_coverage_edge_branches() {
         notes: None,
     };
     let tasks_cfg = EventTasksConfig {
-        tasks: vec!["Task A".to_string()],
+        tasks: vec![EventTask {
+            title: "Prep".to_string(),
+            steps: vec!["Task A".to_string()],
+        }],
     };
     crm::events::save_organized_event(&ev1, &[], &tasks_cfg).unwrap();
     crm::events::save_organized_event(&ev2, &[], &tasks_cfg).unwrap();
@@ -821,7 +876,10 @@ fn test_tui_events_coverage_empty_tasks_and_all_done_render() {
         notes: None,
     };
     let tasks_cfg = EventTasksConfig {
-        tasks: vec!["Task A".to_string()],
+        tasks: vec![EventTask {
+            title: "Prep".to_string(),
+            steps: vec!["Task A".to_string()],
+        }],
     };
     let today = NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
     let mut app = App::with_today(tmp.to_str().unwrap(), vec![], None, today)
@@ -841,6 +899,16 @@ fn test_tui_events_coverage_empty_tasks_and_all_done_render() {
     app_empty.handle_key_event(key(KeyCode::Enter));
     app_empty.handle_key_event(key(KeyCode::Tab));
     app_empty.handle_key_event(key(KeyCode::BackTab));
+
+    // 3. Task with empty steps at end: End falls back to last non-header item
+    app_empty.event_tasks_config = EventTasksConfig {
+        tasks: vec![EventTask {
+            title: "Empty Steps Task".to_string(),
+            steps: vec![],
+        }],
+    };
+    app_empty.handle_key_event(key(KeyCode::End));
+    let _ = render_to_string(&mut app_empty);
 
     let _ = fs::remove_dir_all(&tmp);
 }

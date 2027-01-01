@@ -9,11 +9,33 @@ use crate::Person;
 
 pub use crate::db_yaml::{read_organized_events, save_organized_event};
 
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct EventTask {
+    pub title: String,
+    #[serde(default)]
+    pub steps: Vec<String>,
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct EventTasksConfig {
     #[serde(default)]
-    pub tasks: Vec<String>,
+    pub tasks: Vec<EventTask>,
+}
+
+impl EventTasksConfig {
+    /// Returns the total number of steps across all configured tasks.
+    pub fn total_steps(&self) -> usize {
+        self.tasks.iter().map(|t| t.steps.len()).sum()
+    }
+
+    /// Iterates over all configured step names in order.
+    pub fn all_steps(&self) -> impl Iterator<Item = &str> {
+        self.tasks
+            .iter()
+            .flat_map(|t| t.steps.iter().map(String::as_str))
+    }
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
@@ -47,16 +69,30 @@ pub fn read_event_tasks_config(cm_path: &str) -> anyhow::Result<EventTasksConfig
     Ok(config)
 }
 
-/// Validates that `<cm>/events.toml` tasks are non-empty and unique.
+/// Validates that `<cm>/events.toml` task titles and steps are non-empty and unique.
 pub fn validate_event_tasks_config(config: &EventTasksConfig) -> anyhow::Result<()> {
-    let mut seen = HashSet::new();
+    let mut seen_titles = HashSet::new();
+    let mut seen_steps = HashSet::new();
     for task in &config.tasks {
-        let trimmed = task.trim();
-        if trimmed.is_empty() {
-            return Err(anyhow::anyhow!("Empty task name in events.toml"));
+        let trimmed_title = task.title.trim();
+        if trimmed_title.is_empty() {
+            return Err(anyhow::anyhow!("Empty task title in events.toml"));
         }
-        if !seen.insert(trimmed.to_string()) {
-            return Err(anyhow::anyhow!("Duplicate task '{trimmed}' in events.toml"));
+        if !seen_titles.insert(trimmed_title.to_string()) {
+            return Err(anyhow::anyhow!(
+                "Duplicate task title '{trimmed_title}' in events.toml"
+            ));
+        }
+        for step in &task.steps {
+            let trimmed_step = step.trim();
+            if trimmed_step.is_empty() {
+                return Err(anyhow::anyhow!("Empty step name in events.toml"));
+            }
+            if !seen_steps.insert(trimmed_step.to_string()) {
+                return Err(anyhow::anyhow!(
+                    "Duplicate step '{trimmed_step}' in events.toml"
+                ));
+            }
         }
     }
     Ok(())
@@ -146,9 +182,9 @@ pub fn validate_organized_event(
             ));
         }
     }
-    let known_tasks: HashSet<&str> = tasks_config.tasks.iter().map(String::as_str).collect();
+    let known_steps: HashSet<&str> = tasks_config.all_steps().collect();
     for task in &event.done_tasks {
-        if !known_tasks.contains(task.as_str()) {
+        if !known_steps.contains(task.as_str()) {
             return Err(anyhow::anyhow!(
                 "Unknown done task '{task}' for event '{}'",
                 event.filename

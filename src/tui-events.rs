@@ -11,7 +11,7 @@ use ratatui::Frame;
 
 use crate::events::{
     person_filename, save_organized_event, slugify_event_filename, speaker_display_name,
-    validate_event_filename, validate_organized_event, EventTasksConfig, OrganizedEvent,
+    validate_event_filename, validate_organized_event, EventTask, EventTasksConfig, OrganizedEvent,
 };
 use crate::tui::{
     apply_text_edit_key_with_clipboard, centered_rect, insert_char_at, paste_text_at_cursor,
@@ -29,7 +29,8 @@ pub enum EventDetailItem {
     Url,
     Permalink,
     Notes,
-    Task(usize),
+    TaskHeader(usize),
+    TaskStep(usize, usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,7 +128,7 @@ impl EventDetailState {
         self.event_idx.is_none()
     }
 
-    pub fn items(&self, tasks: &[String]) -> Vec<EventDetailItem> {
+    pub fn items(&self, tasks: &[EventTask]) -> Vec<EventDetailItem> {
         let mut items = vec![EventDetailItem::Title];
         if self.is_new() {
             items.push(EventDetailItem::Filename);
@@ -139,30 +140,40 @@ impl EventDetailState {
             EventDetailItem::Permalink,
             EventDetailItem::Notes,
         ]);
-        for idx in 0..tasks.len() {
-            items.push(EventDetailItem::Task(idx));
+        for (task_idx, task) in tasks.iter().enumerate() {
+            items.push(EventDetailItem::TaskHeader(task_idx));
+            for step_idx in 0..task.steps.len() {
+                items.push(EventDetailItem::TaskStep(task_idx, step_idx));
+            }
         }
         items
     }
 
-    pub fn clamp_focus(&mut self, tasks: &[String]) {
+    pub fn clamp_focus(&mut self, tasks: &[EventTask]) {
         let len = self.items(tasks).len();
         self.focus_idx = self.focus_idx.min(len - 1);
         self.list_state.select(Some(self.focus_idx));
     }
 
-    fn move_focus(&mut self, delta: isize, tasks: &[String]) {
-        let len = self.items(tasks).len();
-        let next = (self.focus_idx as isize + delta).clamp(0, (len - 1) as isize) as usize;
+    fn move_focus(&mut self, delta: isize, tasks: &[EventTask]) {
+        let items = self.items(tasks);
+        let len = items.len();
+        let mut next = (self.focus_idx as isize + delta).clamp(0, (len - 1) as isize) as usize;
+        if matches!(items[next], EventDetailItem::TaskHeader(_)) {
+            let dir: isize = if delta >= 0 { 1 } else { -1 };
+            next = find_non_header(&items, next as isize, dir)
+                .or_else(|| find_non_header(&items, next as isize - dir, -dir))
+                .unwrap_or(next);
+        }
         self.focus_idx = next;
         self.list_state.select(Some(next));
     }
 
-    fn jump_section(&mut self, forward: bool, tasks: &[String]) {
+    fn jump_section(&mut self, forward: bool, tasks: &[EventTask]) {
         let items = self.items(tasks);
         let Some(tasks_start) = items
             .iter()
-            .position(|it| matches!(it, EventDetailItem::Task(_)))
+            .position(|it| matches!(it, EventDetailItem::TaskStep(_, _)))
         else {
             return;
         };
@@ -180,6 +191,16 @@ impl EventDetailState {
         self.focus_idx = next;
         self.list_state.select(Some(next));
     }
+}
+
+fn find_non_header(items: &[EventDetailItem], mut idx: isize, step: isize) -> Option<usize> {
+    while idx >= 0 && (idx as usize) < items.len() {
+        if !matches!(items[idx as usize], EventDetailItem::TaskHeader(_)) {
+            return Some(idx as usize);
+        }
+        idx += step;
+    }
+    None
 }
 
 pub fn sorted_event_indices(events: &[OrganizedEvent]) -> Vec<usize> {
@@ -339,10 +360,7 @@ pub fn handle_event_detail_key(app: &mut App, key: KeyEvent) {
                     st.focus_idx = 0;
                     st.clamp_focus(&tasks);
                 }
-                KeyCode::End => {
-                    st.focus_idx = items.len().saturating_sub(1);
-                    st.clamp_focus(&tasks);
-                }
+                KeyCode::End => st.move_focus(items.len() as isize, &tasks),
                 KeyCode::Tab => st.jump_section(true, &tasks),
                 KeyCode::BackTab => st.jump_section(false, &tasks),
                 KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -372,10 +390,13 @@ pub fn handle_event_detail_key(app: &mut App, key: KeyEvent) {
                     }
                 }
                 KeyCode::Char(' ') => {
-                    if let Some(EventDetailItem::Task(task_idx)) = items.get(st.focus_idx).copied()
+                    if let Some(EventDetailItem::TaskStep(task_idx, step_idx)) =
+                        items.get(st.focus_idx).copied()
                     {
-                        if let Some(task_name) = tasks.get(task_idx) {
-                            toggle_done_task(&mut st.draft, task_name);
+                        if let Some(step_name) =
+                            tasks.get(task_idx).and_then(|t| t.steps.get(step_idx))
+                        {
+                            toggle_done_task(&mut st.draft, step_name);
                             if !is_new {
                                 toggled_existing = true;
                             }
@@ -388,9 +409,12 @@ pub fn handle_event_detail_key(app: &mut App, key: KeyEvent) {
                 KeyCode::Enter | KeyCode::Char('e') => {
                     if let Some(item) = items.get(st.focus_idx).copied() {
                         match item {
-                            EventDetailItem::Task(task_idx) => {
-                                if let Some(task_name) = tasks.get(task_idx) {
-                                    toggle_done_task(&mut st.draft, task_name);
+                            EventDetailItem::TaskHeader(_) => {}
+                            EventDetailItem::TaskStep(task_idx, step_idx) => {
+                                if let Some(step_name) =
+                                    tasks.get(task_idx).and_then(|t| t.steps.get(step_idx))
+                                {
+                                    toggle_done_task(&mut st.draft, step_name);
                                     if !is_new {
                                         toggled_existing = true;
                                     }
@@ -521,7 +545,7 @@ fn open_event_edit_modal(
                 snapshot,
             }
         }
-        EventDetailItem::Task(_) => return,
+        EventDetailItem::TaskHeader(_) | EventDetailItem::TaskStep(_, _) => return,
     };
     st.edit_modal = Some(modal);
 }
@@ -956,12 +980,13 @@ pub fn draw_events_list(app: &App, frame: &mut Frame) {
         .split(area);
 
     let indices = sorted_event_indices(&app.events);
-    let total_tasks = app.event_tasks_config.tasks.len();
+    let total_steps = app.event_tasks_config.total_steps();
 
     let header = Paragraph::new(format!(
-        "Events ({})  |  Checklist tasks configured: {}",
+        "Events ({})  |  Checklist tasks: {} ({} steps)",
         indices.len(),
-        total_tasks
+        app.event_tasks_config.tasks.len(),
+        total_steps
     ))
     .style(
         Style::default()
@@ -989,14 +1014,13 @@ pub fn draw_events_list(app: &App, frame: &mut Frame) {
             };
             let done_count = app
                 .event_tasks_config
-                .tasks
-                .iter()
-                .filter(|t| ev.done_tasks.contains(t))
+                .all_steps()
+                .filter(|s| ev.done_tasks.iter().any(|d| d == s))
                 .count();
-            let progress_str = format!("{done_count}/{total_tasks} done");
-            let progress_style = if total_tasks > 0 && done_count == total_tasks {
+            let progress_str = format!("{done_count}/{total_steps} done");
+            let progress_style = if total_steps > 0 && done_count == total_steps {
                 Style::default().fg(Color::Green)
-            } else if done_count < total_tasks {
+            } else if done_count < total_steps {
                 Style::default().fg(Color::Yellow)
             } else {
                 Style::default()
@@ -1064,9 +1088,11 @@ pub fn draw_event_detail(app: &App, frame: &mut Frame, st: &EventDetailState, is
         .split(area);
 
     let tasks = &app.event_tasks_config.tasks;
-    let done_count = tasks
-        .iter()
-        .filter(|t| st.draft.done_tasks.contains(t))
+    let total_steps = app.event_tasks_config.total_steps();
+    let done_count = app
+        .event_tasks_config
+        .all_steps()
+        .filter(|s| st.draft.done_tasks.iter().any(|d| d == s))
         .count();
     let header_title = if is_new {
         " New Event ".to_string()
@@ -1076,7 +1102,7 @@ pub fn draw_event_detail(app: &App, frame: &mut Frame, st: &EventDetailState, is
     let header_text = format!(
         "Done: {}/{}  |  {}",
         done_count,
-        tasks.len(),
+        total_steps,
         if is_new {
             st.draft_filename.as_str()
         } else {
@@ -1101,14 +1127,24 @@ pub fn draw_event_detail(app: &App, frame: &mut Frame, st: &EventDetailState, is
         .map(|(idx, &item)| {
             let line = format_event_detail_item(st, item, tasks, &app.people);
             let mut li = ListItem::new(line);
-            if let EventDetailItem::Task(ti) = item {
-                if let Some(task_name) = tasks.get(ti) {
-                    if st.draft.done_tasks.contains(task_name) {
-                        li = li.style(Style::default().fg(Color::Green));
-                    } else {
-                        li = li.style(Style::default().fg(Color::Yellow));
+            match item {
+                EventDetailItem::TaskHeader(_) => {
+                    li = li.style(
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                    );
+                }
+                EventDetailItem::TaskStep(ti, si) => {
+                    if let Some(step_name) = tasks.get(ti).and_then(|t| t.steps.get(si)) {
+                        if st.draft.done_tasks.contains(step_name) {
+                            li = li.style(Style::default().fg(Color::Green));
+                        } else {
+                            li = li.style(Style::default().fg(Color::Yellow));
+                        }
                     }
                 }
+                _ => {}
             }
             if idx == st.focus_idx {
                 li = li.style(
@@ -1150,7 +1186,7 @@ pub fn draw_event_detail(app: &App, frame: &mut Frame, st: &EventDetailState, is
 fn format_event_detail_item(
     st: &EventDetailState,
     item: EventDetailItem,
-    tasks: &[String],
+    tasks: &[EventTask],
     people: &[Person],
 ) -> String {
     let e = &st.draft;
@@ -1171,8 +1207,15 @@ fn format_event_detail_item(
             format!("Permalink     : {}", e.permalink.as_deref().unwrap_or(""))
         }
         EventDetailItem::Notes => format!("Notes         : {}", e.notes.as_deref().unwrap_or("")),
-        EventDetailItem::Task(idx) => {
-            let name = tasks.get(idx).map(String::as_str).unwrap_or("");
+        EventDetailItem::TaskHeader(ti) => {
+            tasks.get(ti).map(|t| t.title.clone()).unwrap_or_default()
+        }
+        EventDetailItem::TaskStep(ti, si) => {
+            let name = tasks
+                .get(ti)
+                .and_then(|t| t.steps.get(si))
+                .map(String::as_str)
+                .unwrap_or("");
             let mark = if e.done_tasks.iter().any(|t| t == name) {
                 "[x]"
             } else {
@@ -1449,8 +1492,21 @@ mod tests {
         // NewEvent without event_idx on EventDetail, and missing modal
         let mut st = EventDetailState::for_existing(0, event.clone());
         st.event_idx = None;
-        open_event_edit_modal(&mut st, EventDetailItem::Task(0), &[]);
+        open_event_edit_modal(&mut st, EventDetailItem::TaskHeader(0), &[]);
+        open_event_edit_modal(&mut st, EventDetailItem::TaskStep(0, 0), &[]);
+        app.event_tasks_config = EventTasksConfig {
+            tasks: vec![EventTask {
+                title: "Empty".to_string(),
+                steps: vec![],
+            }],
+        };
+        st.focus_idx = st
+            .items(&app.event_tasks_config.tasks)
+            .iter()
+            .position(|it| matches!(it, EventDetailItem::TaskHeader(0)))
+            .unwrap();
         app.screen = Screen::EventDetail(Box::new(st));
+        handle_event_detail_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         assert!(matches!(
             dispatch_event_modal_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
             EventModalAction::None
